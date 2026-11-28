@@ -256,26 +256,21 @@ in this order, because the compose file now refuses to start without `REDIS_PASS
 | `APP_BASE_URL` | `https://jobs.example.org`, for links in pushed messages |
 | `TELEGRAM_BOT_USERNAME` | The bot's username without `@`, once the bot exists (7.4). Empty hides the option |
 | `LLM_GATEWAY_URL` | `http://<litellm-host>:4000` once the gateway runs (7.3). Empty: captures are filled in by hand |
+| `LLM_GATEWAY_KEY` | The worker's budget-capped key, once the gateway runs (7.3). Empty: no gateway |
+| `TELEGRAM_BOT_TOKEN` | The bot's token, once the bot exists (7.4). Empty: nothing is pushed to Telegram |
 | `DEMO_SEED` | `1` to rebuild the guest's synthetic tenant on every deploy |
 | `DEMO_LOGIN_ENABLED` | `0` until 7.6 has passed on this instance, then `1` |
 | `HTTP_USER_AGENT` | Optional: add a contact address to the default `job-seeker/0.1 (...)` |
 
 ### 7.2 The worker's secrets
 
-Like the schema owner's credential, these are files mounted into one service, the worker, so
-they never reach the api (ADR 0008, ADR 0010). A missing file turns that feature off; nothing
-fails to start.
+`LLM_GATEWAY_KEY` and `TELEGRAM_BOT_TOKEN` are ordinary variables of the app (7.1). Only the
+worker uses them, but Coolify gives every variable to every service, so the api holds them too
+(ADR 0013). What keeps that tolerable: the gateway key has a hard budget (7.3), and the
+Anthropic key never enters this app, only the gateway's.
 
-```sh
-sudo install -d -m 700 -o 999 -g 999 /data/job-seeker/worker-secrets
-# Later, one file per secret, each written the same way:
-sudo sh -c 'umask 077; cat > /data/job-seeker/worker-secrets/llm_gateway_key'      # 7.3
-sudo sh -c 'umask 077; cat > /data/job-seeker/worker-secrets/telegram_bot_token'   # 7.4
-sudo chown 999:999 /data/job-seeker/worker-secrets/* && sudo chmod 400 /data/job-seeker/worker-secrets/*
-```
-
-**Verify** after the deploy: `docker exec <api-container> env | grep -c -E 'ANTHROPIC|LLM_GATEWAY_KEY|TELEGRAM_BOT_TOKEN|LITELLM'`
-prints `0`. The api also refuses to start with a model key in its environment (`llm.E001`).
+**Verify** after the deploy: `docker exec <api-container> env | grep -c -E 'ANTHROPIC|LITELLM'`
+prints `0`.
 
 ### 7.3 The model gateway (needs the Anthropic key)
 
@@ -296,8 +291,8 @@ prints `0`. The api also refuses to start with a model key in its environment (`
           "max_budget": 20, "budget_duration": "30d"}'
    ```
 
-   Write the returned key to `worker-secrets/llm_gateway_key` (7.2), set `LLM_GATEWAY_URL` in
-   the app, and redeploy it.
+   Set the returned key as `LLM_GATEWAY_KEY` and the address as `LLM_GATEWAY_URL` in the app,
+   and redeploy it.
 5. **Run the spike** (implementation plan, section 3.4), on the worker:
    `docker exec <worker-container> entrypoint manage llm_spike`. It makes four small calls and
    prints PASS or FAIL for structured output, caching, adaptive thinking with effort, and
@@ -308,8 +303,8 @@ prints `0`. The api also refuses to start with a model key in its environment (`
 
 ### 7.4 Telegram (needs a bot)
 
-Create a bot with Telegram's BotFather. Its token goes to `worker-secrets/telegram_bot_token`
-(7.2), its username to `TELEGRAM_BOT_USERNAME`. No webhook is registered: the worker polls.
+Create a bot with Telegram's BotFather. Its token goes to `TELEGRAM_BOT_TOKEN`, its username
+to `TELEGRAM_BOT_USERNAME`, both in the app (7.1). No webhook is registered: the worker polls.
 Then link a chat from the app's settings and press **Send a test**.
 
 ### 7.5 The worker and the scheduler

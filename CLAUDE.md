@@ -100,5 +100,5 @@ database error".
 - Nothing in a test reaches the network: the model gateway and the Telegram bot have fakes in
   `backend/tests/fakes.py`, and HTTP clients take a mock transport. Commands that make real
   calls (`llm_spike`) are run by hand, never in CI.
-- Only the worker holds secrets for outside services, as files in its own mounted directory; the
-  api refuses to start with a model key (ADR 0008).
+- Only the worker calls outside services. Their secrets are Coolify variables, which every
+  service receives (ADR 0013); the Anthropic key itself stays in the gateway's own resource.

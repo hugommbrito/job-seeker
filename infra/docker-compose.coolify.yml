@@ -84,13 +84,10 @@ services:
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       # The model gateway (infra/litellm), on the predefined network. Not a secret.
       LLM_GATEWAY_URL: ${LLM_GATEWAY_URL:-}
-      # The worker's secrets are files in a directory mounted into this service alone, for the
-      # same reason as the migrate service's: a Coolify variable would reach the api too. A
-      # missing file leaves that feature off; nothing fails to start.
-      LLM_GATEWAY_KEY_FILE: /run/secrets/worker/llm_gateway_key
-      TELEGRAM_BOT_TOKEN_FILE: /run/secrets/worker/telegram_bot_token
-    volumes:
-      - /data/job-seeker/worker-secrets:/run/secrets/worker:ro
+      # Only the worker uses these, but Coolify gives every variable to every service, so the
+      # api holds them too (ADR 0013). Empty leaves that feature off; nothing fails to start.
+      LLM_GATEWAY_KEY: ${LLM_GATEWAY_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
     # The image's health check calls /health, which only the api serves.
     healthcheck:
       disable: true

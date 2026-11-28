@@ -17,7 +17,6 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.llm import gateway as gateway_module
-from apps.llm.checks import model_secret_problems
 from apps.llm.gateway import (
     FALLBACK_BETA,
     AnthropicGateway,
@@ -352,22 +351,6 @@ def _hash(content: str) -> str:
     from apps.llm.service import input_hash
 
     return input_hash(TASK, content)
-
-
-# --- The api holds no model key
-
-
-def test_the_api_refuses_to_start_with_a_model_key():
-    assert model_secret_problems({}, "api", debug=False) == []
-    found = model_secret_problems(
-        {"LLM_GATEWAY_KEY": "x", "ANTHROPIC_API_KEY": "y"}, "api", debug=False
-    )
-    assert [problem.id for problem in found] == ["llm.E001"]
-    assert "ANTHROPIC_API_KEY, LLM_GATEWAY_KEY" in found[0].msg
-    assert model_secret_problems({"LLM_GATEWAY_KEY": "x"}, "worker", debug=False) == []
-    assert [p.id for p in model_secret_problems({"LLM_GATEWAY_KEY": "x"}, "api", debug=True)] == [
-        "llm.W001"
-    ]
 
 
 # --- The spike

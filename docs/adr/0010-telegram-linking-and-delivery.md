@@ -2,6 +2,7 @@
 
 2026-11-24. Accepted. Settles how "Telegram (one bot, linked per user)" in the implementation
 plan, section 7, Phase 1, is built; the deployment part is untested until a bot exists.
+Where the bot token lives is superseded by [ADR 0013](0013-worker-secrets-are-coolify-variables.md).
 
 ## Context
 

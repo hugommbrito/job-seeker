@@ -234,8 +234,8 @@ LLM_REFUSAL_FALLBACKS = env_bool("LLM_REFUSAL_FALLBACKS")
 LLM_PRICED_AS = env("LLM_PRICED_AS", "claude-opus-5-5")
 
 # --- Notifications
-# The bot's public username, which the api needs to build a link. Its token is the worker's
-# alone: TELEGRAM_BOT_TOKEN, or the file TELEGRAM_BOT_TOKEN_FILE names (apps.notifications).
+# The bot's public username, which the api needs to build a link. Only the worker uses its
+# token: TELEGRAM_BOT_TOKEN, or the file TELEGRAM_BOT_TOKEN_FILE names (apps.notifications).
 TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME", "")
 # The public address of the app, for links in pushed messages. Empty sends no link.
 APP_BASE_URL = env("APP_BASE_URL", "")
