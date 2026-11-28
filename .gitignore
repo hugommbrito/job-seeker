@@ -2,6 +2,10 @@
 # private planning context live here.
 private/
 
+# The operator's own walk-throughs of the runbooks, in Portuguese. Tracked docs stay in English
+# (project rule 9).
+docs/operations/pt-br/
+
 # Secrets and local configuration
 .env
 .env.*

@@ -279,27 +279,42 @@ prints `0`.
 2. Create a second Coolify application from this repository with the Docker Compose build pack:
    Base Directory `/infra/litellm`, Docker Compose Location `/docker-compose.coolify.yml`.
    Enable **Connect to Predefined Network**. Give it **no domain**.
-3. Its variables: `ANTHROPIC_API_KEY`, `LITELLM_MASTER_KEY` (a long random string) and
-   `LITELLM_DATABASE_URL` (`postgres://litellm:<password>@<db-host>:5432/litellm`). Deploy.
-4. Create the worker's key with a hard budget, from the server, against the gateway's internal
-   address; adjust the budget to taste:
+3. Its variables: `ANTHROPIC_API_KEY`, `LITELLM_MASTER_KEY` (a long random string; LiteLLM's
+   documentation asks that it start with `sk-`, **verify**) and `LITELLM_DATABASE_URL`
+   (`postgres://litellm:<password>@<db-host>:5432/litellm`). Deploy.
+4. Find `<litellm-host>`, the gateway's name on the predefined network. It is an alias of its
+   container on the `coolify` network that stays the same from one deploy to the next; Coolify's
+   documentation gives it as `litellm-<application uuid>` (**verify**):
 
    ```sh
-   curl -s http://<litellm-host>:4000/key/generate \
+   docker ps --format '{{.Names}}' | grep litellm
+   docker inspect <litellm-container> \
+     --format '{{range $n, $c := .NetworkSettings.Networks}}{{$n}}: {{$c.Aliases}}{{"\n"}}{{end}}'
+   ```
+
+5. Create the worker's key with a hard budget; adjust the budget to taste. The server itself
+   does not resolve names of the predefined network, so the call goes through a throwaway
+   container on it (**verify**), which also proves the name answers where the worker will look
+   for it:
+
+   ```sh
+   read -rs LITELLM_MASTER_KEY
+   docker run --rm --network coolify curlimages/curl -s http://<litellm-host>:4000/key/generate \
      -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
      -d '{"key_alias": "worker", "models": ["extractor", "fit-judge", "email-classifier", "writer"],
           "max_budget": 20, "budget_duration": "30d"}'
    ```
 
-   Set the returned key as `LLM_GATEWAY_KEY` and the address as `LLM_GATEWAY_URL` in the app,
-   and redeploy it.
-5. **Run the spike** (implementation plan, section 3.4), on the worker:
+   The answer is JSON; its `key` field is the worker's key. Set it as `LLM_GATEWAY_KEY` and the
+   address as `LLM_GATEWAY_URL` in the app, and redeploy it.
+6. **Run the spike** (implementation plan, section 3.4), on the worker:
    `docker exec <worker-container> entrypoint manage llm_spike`. It makes four small calls and
    prints PASS or FAIL for structured output, caching, adaptive thinking with effort, and
    refusal fallbacks (the last is informational). If any of the first three fails, set
    `LLM_GATEWAY_URL` to `http://<litellm-host>:4000/anthropic` and `LLM_MODEL_EXTRACTOR` (and
    the other `LLM_MODEL_*`) to `claude-opus-5-5`, redeploy and run it again. If fallbacks pass,
-   `LLM_REFUSAL_FALLBACKS=1` turns them on. Record the result in ADR 0008's follow-up.
+   `LLM_REFUSAL_FALLBACKS=1` turns them on. Record the result in a new ADR that follows up
+   ADR 0008, whose deployment part is Proposed until then; a record is never edited.
 
 ### 7.4 Telegram (needs a bot)
 
