@@ -325,9 +325,22 @@ Then link a chat from the app's settings and press **Send a test**.
 
 ### 7.5 The worker and the scheduler
 
-`worker`, `beat` and `redis` start with the app. **Verify**: as the owner, `GET /api/operations`
+`worker`, `beat` and `jobseeker-redis` start with the app. **Verify**: as the owner, `GET /api/operations`
 lists every scheduled task, and none is `overdue` once a few minutes have passed (the daily
 housekeeping is overdue until its first run, a day after the first deploy at most).
+
+A service that others reach by name needs a name no other resource on the server uses. Coolify
+makes each compose service name an alias on the predefined network, and a name that two
+containers share resolves to both. Found on 2026-11-29: a service called `redis` shared the name
+with Coolify's own Redis, and the worker was given both addresses. To see what a name resolves
+to from inside a service:
+
+```sh
+docker exec $(docker ps -qf name=worker-) \
+  python -c "import socket; print(socket.gethostbyname_ex('jobseeker-redis')[2])"
+```
+
+It prints one address.
 
 ### 7.6 Phase 1 acceptance
 

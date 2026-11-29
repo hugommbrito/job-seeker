@@ -15,7 +15,7 @@
 #   api      serves the app as the `app` role, which row-level security binds.
 #   worker   runs background tasks as the `app` role (Phase 1).
 #   beat     schedules them; exactly one instance (Phase 1).
-#   redis    the task broker; internal, password protected, nothing on disk (Phase 1).
+#   jobseeker-redis  the task broker; internal, password protected, nothing on disk (Phase 1).
 
 x-build: &build
   context: .
@@ -27,7 +27,7 @@ x-django-env: &django-env
   # The `app` role's DSN. Every process that uses it refuses to start with a role that could
   # bypass row-level security.
   DATABASE_URL: ${APP_DATABASE_URL:?}
-  REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+  REDIS_URL: redis://:${REDIS_PASSWORD:?}@jobseeker-redis:6379/0
   # Not secrets: the bot's public username (for link buttons) and the app's own address (for
   # links in pushed messages). Empty turns those features off.
   TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
@@ -77,7 +77,7 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-      redis:
+      jobseeker-redis:
         condition: service_healthy
     environment:
       <<: *django-env
@@ -97,14 +97,17 @@ services:
     command: ["beat"]
     restart: unless-stopped
     depends_on:
-      redis:
+      jobseeker-redis:
         condition: service_healthy
     environment:
       <<: *django-env
     healthcheck:
       disable: true
 
-  redis:
+  # Not plain `redis`: Coolify makes every service name an alias on the predefined network,
+  # which all resources of the server share, and Coolify's own Redis already answers to
+  # `redis` there. With that name the worker reached either one at random.
+  jobseeker-redis:
     image: redis:8-alpine
     restart: unless-stopped
     # The queue only, so nothing is written to disk. The password matters because the
