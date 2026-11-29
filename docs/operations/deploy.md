@@ -335,6 +335,20 @@ Create a bot with Telegram's BotFather. Its token goes to `TELEGRAM_BOT_TOKEN`, 
 to `TELEGRAM_BOT_USERNAME`, both in the app (7.1). No webhook is registered: the worker polls.
 Then link a chat from the app's settings and press **Send a test**.
 
+**Found on 2026-11-29, fixed in the code since:** the HTTP library logged every request's full
+address, and the bot's token is part of its address, so the worker wrote the token to its log
+once a minute from the day the bot was configured. Every commit after that fix silences the
+library by name. **Verify** after deploying it, and then replace the token, because the old one
+is in whatever kept the worker's log:
+
+```sh
+# 0 once the fix is deployed (count again after a few minutes of the new container running)
+docker logs --since 10m $(docker ps -qf name=worker-) 2>&1 | grep -c 'api.telegram.org'
+```
+
+In Telegram, send `/revoke` to BotFather for the bot, set the new token as `TELEGRAM_BOT_TOKEN`
+and redeploy. Linked chats stay linked: the link is to the bot, not to its token.
+
 ### 7.5 The worker and the scheduler
 
 `worker`, `beat` and `jobseeker-redis` start with the app. **Verify**: as the owner, `GET /api/operations`

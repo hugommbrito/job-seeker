@@ -307,4 +307,17 @@ LOGGING = {
         "console": {"class": "logging.StreamHandler", "formatter": "plain"},
     },
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO")},
+    # Libraries have log lines of their own, and two of them write what must never be logged.
+    # The HTTP library logs every request's full address at INFO, and some addresses carry a
+    # secret: the Telegram bot's token is in its path, and an aggregator takes its key in the
+    # query string. The model SDKs log whole request bodies at DEBUG, which is posting and CV
+    # text. Pinned here, by name, so that LOG_LEVEL=DEBUG cannot turn either on; their warnings
+    # and errors still show. Both HTTP names are listed because the SDKs moved from one library
+    # to its successor.
+    "loggers": {
+        "httpx2": {"level": "WARNING"},
+        "httpx": {"level": "WARNING"},
+        "anthropic": {"level": "WARNING"},
+        "openai": {"level": "WARNING"},
+    },
 }
