@@ -997,6 +997,7 @@
       "CaptureIn": {
         "properties": {
           "text": {
+            "default": "",
             "maxLength": 50000,
             "title": "Text",
             "type": "string"
@@ -1008,9 +1009,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "text"
-        ],
         "title": "CaptureIn",
         "type": "object"
       },
@@ -2202,7 +2200,7 @@
       },
       "Proposal": {
         "additionalProperties": false,
-        "description": "The model's reading after code checked its quotes; ``issues`` names what was dropped.",
+        "description": "The reading after code checked it.\n\n``issues`` names the fields whose values were dropped because their quote was not in the\nposting. ``conflicts`` names the fields where the source's own data and the text disagreed;\nthe source's value is the one shown.",
         "properties": {
           "ai_screening": {
             "description": "Whether the posting says artificial intelligence is used to screen, assess or select applicants.",
@@ -2245,6 +2243,13 @@
           "company_quote": {
             "title": "Company Quote",
             "type": "string"
+          },
+          "conflicts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Conflicts",
+            "type": "array"
           },
           "deadline_quote": {
             "title": "Deadline Quote",

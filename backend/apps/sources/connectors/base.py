@@ -14,7 +14,7 @@ cycle, forever, while the log looked healthy.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Protocol
 
@@ -66,6 +66,18 @@ class BoardReading:
     unparsable: list[Unparsable] = field(default_factory=list)
 
 
+@dataclass
+class PostingDetail:
+    """One posting asked for by itself, with what only that request tells."""
+
+    posting: NormalisedPosting
+    company_name: str = ""
+    application_deadline: date | None = None
+    # "yes" when the source itself carries the employer's notice that AI is used in screening.
+    # Its absence is not a "no": the notice may simply be in the text.
+    ai_screening: str = "unknown"
+
+
 class FormatChanged(Exception):
     """The source answered, but not in its documented shape. ``detail`` names what was off."""
 
@@ -86,6 +98,10 @@ class BoardSource(Protocol):
 
     def read_board(self, slug: str, http: PoliteClient) -> BoardReading:
         """Every open posting of the board. Raises ``FormatChanged`` or a ``SourceHttpError``."""
+        ...
+
+    def read_posting(self, slug: str, posting_id: str, http: PoliteClient) -> PostingDetail:
+        """One posting of the board, by the id in its address. Raises like ``read_board``."""
         ...
 
 

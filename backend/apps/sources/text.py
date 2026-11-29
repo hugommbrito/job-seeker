@@ -18,11 +18,12 @@ from html.parser import HTMLParser
 _BLOCK = frozenset(
     {
         "p", "div", "li", "ul", "ol", "br", "tr", "table", "section", "article", "header",
-        "footer", "blockquote", "pre", "hr", "h1", "h2", "h3", "h4", "h5", "h6",
+        "footer", "blockquote", "pre", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "nav", "main",
+        "aside", "form", "dl", "dt", "dd", "td", "th", "figure",
     }
 )  # fmt: skip
-# Their content is not text a person reads.
-_SKIPPED = frozenset({"script", "style", "noscript", "template"})
+# Their content is not text a person reads on the page.
+_SKIPPED = frozenset({"script", "style", "noscript", "template", "head"})
 
 # Spaces and tabs, and the no-break space that HTML uses for both.
 _SPACES = re.compile(r"[ \t\r\f\v\xa0]+")

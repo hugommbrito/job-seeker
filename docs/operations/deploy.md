@@ -536,3 +536,24 @@ named in `DJANGO_ADMIN_HOSTS`, which the public proxy never forwards
 **Verify** after the first companies exist: within 15 minutes **Operations** shows the sources
 being read, and each company on the **Companies** page says how many postings its board has.
 
+### 9.6 Capture from an address
+
+No server step and no variable. **Add posting** now takes an address alone:
+
+- On Greenhouse, Lever or Ashby the posting is asked for through that system's own API, in the
+  source's turn like any other request to it.
+- LinkedIn and Indeed are refused before any request, with the instruction to paste the text.
+- Any other address is fetched once by the worker, and only if it is https, resolves to public
+  addresses only, and stays so after every redirect. The connection goes to the address that
+  was checked, not to the name again
+  ([ADR 0019](../adr/0019-capture-from-an-address.md)).
+
+**Verify** on the server, as a member:
+
+1. The address of one posting on a board the app reads becomes a capture with its fields
+   filled in, in under a minute.
+2. A LinkedIn address is refused at once with the instruction to paste.
+3. An address inside the server answers "that address is not on the public internet", and
+   nothing was asked of it. `https://litellm/` is a safe one to try: the name resolves only on
+   the server's own network.
+

@@ -59,24 +59,16 @@ export function CapturePage() {
       {canWrite ? (
         <Card>
           <CardHeader>
-            <CardTitle>Paste the posting</CardTitle>
+            <CardTitle>Give its address, or paste it</CardTitle>
             <CardDescription>
-              Copy the whole posting from the page and paste it here. It is read in the
-              background; you review every field before anything is saved.
+              An address alone is enough for most sites: the posting is fetched and read in the
+              background. LinkedIn and Indeed cannot be fetched, so copy the whole posting from
+              the page and paste it. You review every field before anything is saved.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={submit} className="flex flex-col gap-3">
-              <Label htmlFor="capture-text">Posting text</Label>
-              <Textarea
-                id="capture-text"
-                required
-                rows={12}
-                maxLength={MAX_CHARS}
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-              />
-              <Label htmlFor="capture-url">Where it was posted (optional)</Label>
+              <Label htmlFor="capture-url">The posting's address</Label>
               <Input
                 id="capture-url"
                 type="url"
@@ -84,13 +76,21 @@ export function CapturePage() {
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
               />
+              <Label htmlFor="capture-text">Or its text</Label>
+              <Textarea
+                id="capture-text"
+                rows={12}
+                maxLength={MAX_CHARS}
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+              />
               {create.isError && (
                 <p role="alert" className="text-sm text-destructive">
                   {create.error.message}
                 </p>
               )}
               <div>
-                <Button type="submit" disabled={create.isPending || !text.trim()}>
+                <Button type="submit" disabled={create.isPending || (!text.trim() && !url.trim())}>
                   {create.isPending ? "Keeping it…" : "Read the posting"}
                 </Button>
               </div>

@@ -26,6 +26,7 @@ added and the old one gets a line pointing to it.
 | [0016](0016-sources-pacing-and-polling-in-the-database.md) | A source's pacing, its breaker and a board's schedule live in the database | Accepted |
 | [0017](0017-adzuna-is-discovery-only.md) | Adzuna finds postings and does not get them judged; what it estimates is not a fact | Accepted |
 | [0018](0018-admin-on-an-internal-host-and-a-shared-catalog-of-companies.md) | The admin is served on an internal host only, and the catalog of companies is shared | Accepted |
+| [0019](0019-capture-from-an-address.md) | Capture from an address: three kinds of address, and a fetch that cannot be turned inward | Accepted |
 
 ## Format
 

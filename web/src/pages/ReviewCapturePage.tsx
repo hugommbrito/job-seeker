@@ -96,6 +96,23 @@ const REASONS: Record<string, string> = {
   over_budget: "today's limit of model calls has been reached",
   denied: "this account cannot use the model",
   stalled: "it was never picked up by the background worker",
+  // An address that could not be read. For these there is no text either: paste it.
+  site_refused: "the site refused to be read",
+  not_public: "that address is not on the public internet",
+  not_https: "only https addresses can be read",
+  paste_only: "that site cannot be read by this app",
+  not_found: "there is no posting at that address any more",
+  no_text: "the page shows nothing to read without a browser",
+  too_long: "the page is far longer than one posting",
+  too_large: "the page is far larger than one posting",
+  not_a_page: "the address is a file, not a page",
+  too_many_redirects: "the address kept redirecting",
+  bad_redirect: "the address redirected nowhere",
+  timeout: "the site did not answer in time",
+  unreachable: "the site could not be reached",
+  unresolvable: "that address does not exist",
+  source_paused: "the job board is paused for now",
+  format_changed: "the job board answered in a way the app does not know",
 };
 
 function Hint({ quote, flagged }: { quote?: string; flagged?: boolean }) {
@@ -406,8 +423,13 @@ export function ReviewCapturePage() {
             {data.extraction_error && REASONS[data.extraction_error]
               ? `: ${REASONS[data.extraction_error]}`
               : ""}
-            . Fill in the fields below.
+            . {data.description_text ? "Fill in the fields below." : "Paste the posting's text instead."}
           </span>
+          {!data.description_text && (
+            <Link to="/capture" className="underline underline-offset-4">
+              Paste it
+            </Link>
+          )}
           {canWrite && (
             <Button
               variant="outline"
@@ -419,6 +441,14 @@ export function ReviewCapturePage() {
             </Button>
           )}
         </div>
+      )}
+
+      {(data.proposal?.conflicts?.length ?? 0) > 0 && (
+        <p role="status" className="rounded-lg border p-3 text-sm">
+          The posting's own data and its text disagree about:{" "}
+          {data.proposal?.conflicts?.map((field) => field.replaceAll("_", " ")).join(", ")}. What
+          the posting's data says is shown; check it against the text.
+        </p>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">

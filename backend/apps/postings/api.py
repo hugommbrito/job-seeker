@@ -24,7 +24,7 @@ from apps.accounts.demo import demo_denied, demo_readable
 from apps.applications import services as applications
 from apps.applications.api import ApplicationDetailOut, Name, Short, Title, WebUrl
 from apps.applications.models import Application, Stage
-from apps.postings import services
+from apps.postings import services, url_capture
 from apps.postings.extraction import MAX_POSTING_CHARS, CaptureExtraction
 from apps.postings.models import (
     CaptureSource,
@@ -35,7 +35,7 @@ from apps.postings.models import (
     UserPosting,
     WorkplaceType,
 )
-from apps.postings.tasks import extract_capture
+from apps.postings.tasks import extract_capture, fetch_capture
 from apps.tenancy.context import current_user_id
 
 logger = logging.getLogger(__name__)
@@ -44,20 +44,29 @@ router = Router(tags=["captures"])
 
 
 class CaptureIn(Schema):
-    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_POSTING_CHARS)]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_POSTING_CHARS)] = (
+        ""
+    )
+    # With text, where it was posted. Alone, the address to read the posting from.
     url: WebUrl = ""
 
     @model_validator(mode="after")
-    def needs_text(self) -> CaptureIn:
-        if not self.text:
-            raise ValueError("Paste the posting's text.")
+    def needs_text_or_address(self) -> CaptureIn:
+        if not self.text and not self.url:
+            raise ValueError("Paste the posting's text, or give its address.")
         return self
 
 
 class Proposal(CaptureExtraction):
-    """The model's reading after code checked its quotes; ``issues`` names what was dropped."""
+    """The reading after code checked it.
+
+    ``issues`` names the fields whose values were dropped because their quote was not in the
+    posting. ``conflicts`` names the fields where the source's own data and the text disagreed;
+    the source's value is the one shown.
+    """
 
     issues: list[str]
+    conflicts: list[str] = Field(default_factory=list)
 
 
 class CaptureOut(Schema):
@@ -133,20 +142,43 @@ def _capture(capture_id: int) -> UserPosting:
 
 def _queue_reading(capture: UserPosting) -> None:
     user_id, capture_id = current_user_id(), capture.pk
+    # A capture with an address and no text yet has to be fetched before it can be read.
+    task = fetch_capture if not capture.description_text else extract_capture
     # After commit, so the worker can see the row; robust, so a broker that is down costs the
     # reading (the sweeper hands the capture back as not evaluated), not the request.
-    transaction.on_commit(lambda: extract_capture.delay(user_id, capture_id), robust=True)
+    transaction.on_commit(lambda: task.delay(user_id, capture_id), robust=True)
+
+
+# Why an address is refused before anything is asked of it, in words a person can act on.
+_REFUSALS = {
+    "not_https": "Only https addresses can be read. Paste the posting's text instead.",
+    "paste_only": (
+        "LinkedIn and Indeed cannot be read by this app. Open the posting, copy its text and "
+        "paste it here."
+    ),
+    "board_not_posting": (
+        "That is the address of a whole job board. Open one posting and give its address, or "
+        "follow the company on the Companies page."
+    ),
+}
 
 
 @router.post("", response={201: CaptureOut})
 @demo_denied
 def create_capture(request: HttpRequest, payload: CaptureIn) -> Status[UserPosting]:
-    capture = UserPosting.objects.create(
-        source=CaptureSource.PASTE,
-        url=payload.url,
-        description_text=payload.text,
-        content_hash=services.content_hash(payload.text),
-    )
+    if payload.text:
+        capture = UserPosting.objects.create(
+            source=CaptureSource.PASTE,
+            url=payload.url,
+            description_text=payload.text,
+            content_hash=services.content_hash(payload.text),
+        )
+    else:
+        refusal = url_capture.refusal(payload.url)
+        if refusal is not None:
+            raise HttpError(422, _REFUSALS[refusal])
+        # The worker fetches it: the api makes no request to anywhere a person names.
+        capture = UserPosting.objects.create(source=CaptureSource.URL, url=payload.url)
     _queue_reading(capture)
     return Status(201, capture)
 

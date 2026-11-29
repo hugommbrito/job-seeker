@@ -109,6 +109,35 @@ describe("ReviewCapturePage", () => {
     expect(screen.getByLabelText("Company")).toHaveValue("");
   });
 
+  it("says what to do when the address could not be read, and where the data and the text disagree", async () => {
+    serve({
+      "GET /api/captures/3": () =>
+        json(
+          200,
+          capture({
+            source: "url",
+            description_text: "",
+            extraction_status: "not_evaluated",
+            extraction_error: "site_refused",
+            proposal: null,
+          }),
+        ),
+    });
+    renderPage(<ReviewCapturePage />, ROUTE);
+    expect(await screen.findByText(/the site refused to be read/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Paste it" })).toHaveAttribute("href", "/capture");
+  });
+
+  it("names the fields where the posting's data and its text disagree", async () => {
+    const base = capture();
+    serve({
+      "GET /api/captures/3": () =>
+        json(200, { ...base, proposal: { ...base.proposal, conflicts: ["salary", "ai_screening"] } }),
+    });
+    renderPage(<ReviewCapturePage />, ROUTE);
+    expect(await screen.findByText(/disagree about: salary, ai screening/)).toBeInTheDocument();
+  });
+
   it("shows the posting as text", async () => {
     serve({
       "GET /api/captures/3": () => json(200, capture({ description_text: "<img src=x onerror=alert(1)>" })),

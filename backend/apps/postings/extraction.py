@@ -178,3 +178,67 @@ def as_decimal(value: float | None) -> Decimal | None:
         return Decimal(str(value)).quantize(Decimal("0.01"))
     except InvalidOperation:
         return None
+
+
+# Each field a source can state by itself, with the capture's column that holds it and the
+# value that means "not stated".
+_STRUCTURED: tuple[tuple[str, str, Any], ...] = (
+    ("title", "title", ""),
+    ("company", "company_name", ""),
+    ("location", "location_text", ""),
+    ("workplace_type", "workplace_type", "unknown"),
+    ("employment_type", "employment_type", "unknown"),
+    ("ai_screening", "ai_screening", "unknown"),
+)
+
+
+def empty_proposal() -> dict[str, Any]:
+    """A proposal that proposes nothing: every field as the model would leave a silent text."""
+    values: dict[str, Any] = {}
+    for name, field in CaptureExtraction.model_fields.items():
+        if name.endswith("_quote"):
+            values[name] = ""
+        elif name == "language":
+            values[name] = "other"
+        elif field.annotation is not None and "unknown" in str(field.annotation):
+            values[name] = "unknown"
+        else:
+            values[name] = None
+    return {**values, "issues": [], "conflicts": []}
+
+
+def with_structured(proposal: dict[str, Any] | None, capture: Any) -> dict[str, Any]:
+    """Lay what the source itself stated over what was read from the text.
+
+    A structured field always wins over text. Where the two disagree the field is named under
+    "conflicts", so that the person sees there was a disagreement: it is flagged, not resolved
+    in silence.
+    """
+    merged = dict(proposal) if proposal is not None else empty_proposal()
+    conflicts: list[str] = []
+
+    def put(field: str, stated: Any, empty: Any) -> None:
+        if stated in (None, "", empty):
+            return
+        read = merged.get(field)
+        if read not in (None, "", empty) and str(read).strip().lower() != str(stated).lower():
+            conflicts.append(field)
+        merged[field] = stated
+
+    for field, column, empty in _STRUCTURED:
+        put(field, getattr(capture, column), empty)
+    if capture.application_deadline is not None:
+        put("application_deadline", capture.application_deadline.isoformat(), None)
+    if capture.salary_origin == "structured":
+        read = (merged.get("salary_min"), merged.get("salary_max"))
+        stated = tuple(
+            float(value) if value is not None else None
+            for value in (capture.salary_min, capture.salary_max)
+        )
+        if read != (None, None) and read != stated:
+            conflicts.append("salary")
+        merged["salary_min"], merged["salary_max"] = stated
+        merged["salary_currency"] = capture.salary_currency or None
+        merged["salary_period"] = capture.salary_period
+    merged["conflicts"] = sorted(conflicts)
+    return merged

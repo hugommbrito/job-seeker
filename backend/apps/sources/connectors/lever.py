@@ -19,6 +19,7 @@ from apps.sources.connectors.base import (
     BoardReading,
     FormatChanged,
     NormalisedPosting,
+    PostingDetail,
     Unparsable,
     decimal_of,
     distinct,
@@ -128,3 +129,9 @@ class Lever:
                 continue
             reading.postings.append(posting)
         return reading
+
+    def read_posting(self, slug: str, posting_id: str, http: PoliteClient) -> PostingDetail:
+        item = http.get_json(f"{API}/{slug}/{posting_id}", {"mode": "json"})
+        if not isinstance(item, dict) or item.get("id") in (None, ""):
+            raise FormatChanged("no posting")
+        return PostingDetail(posting=_posting(item))

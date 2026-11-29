@@ -26,6 +26,7 @@ from apps.sources.connectors.base import (
     BoardReading,
     FormatChanged,
     NormalisedPosting,
+    PostingDetail,
     Unparsable,
     decimal_of,
     distinct,
@@ -33,7 +34,7 @@ from apps.sources.connectors.base import (
     ordered_salary,
     text_of,
 )
-from apps.sources.http import PoliteClient
+from apps.sources.http import PoliteClient, SourceHttpError
 from apps.sources.text import html_to_text, tidy
 
 API = "https://api.ashbyhq.com/posting-api/job-board"
@@ -142,3 +143,10 @@ class Ashby:
                 continue
             reading.postings.append(posting)
         return reading
+
+    def read_posting(self, slug: str, posting_id: str, http: PoliteClient) -> PostingDetail:
+        # This source has no address for one posting: the board is read and the posting found.
+        for posting in self.read_board(slug, http).postings:
+            if posting.source_id == posting_id:
+                return PostingDetail(posting=posting)
+        raise SourceHttpError("http_404", self.board_url(slug))

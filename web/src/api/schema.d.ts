@@ -1138,7 +1138,10 @@ export interface components {
         };
         /** CaptureIn */
         CaptureIn: {
-            /** Text */
+            /**
+             * Text
+             * @default
+             */
             text: string;
             /**
              * Url
@@ -1585,7 +1588,11 @@ export interface components {
         };
         /**
          * Proposal
-         * @description The model's reading after code checked its quotes; ``issues`` names what was dropped.
+         * @description The reading after code checked it.
+         *
+         *     ``issues`` names the fields whose values were dropped because their quote was not in the
+         *     posting. ``conflicts`` names the fields where the source's own data and the text disagreed;
+         *     the source's value is the one shown.
          */
         Proposal: {
             /**
@@ -1608,6 +1615,8 @@ export interface components {
             company: string | null;
             /** Company Quote */
             company_quote: string;
+            /** Conflicts */
+            conflicts?: string[];
             /** Deadline Quote */
             deadline_quote: string;
             /** Employment Quote */

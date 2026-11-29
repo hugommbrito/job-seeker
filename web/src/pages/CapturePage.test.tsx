@@ -27,8 +27,10 @@ describe("CapturePage", () => {
     });
     renderPage(<CapturePage />, { route: "/capture", path: "/capture" });
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("Posting text"), "Senior Data Analyst at Example Analytics");
-    await user.type(screen.getByLabelText(/Where it was posted/), "https://jobs.example.org/3");
+    // Nothing to read yet: neither an address nor a text.
+    expect(screen.getByRole("button", { name: "Read the posting" })).toBeDisabled();
+    await user.type(screen.getByLabelText("Or its text"), "Senior Data Analyst at Example Analytics");
+    await user.type(screen.getByLabelText("The posting's address"), "https://jobs.example.org/3");
     await user.click(screen.getByRole("button", { name: "Read the posting" }));
 
     expect(await screen.findByTestId("location")).toHaveTextContent("/capture/3");
@@ -36,6 +38,26 @@ describe("CapturePage", () => {
     expect(await create?.json()).toEqual({
       text: "Senior Data Analyst at Example Analytics",
       url: "https://jobs.example.org/3",
+    });
+  });
+
+  it("takes an address alone, for the worker to fetch", async () => {
+    document.cookie = "csrftoken=token";
+    const requests = serve({
+      "GET /api/captures": () => json(200, []),
+      "POST /api/captures": () => json(201, { ...PENDING, source: "url", description_text: "" }),
+    });
+    renderPage(<CapturePage />, { route: "/capture", path: "/capture" });
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByLabelText("The posting's address"),
+      "https://boards.greenhouse.io/examplecorp/jobs/1",
+    );
+    await user.click(screen.getByRole("button", { name: "Read the posting" }));
+    const create = requests.find((request) => request.method === "POST");
+    expect(await create?.json()).toEqual({
+      text: "",
+      url: "https://boards.greenhouse.io/examplecorp/jobs/1",
     });
   });
 
@@ -51,6 +73,6 @@ describe("CapturePage", () => {
   it("offers the guest no form", async () => {
     serve({ "GET /api/captures": () => json(200, []) });
     renderPage(<CapturePage />, { route: "/capture", path: "/capture", user: GUEST });
-    expect(screen.queryByLabelText("Posting text")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Or its text")).not.toBeInTheDocument();
   });
 });

@@ -18,16 +18,20 @@ Three things about this source:
 from __future__ import annotations
 
 import re
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any
 
 from apps.sources.connectors.base import (
     BoardReading,
     FormatChanged,
     NormalisedPosting,
+    PostingDetail,
     Unparsable,
+    decimal_of,
     distinct,
     instant_of,
+    ordered_salary,
     text_of,
 )
 from apps.sources.http import PoliteClient
@@ -95,3 +99,50 @@ class Greenhouse:
                 continue
             reading.postings.append(posting)
         return reading
+
+    def read_posting(self, slug: str, posting_id: str, http: PoliteClient) -> PostingDetail:
+        job = http.get_json(f"{API}/{slug}/jobs/{posting_id}", {"pay_transparency": "true"})
+        if not isinstance(job, dict) or job.get("id") in (None, ""):
+            raise FormatChanged("no posting")
+        posting = _posting(job)
+        _pay(posting, job.get("pay_input_ranges"))
+        deadline = text_of(job.get("application_deadline"), 40)[:10]
+        try:
+            closes = date.fromisoformat(deadline) if deadline else None
+        except ValueError:
+            closes = None
+        disclosed = job.get("include_ai_disclaimer") is True and bool(job.get("ai_disclaimer"))
+        return PostingDetail(
+            posting=posting,
+            company_name=text_of(job.get("company_name"), 200),
+            application_deadline=closes,
+            ai_screening="yes" if disclosed else "unknown",
+        )
+
+
+# A range of this size or more can only be a year's pay; the source does not say the period.
+_ANNUAL_FROM = Decimal(10_000)
+
+
+def _pay(posting: NormalisedPosting, ranges: object) -> None:
+    """The posting's pay range, when the source states exactly one.
+
+    Several ranges are for several places or levels, and choosing one would be a guess: the
+    text, which names them, is left to say which applies.
+    """
+    stated = (
+        [entry for entry in ranges if isinstance(entry, dict)] if isinstance(ranges, list) else []
+    )
+    if len(stated) != 1:
+        return
+    cents = [decimal_of(stated[0].get(name)) for name in ("min_cents", "max_cents")]
+    low, high = ordered_salary(*(None if value is None else value / 100 for value in cents))
+    if low is None and high is None:
+        return
+    posting.salary_min, posting.salary_max = low, high
+    currency = text_of(stated[0].get("currency_type"), 3).upper()
+    posting.salary_currency = currency if len(currency) == 3 and currency.isalpha() else ""
+    smallest = low if low is not None else high
+    posting.salary_period = (
+        "year" if smallest is not None and smallest >= _ANNUAL_FROM else "unknown"
+    )
