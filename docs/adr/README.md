@@ -33,6 +33,7 @@ added and the old one gets a line pointing to it.
 | [0023](0023-the-feed-and-what-a-person-can-do-with-a-posting.md) | The feed: reached through a person's own rows, and shared rows are never deleted | Accepted |
 | [0024](0024-calibration-labels-frozen-sets-and-the-evaluation.md) | Calibration: blind labels, frozen sets, and an evaluation that sends nothing unasked | Accepted |
 | [0025](0025-email-and-browser-notifications.md) | Email and browser notifications: two more channels, and web push without a library | Accepted |
+| [0026](0026-the-daily-digest-and-the-instant-alert.md) | The daily digest and the instant alert: once a day by a row, at once by a threshold | Accepted |
 
 ## Format
 

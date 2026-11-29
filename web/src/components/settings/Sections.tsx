@@ -393,6 +393,11 @@ export function NotificationsSection({
   const [nextAction, setNextAction] = useState(notify.remind_next_action);
   const [decision, setDecision] = useState(notify.remind_decision_due);
   const [quietApps, setQuietApps] = useState(notify.remind_quiet);
+  const [digest, setDigest] = useState(notify.daily_digest ?? true);
+  const [digestHour, setDigestHour] = useState(String(notify.digest_hour ?? 8));
+  const [alertAt, setAlertAt] = useState(
+    notify.alert_min_score == null ? "" : String(notify.alert_min_score),
+  );
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -404,6 +409,10 @@ export function NotificationsSection({
           remind_next_action: nextAction,
           remind_decision_due: decision,
           remind_quiet: quietApps,
+          daily_digest: digest,
+          digest_hour: Number(digestHour),
+          // Empty means never: what counts as a high score is the person's to say.
+          alert_min_score: alertAt.trim() === "" ? null : Number(alertAt),
         },
       },
       { onSuccess: onSaved },
@@ -443,6 +452,37 @@ export function NotificationsSection({
           <span className="text-sm">to</span>
           <Input aria-label="Quiet until" type="time" className="w-32" disabled={!quiet} value={end} onChange={(e) => setEnd(e.target.value)} />
         </div>
+      </Row>
+      <Row
+        label="Daily summary"
+        hint="The best new postings, what is due on your board and the week's interviews. Not sent on a day with nothing to say."
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Checkbox id="notify-digest" checked={digest} onCheckedChange={(on) => setDigest(on === true)} />
+          <Label htmlFor="notify-digest" className="font-normal">
+            Each day from
+          </Label>
+          <NativeSelect
+            aria-label="Daily summary from"
+            className="w-28"
+            disabled={!digest}
+            value={digestHour}
+            onChange={(e) => setDigestHour(e.target.value)}
+          >
+            {Array.from({ length: 24 }, (_, hour) => (
+              <NativeSelectOption key={hour} value={String(hour)}>
+                {String(hour).padStart(2, "0")}:00
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+      </Row>
+      <Row
+        label="Strong matches"
+        htmlFor="notify-alert"
+        hint="Tell me at once when a posting scores at least this, out of 100. Empty: never."
+      >
+        <Input id="notify-alert" type="number" min={1} max={100} className="sm:w-28" value={alertAt} onChange={(e) => setAlertAt(e.target.value)} />
       </Row>
       {children}
       <Saving error={update.error} pending={update.isPending} label={submitLabel} saved={update.isSuccess} />

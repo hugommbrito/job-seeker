@@ -27,8 +27,10 @@ from apps.experience.models import ExperienceBullet
 from apps.geo.index import StopIndex, stop_index
 from apps.llm.models import CallOutcome
 from apps.llm.service import ModelTask, TaskResult, run_task
+from apps.notifications.service import notify
 from apps.postings.models import JobPosting, SalaryOrigin
-from apps.profiles.models import Track
+from apps.profiles.models import Profile, Track
+from apps.profiles.settings import NotifySettings, read
 from apps.ranking import extraction as extracting
 from apps.ranking import scoring
 from apps.ranking.evidence import RoleEvidence, as_text, evidence_for
@@ -383,13 +385,39 @@ def _review_office(posting: JobPosting, facts: PostingFacts, extraction: dict[st
     )
 
 
+def _alert_threshold(user_id: int) -> int | None:
+    """In a tenant context: the score from which the person wants to be told at once."""
+    profile = Profile.objects.filter(user_id=user_id).first()
+    preferences = read(NotifySettings, profile.notify if profile else {}, f"profile of {user_id}")
+    return preferences.alert_min_score
+
+
+def _alert(posting: JobPosting, score: float) -> int:
+    """In a tenant context: announce a posting judged at or above the person's own threshold.
+
+    Once per posting, whatever is judged again later: the dedupe key is the posting. Only a
+    real judging does this; recomputing stored scores (`rank_stored`) announces nothing.
+    """
+    employer = posting.company_name or (posting.company.name if posting.company else "")
+    created = notify(
+        kind="strong_match",
+        dedupe_key=f"match:{posting.pk}",
+        # A title from outside, on one line, as text.
+        title=f"A strong match: {' '.join(posting.title.split())}"[:200],
+        body=" · ".join(part for part in (employer, f"{round(score)} out of 100") if part),
+        link="/feed",
+    )
+    return int(created is not None)
+
+
 def judge(user_id: int, http: PoliteClient, default_currency: str = "CAD") -> dict[str, int]:
     """Judge what the day's allowance has room for. Call it outside any tenant context."""
-    counts = {"judged": 0, "not_evaluated": 0, "eliminated": 0, "waiting": 0}
+    counts = {"judged": 0, "not_evaluated": 0, "eliminated": 0, "waiting": 0, "alerts": 0}
     with tenant_context(user_id):
         person = load_person(user_id)
         left = _left_today(person)
         skills = person_skills(person)
+        alert_at = _alert_threshold(user_id)
         # A few more than can be judged: some will be set aside without using a turn.
         pool = _pool(left + 20) if left > 0 else []
         counts["waiting"] = (
@@ -482,6 +510,8 @@ def judge(user_id: int, http: PoliteClient, default_currency: str = "CAD") -> di
                 updated_at=timezone.now(),
             )
             _review_office(posting, facts, read.data)
+            if alert_at is not None and scored.score >= alert_at:
+                counts["alerts"] += _alert(posting, scored.score)
         counts["judged"] += 1
     return counts
 

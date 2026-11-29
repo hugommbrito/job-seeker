@@ -2630,6 +2630,31 @@
       "NotifySettings": {
         "additionalProperties": false,
         "properties": {
+          "alert_min_score": {
+            "anyOf": [
+              {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Min Score"
+          },
+          "daily_digest": {
+            "default": true,
+            "title": "Daily Digest",
+            "type": "boolean"
+          },
+          "digest_hour": {
+            "default": 8,
+            "maximum": 23,
+            "minimum": 0,
+            "title": "Digest Hour",
+            "type": "integer"
+          },
           "follow_up_after_days": {
             "default": 14,
             "maximum": 90,

@@ -10,6 +10,7 @@ from django.conf import settings
 
 from apps.accounts.models import Role, User
 from apps.llm.embeddings import get_embedder
+from apps.notifications.tasks import deliver_user
 from apps.operations.runs import recorded
 from apps.ranking import judging, pipeline
 from apps.sources.http import PoliteClient
@@ -46,5 +47,9 @@ def rank_everyone() -> None:
                 counts["eliminated"] += judged["eliminated"]
                 for name in ("judged", "not_evaluated"):
                     counts[name] += judged[name]
+                if judged["alerts"]:
+                    # Not left for the next scheduled delivery: an alert is meant to be prompt.
+                    deliver_user.delay(user_id)
+                    counts["alerts"] = counts.get("alerts", 0) + judged["alerts"]
         finally:
             http.close()

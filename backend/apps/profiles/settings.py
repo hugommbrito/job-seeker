@@ -65,6 +65,13 @@ class NotifySettings(Strict):
     remind_next_action: bool = True
     remind_decision_due: bool = True
     remind_quiet: bool = True
+    # Once a day, from this hour of the person's own clock: the best new postings, what is due
+    # and the week's interviews. Not sent on a day with nothing to say.
+    daily_digest: bool = True
+    digest_hour: Annotated[int, Field(ge=0, le=23)] = 8
+    # A posting judged at this score or above is announced at once, without waiting for the
+    # digest. Nothing is, until the person sets a score: what counts as high is theirs to say.
+    alert_min_score: Annotated[int, Field(ge=1, le=100)] | None = None
 
 
 TransitMode = Literal["subway", "light_rail", "streetcar", "bus"]

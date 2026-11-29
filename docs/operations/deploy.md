@@ -830,3 +830,28 @@ table: it only records two new kinds of channel.
 A browser's subscription names the address pushes are sent to. Only addresses on the push
 services of Chrome, Firefox, Safari and Edge are accepted
 ([ADR 0025](../adr/0025-email-and-browser-notifications.md)).
+
+### 9.13 The daily digest and the instant alert
+
+No variable and no migration. The scheduler gains one task, `notifications.send_digests`, every
+fifteen minutes.
+
+Each person's digest goes once a day, from the hour set in **Settings → Notifications → Daily
+summary** (eight by default, on their own clock): up to five postings judged since the last
+digest, what is due on their board, and the interviews of the next seven days. A day with
+nothing to say sends nothing. It is an ordinary notification: in the app, and on every channel
+that is on (7.4, 9.12), outside quiet hours.
+
+**Strong matches** in the same place is empty by default: nothing is announced at once until a
+score is set there ([ADR 0026](../adr/0026-the-daily-digest-and-the-instant-alert.md)).
+
+**Verify** on the first morning after the deploy:
+
+1. **Operations** lists `notifications.send_digests`, and its last run's counts show one of
+   `sent`, `nothing`, `not_yet`, `already` or `off` for each member.
+2. With something due on the board or a posting judged the day before, the digest is in
+   **Notifications** soon after the hour, and arrives on each channel that is on. That is the
+   plan's acceptance for this phase: the digest on all three channels, once 7.4 and 9.12 are
+   set up.
+3. Set **Strong matches** below the score of a posting waiting to be judged; after the next
+   `ranking.rank` run that judges one at or above it, "A strong match" arrives once.

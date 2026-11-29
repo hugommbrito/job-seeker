@@ -6,7 +6,7 @@ import logging
 
 from celery import shared_task
 
-from apps.notifications import reminders, service
+from apps.notifications import digest, reminders, service
 from apps.notifications.email import get_mailer
 from apps.notifications.service import Senders
 from apps.notifications.telegram import get_bot
@@ -74,3 +74,13 @@ def scan_reminders() -> None:
             # Outside the tenant context: delivery calls the bot.
             counts["sent"] += service.deliver_pending(user_id, available)["sent"]
             counts["users"] += 1
+
+
+@shared_task(name="notifications.send_digests")
+def send_digests() -> None:
+    """Ask, for each person, whether their digest's hour has come and today's is still owed."""
+    with recorded("notifications.send_digests") as counts:
+        available = senders(counts)
+        for user_id in service.recipients():
+            outcome = digest.send_due(user_id, available)
+            counts[outcome] = counts.get(outcome, 0) + 1

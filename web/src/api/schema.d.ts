@@ -2056,6 +2056,18 @@ export interface components {
         };
         /** NotifySettings */
         NotifySettings: {
+            /** Alert Min Score */
+            alert_min_score?: number | null;
+            /**
+             * Daily Digest
+             * @default true
+             */
+            daily_digest: boolean;
+            /**
+             * Digest Hour
+             * @default 8
+             */
+            digest_hour: number;
             /**
              * Follow Up After Days
              * @default 14

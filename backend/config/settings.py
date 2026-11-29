@@ -237,6 +237,9 @@ SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     "notifications.deliver": {"interval": timedelta(minutes=5)},
     # Reminders are about dates; a quarter of an hour after one comes due is soon enough.
     "notifications.scan_reminders": {"interval": timedelta(minutes=15)},
+    # Asks whose digest is due. The hour is the person's own and "once today" is a row in the
+    # database, so a deploy at the wrong minute delays a digest and never drops or repeats it.
+    "notifications.send_digests": {"interval": timedelta(minutes=15)},
 }
 CELERY_BEAT_SCHEDULE = {
     name: {"task": name, "schedule": spec["interval"]} for name, spec in SCHEDULED_TASKS.items()

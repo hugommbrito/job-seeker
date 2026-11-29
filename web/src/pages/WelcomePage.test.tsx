@@ -79,6 +79,10 @@ describe("WelcomePage", () => {
             remind_next_action: true,
             remind_decision_due: true,
             remind_quiet: true,
+            // A profile saved before these existed reads as the defaults: on, at eight, never.
+            daily_digest: true,
+            digest_hour: 8,
+            alert_min_score: null,
           },
         },
       ],
