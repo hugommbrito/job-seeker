@@ -38,6 +38,8 @@ COPY --from=python-deps /app/.venv /app/.venv
 COPY backend/ /app/
 # The demo persona, which the migrate service loads when DEMO_SEED=1.
 COPY demo/ /app/demo/
+# The made-up evaluation sets, so that the evaluation commands can be tried where they run.
+COPY evals/ /app/evals/
 COPY --from=web /src/web/dist /app/web_dist
 COPY infra/entrypoint.sh /usr/local/bin/entrypoint
 # Settings must import for collectstatic; these values are placeholders that are never used.

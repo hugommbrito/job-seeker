@@ -184,3 +184,45 @@ class HiddenCompany(TenantModel):
 
     def __str__(self) -> str:
         return f"hidden company {self.pk}"
+
+
+class Stratum(models.TextChoices):
+    """Where a posting stood in the ranking when the person labelled it."""
+
+    RULED_OUT = "ruled_out", "Ruled out by a filter"
+    NOT_JUDGED = "not_judged", "Passed the filters, not judged"
+    JUDGED = "judged", "Judged"
+
+
+class GoldenLabel(TenantModel):
+    """What the person themselves says of a posting: the answer the ranking is measured against.
+
+    A fit from 1 to 5, and a verdict on each must-have requirement. Given without seeing what
+    the ranking said, so that it measures the ranking instead of repeating it. Labels are frozen
+    into a versioned set before an evaluation; a thumb in the feed never changes one.
+    """
+
+    posting = models.ForeignKey(JobPosting, on_delete=models.CASCADE, related_name="+")
+    fit = models.PositiveSmallIntegerField()
+    # The person's verdict on each must-have: [{"requirement_id", "quote", "verdict"}]. The
+    # quote is the posting's words, kept so that a later reading that numbers the requirements
+    # differently can still be matched.
+    requirements = models.JSONField(default=list, blank=True)
+    stratum = models.CharField(max_length=12, choices=Stratum.choices)
+    note = models.CharField(max_length=500, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["user", "posting"], name="golden_label_once"),
+            models.CheckConstraint(
+                condition=models.Q(fit__gte=1, fit__lte=5), name="golden_label_fit_1_to_5"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(stratum__in=Stratum.values), name="golden_label_stratum_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"label {self.pk} for posting {self.posting_id}"

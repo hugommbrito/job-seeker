@@ -464,7 +464,11 @@ export function FeedPage() {
       <h1 className="font-heading text-lg font-semibold">Feed</h1>
       <p className="text-sm text-muted-foreground">
         Postings from the companies you follow and from your saved searches, ranked against your
-        experience. Every score opens into what it is made of.
+        experience. Every score opens into what it is made of.{" "}
+        <Link className="underline" to="/feed/labels">
+          Label a sample
+        </Link>{" "}
+        to check the ranking against your own judgement.
       </p>
       {!canWrite && (
         <p className="text-sm text-muted-foreground">

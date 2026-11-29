@@ -1,0 +1,351 @@
+{
+ "format": 1,
+ "name": "synthetic-v1",
+ "frozen_at": "2026-11-29T12:00:00Z",
+ "synthetic": true,
+ "person": {
+  "hard": {
+   "workplace_types": [
+    "remote",
+    "hybrid"
+   ],
+   "locations": [
+    "Toronto"
+   ],
+   "salary_floor": {
+    "amount": "70000",
+    "currency": "CAD",
+    "period": "year"
+   }
+  },
+  "soft": {
+   "salary_target": {
+    "amount": "100000",
+    "currency": "CAD",
+    "period": "year"
+   }
+  },
+  "skills": [
+   "sql",
+   "power bi",
+   "dbt",
+   "python",
+   "pandas",
+   "a/b testing"
+  ],
+  "default_currency": "CAD",
+  "tracks": [
+   {
+    "id": 1,
+    "name": "Data analysis",
+    "evidence": [
+     {
+      "heading": "Senior Data Analyst, Example Retail Ltd (2021-03 - now)",
+      "bullets": [
+       {
+        "id": 1,
+        "text": "Wrote the weekly margin report in SQL against the sales warehouse",
+        "evidence_level": "hands_on",
+        "skills": [
+         "SQL"
+        ]
+       },
+       {
+        "id": 2,
+        "text": "Built the store performance dashboards in Power BI",
+        "evidence_level": "hands_on",
+        "skills": [
+         "Power BI"
+        ]
+       },
+       {
+        "id": 3,
+        "text": "Led two analysts through the migration of reporting to dbt",
+        "evidence_level": "led",
+        "skills": [
+         "dbt"
+        ]
+       }
+      ]
+     },
+     {
+      "heading": "Data Analyst, Sample Logistics Inc (2018-06 - 2021-02)",
+      "bullets": [
+       {
+        "id": 4,
+        "text": "Automated the monthly forecast in Python with pandas",
+        "evidence_level": "hands_on",
+        "skills": [
+         "Python",
+         "pandas"
+        ]
+       },
+       {
+        "id": 5,
+        "text": "Supervised the vendor who ran the A/B tests for pricing",
+        "evidence_level": "supervised",
+        "skills": [
+         "A/B testing"
+        ]
+       }
+      ]
+     },
+     {
+      "heading": "BSc Statistics, Example University (2014 - 2018)",
+      "bullets": []
+     }
+    ]
+   }
+  ]
+ },
+ "cases": [
+  {
+   "posting": {
+    "id": 1,
+    "source": "synthetic",
+    "title": "Senior Data Analyst",
+    "company_name": "Example Bank",
+    "description_text": "Example Bank is hiring a Senior Data Analyst.\nWhat we ask for:\n- Advanced SQL on a large data warehouse\n- Dashboards built in Power BI\n- Experience with dbt is a plus\nThe salary range is $95,000 - $110,000 CAD per year.\nThis posting is for an existing vacancy.",
+    "location_text": "Toronto, ON",
+    "workplace_type": "remote",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 5,
+   "stratum": "judged",
+   "track_id": 1,
+   "must_haves": [
+    {
+     "quote": "Advanced SQL on a large data warehouse",
+     "verdict": "met"
+    },
+    {
+     "quote": "Dashboards built in Power BI",
+     "verdict": "met"
+    }
+   ]
+  },
+  {
+   "posting": {
+    "id": 2,
+    "source": "synthetic",
+    "title": "Analytics Engineer",
+    "company_name": "Example Insurance Co",
+    "description_text": "Example Insurance Co is hiring a Analytics Engineer.\nRequirements:\n- Production data models written in dbt\n- Python for data pipelines\n- Strong SQL\nHybrid, three days a week in our Toronto office.",
+    "location_text": "Toronto, ON",
+    "workplace_type": "hybrid",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 4,
+   "stratum": "judged",
+   "track_id": 1,
+   "must_haves": [
+    {
+     "quote": "Production data models written in dbt",
+     "verdict": "partial"
+    },
+    {
+     "quote": "Python for data pipelines",
+     "verdict": "met"
+    },
+    {
+     "quote": "Strong SQL",
+     "verdict": "met"
+    }
+   ]
+  },
+  {
+   "posting": {
+    "id": 3,
+    "source": "synthetic",
+    "title": "Machine Learning Engineer",
+    "company_name": "Sample Health Inc",
+    "description_text": "Sample Health Inc is hiring a Machine Learning Engineer.\nYou bring:\n- Deep learning models trained and shipped with PyTorch\n- Kubernetes in production\n- Python",
+    "location_text": "Toronto, ON",
+    "workplace_type": "remote",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 2,
+   "stratum": "judged",
+   "track_id": 1,
+   "must_haves": [
+    {
+     "quote": "Deep learning models trained and shipped with PyTorch",
+     "verdict": "missing"
+    },
+    {
+     "quote": "Kubernetes in production",
+     "verdict": "missing"
+    },
+    {
+     "quote": "Python",
+     "verdict": "met"
+    }
+   ]
+  },
+  {
+   "posting": {
+    "id": 4,
+    "source": "synthetic",
+    "title": "Pricing Analyst",
+    "company_name": "Example Grocers Ltd",
+    "description_text": "Example Grocers Ltd is hiring a Pricing Analyst.\nMust have:\n- Hands-on design and analysis of A/B tests\n- SQL reporting\nNice to have: experience in retail.",
+    "location_text": "Toronto, ON",
+    "workplace_type": "remote",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 3,
+   "stratum": "judged",
+   "track_id": 1,
+   "must_haves": [
+    {
+     "quote": "Hands-on design and analysis of A/B tests",
+     "verdict": "partial"
+    },
+    {
+     "quote": "SQL reporting",
+     "verdict": "met"
+    }
+   ]
+  },
+  {
+   "posting": {
+    "id": 5,
+    "source": "synthetic",
+    "title": "Business Intelligence Analyst",
+    "company_name": "Demo Telecom Corp",
+    "description_text": "Demo Telecom Corp is hiring a Business Intelligence Analyst.\n- Power BI reports for the finance team\n- SQL\nRemote within Canada.",
+    "location_text": "Toronto, ON",
+    "workplace_type": "remote",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 4,
+   "stratum": "not_judged",
+   "track_id": 1,
+   "must_haves": []
+  },
+  {
+   "posting": {
+    "id": 6,
+    "source": "synthetic",
+    "title": "Data Analyst, Marketing",
+    "company_name": "Example Media Group",
+    "description_text": "Example Media Group is hiring a Data Analyst, Marketing.\n- Campaign reporting in Google Analytics\n- SQL and spreadsheets",
+    "location_text": "Toronto, ON",
+    "workplace_type": "remote",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 3,
+   "stratum": "not_judged",
+   "track_id": 1,
+   "must_haves": []
+  },
+  {
+   "posting": {
+    "id": 7,
+    "source": "synthetic",
+    "title": "Data Engineer",
+    "company_name": "Sample Payments Ltd",
+    "description_text": "Sample Payments Ltd is hiring a Data Engineer.\n- Streaming pipelines on Kafka and Spark\n- Scala or Java",
+    "location_text": "Toronto, ON",
+    "workplace_type": "remote",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 2,
+   "stratum": "not_judged",
+   "track_id": 1,
+   "must_haves": []
+  },
+  {
+   "posting": {
+    "id": 8,
+    "source": "synthetic",
+    "title": "Sales Development Representative",
+    "company_name": "Demo Software Inc",
+    "description_text": "Demo Software Inc is hiring a Sales Development Representative.\n- Cold outreach to prospects\n- A quota-carrying role",
+    "location_text": "Toronto, ON",
+    "workplace_type": "remote",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 1,
+   "stratum": "not_judged",
+   "track_id": 1,
+   "must_haves": []
+  },
+  {
+   "posting": {
+    "id": 9,
+    "source": "synthetic",
+    "title": "Data Analyst",
+    "company_name": "Example Mining Corp",
+    "description_text": "Example Mining Corp is hiring a Data Analyst.\n- SQL reporting\nOn site, five days a week.",
+    "location_text": "Sudbury, ON",
+    "workplace_type": "onsite",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 1,
+   "stratum": "ruled_out",
+   "track_id": 1,
+   "must_haves": []
+  },
+  {
+   "posting": {
+    "id": 10,
+    "source": "synthetic",
+    "title": "Junior Data Analyst",
+    "company_name": "Sample Bank",
+    "description_text": "Sample Bank is hiring a Junior Data Analyst.\n- Excel and basic SQL\nThe salary range is $48,000 - $55,000 CAD per year.",
+    "location_text": "Toronto, ON",
+    "workplace_type": "remote",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 2,
+   "stratum": "ruled_out",
+   "track_id": 1,
+   "must_haves": []
+  },
+  {
+   "posting": {
+    "id": 11,
+    "source": "synthetic",
+    "title": "Data Analyst",
+    "company_name": "Demo Energy Ltd",
+    "description_text": "Demo Energy Ltd is hiring a Data Analyst.\n- SQL and Power BI\nHybrid in our Calgary office.",
+    "location_text": "Calgary, AB",
+    "workplace_type": "hybrid",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 2,
+   "stratum": "ruled_out",
+   "track_id": 1,
+   "must_haves": []
+  },
+  {
+   "posting": {
+    "id": 12,
+    "source": "synthetic",
+    "title": "Lead Data Analyst",
+    "company_name": "Example Transit Agency",
+    "description_text": "Example Transit Agency is hiring a Lead Data Analyst.\n- SQL, Power BI and a team of three analysts\nOn site at our downtown Toronto office, with flexible hours.",
+    "location_text": "Toronto, ON",
+    "workplace_type": "onsite",
+    "employment_type": "full_time",
+    "posted_at": "2026-11-20T15:00:00Z"
+   },
+   "fit": 5,
+   "stratum": "ruled_out",
+   "track_id": 1,
+   "must_haves": []
+  }
+ ]
+}

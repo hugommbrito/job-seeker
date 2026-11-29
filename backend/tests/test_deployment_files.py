@@ -100,3 +100,14 @@ def test_the_runbook_lets_the_workers_key_call_every_alias_the_gateway_has():
     # And every alias the app asks for is one the gateway has.
     assert settings.EMBEDDING_ALIAS in aliases
     assert {spec["model"] for spec in settings.LLM_TASKS.values()} <= aliases
+
+
+def test_the_image_carries_the_made_up_sets_the_runbook_runs():
+    # The evaluation commands are run inside the container, where only what the image copied
+    # exists. The runbook names these files; the image has to have them.
+    assert "COPY evals/ /app/evals/" in (ROOT / "infra" / "Dockerfile").read_text()
+    named = set(re.findall(r"evals/[a-z]+/[a-z0-9-]+\.json", RUNBOOK.read_text()))
+    assert named, "the runbook no longer tries the evaluation on a made-up set"
+    for path in named:
+        assert (ROOT / path).is_file(), path
+    assert "evals/" not in (ROOT / ".dockerignore").read_text()

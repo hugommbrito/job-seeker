@@ -38,7 +38,7 @@ from apps.notifications.models import (
 from apps.postings.extraction import CaptureExtraction, verify
 from apps.postings.models import CaptureSource, JobPosting, UserPosting
 from apps.profiles.models import Profile, SavedSearch, SearchMatch, Track, Watch
-from apps.ranking.models import HiddenCompany, NeedsReview, PostingScore
+from apps.ranking.models import GoldenLabel, HiddenCompany, NeedsReview, PostingScore
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import TenantModel
 
@@ -283,6 +283,20 @@ def _needs_review(user: User, canary: str) -> None:
 @seeds(HiddenCompany)
 def _hidden_companies(user: User, canary: str) -> None:
     HiddenCompany.objects.create(name=canary, name_key=canary)
+
+
+@seeds(GoldenLabel)
+def _golden_labels(user: User, canary: str) -> None:
+    posting, _ = JobPosting.objects.get_or_create(
+        source="greenhouse",
+        source_id="labelled-by-every-tenant",
+        defaults={
+            "title": "A posting in the shared catalog",
+            "first_seen_at": timezone.now(),
+            "last_seen_at": timezone.now(),
+        },
+    )
+    GoldenLabel.objects.create(posting=posting, fit=3, stratum="judged", note=canary)
 
 
 def _channel() -> NotificationChannel:

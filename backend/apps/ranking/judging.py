@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -24,7 +24,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from apps.experience.models import ExperienceBullet
-from apps.geo.index import stop_index
+from apps.geo.index import StopIndex, stop_index
 from apps.llm.models import CallOutcome
 from apps.llm.service import ModelTask, TaskResult, run_task
 from apps.postings.models import JobPosting, SalaryOrigin
@@ -212,6 +212,42 @@ def facts_with(
     return facts
 
 
+def reposts_of(posting: JobPosting) -> int:
+    """Other postings of the same company with the very same text."""
+    if not posting.company_id or not posting.content_hash:
+        return 0
+    return (
+        JobPosting.objects.filter(company_id=posting.company_id, content_hash=posting.content_hash)
+        .exclude(pk=posting.pk)
+        .count()
+    )
+
+
+@dataclass(frozen=True)
+class Surroundings:
+    """What a score depends on besides the posting and the person: the day, and the catalog.
+
+    Looked up when a posting is scored for real. The evaluation passes the ones it froze with
+    its set, so that the same set gives the same score on any later day.
+    """
+
+    now: datetime
+    posted_at: datetime
+    reposts: int
+    company_tags: list[str]
+    stops: StopIndex | None
+
+
+def surroundings_of(posting: JobPosting) -> Surroundings:
+    return Surroundings(
+        now=timezone.now(),
+        posted_at=posting.published_at or posting.first_seen_at,
+        reposts=reposts_of(posting),
+        company_tags=list(posting.company.tags) if posting.company else [],
+        stops=stop_index(),
+    )
+
+
 def scoring_context(
     person: Person,
     posting: JobPosting,
@@ -219,28 +255,23 @@ def scoring_context(
     extraction: dict[str, Any] | None,
     verdicts: dict[str, Any] | None,
     skills: frozenset[str],
+    around: Surroundings | None = None,
 ) -> scoring.Context:
-    reposts = (
-        JobPosting.objects.filter(company_id=posting.company_id, content_hash=posting.content_hash)
-        .exclude(pk=posting.pk)
-        .count()
-        if posting.company_id and posting.content_hash
-        else 0
-    )
+    around = around or surroundings_of(posting)
     stated = extraction or {}
     return scoring.Context(
         facts=facts,
         soft=person.soft,
         hard=person.hard,
-        now=timezone.now(),
-        posted_at=posting.published_at or posting.first_seen_at,
-        reposts=reposts,
-        company_tags=list(posting.company.tags) if posting.company else [],
+        now=around.now,
+        posted_at=around.posted_at,
+        reposts=around.reposts,
+        company_tags=around.company_tags,
         extraction=extraction,
         verdicts=verdicts,
         skills=skills,
         home=person.home,
-        stops=stop_index(),
+        stops=around.stops,
         # The source's own notice wins; otherwise what the text was read to say.
         ai_screening="yes"
         if posting.ai_screening == "yes"

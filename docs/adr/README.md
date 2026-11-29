@@ -31,6 +31,7 @@ added and the old one gets a line pointing to it.
 | [0021](0021-ranking-stages-one-and-two.md) | Ranking's first two stages: reasons on record, and embeddings that only order a queue | Accepted |
 | [0022](0022-judging-and-the-score.md) | Judging and the score: what the model is asked, what code checks, and how the number is made | Accepted |
 | [0023](0023-the-feed-and-what-a-person-can-do-with-a-posting.md) | The feed: reached through a person's own rows, and shared rows are never deleted | Accepted |
+| [0024](0024-calibration-labels-frozen-sets-and-the-evaluation.md) | Calibration: blind labels, frozen sets, and an evaluation that sends nothing unasked | Accepted |
 
 ## Format
 

@@ -139,6 +139,31 @@ def _store(
     return call
 
 
+def ask(task: ModelTask, content: str, *, model: str | None = None) -> GatewayResult:
+    """One call to the gateway for ``task``: nothing is read, stored or counted here.
+
+    ``run_task`` is how the app calls a model. This is the call inside it, on its own, for the
+    one caller that must not reuse a stored answer: the evaluation, which asks the same thing
+    several times to see how much the answer moves. ``model`` replaces the task's alias, so a
+    cheaper model can be tried without changing what the app itself uses.
+    """
+    gateway = gateway_module.get_gateway()
+    if gateway is None:
+        return GatewayResult(CallOutcome.UNAVAILABLE, error="no_gateway")
+    spec = settings.LLM_TASKS[task.name]
+    return gateway.run(
+        GatewayRequest(
+            model=model or spec["model"],
+            system=task.system,
+            content=content,
+            output=task.output,
+            effort=spec["effort"],
+            max_tokens=spec["max_tokens"],
+            timeout=spec.get("timeout"),
+        )
+    )
+
+
 def run_task[OutputT: pydantic.BaseModel](
     *,
     user_id: int,
@@ -168,22 +193,7 @@ def run_task[OutputT: pydantic.BaseModel](
             call = _store(task, entity, digest, GatewayResult(refusal, error=refusal.value))
             return TaskResult(refusal, None, call.pk)
 
-    gateway = gateway_module.get_gateway()
-    if gateway is None:
-        result = GatewayResult(CallOutcome.UNAVAILABLE, error="no_gateway")
-    else:
-        spec = settings.LLM_TASKS[task.name]
-        result = gateway.run(
-            GatewayRequest(
-                model=spec["model"],
-                system=task.system,
-                content=content,
-                output=task.output,
-                effort=spec["effort"],
-                max_tokens=spec["max_tokens"],
-                timeout=spec.get("timeout"),
-            )
-        )
+    result = ask(task, content)
 
     with tenant_context(user_id):
         call = _store(task, entity, digest, result)

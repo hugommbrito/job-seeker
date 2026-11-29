@@ -775,6 +775,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labels/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sample
+         * @description What to label: every posting already labelled, then enough of each place to fill it.
+         */
+        get: operations["apps_ranking_labels_sample"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels/{score_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Give Label */
+        put: operations["apps_ranking_labels_give_label"];
+        post?: never;
+        /** Remove Label */
+        delete: operations["apps_ranking_labels_remove_label"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -1822,6 +1860,47 @@ export interface components {
          * @enum {string}
          */
         ImportStatus: "pending" | "proposed" | "not_evaluated" | "saved";
+        /** LabelIn */
+        LabelIn: {
+            /** Fit */
+            fit: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Requirements
+             * @default []
+             */
+            requirements: components["schemas"]["RequirementIn"][];
+        };
+        /** LabelOut */
+        LabelOut: {
+            /** Fit */
+            fit: number;
+            /** Note */
+            note: string;
+            /** Requirements */
+            requirements: components["schemas"]["LabelledRequirement"][];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** LabelledRequirement */
+        LabelledRequirement: {
+            /** Quote */
+            quote: string;
+            /** Requirement Id */
+            requirement_id: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "met" | "partial" | "missing";
+        };
         /** LinkOut */
         LinkOut: {
             /**
@@ -1838,6 +1917,13 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** MustHave */
+        MustHave: {
+            /** Id */
+            id: string;
+            /** Quote */
+            quote: string;
         };
         /** NotificationOut */
         NotificationOut: {
@@ -2103,6 +2189,16 @@ export interface components {
             /** Ids */
             ids?: number[] | null;
         };
+        /** RequirementIn */
+        RequirementIn: {
+            /** Requirement Id */
+            requirement_id: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "met" | "partial" | "missing";
+        };
         /** RequirementOut */
         RequirementOut: {
             /** Bullet Ids */
@@ -2293,6 +2389,29 @@ export interface components {
          * @enum {string}
          */
         SalaryPeriod: "year" | "month" | "week" | "day" | "hour" | "unknown";
+        /** SampleItem */
+        SampleItem: {
+            /** Description Text */
+            description_text: string;
+            /** Id */
+            id: number;
+            label: components["schemas"]["LabelOut"] | null;
+            /** Must Haves */
+            must_haves: components["schemas"]["MustHave"][];
+            posting: components["schemas"]["PostingBrief"];
+            stratum: components["schemas"]["Stratum"];
+        };
+        /** SampleOut */
+        SampleOut: {
+            /** Items */
+            items: components["schemas"]["SampleItem"][];
+            /** Labelled */
+            labelled: {
+                [key: string]: number;
+            };
+            /** Per Stratum */
+            per_stratum: number;
+        };
         /** SavedSearchIn */
         SavedSearchIn: {
             /**
@@ -2427,6 +2546,12 @@ export interface components {
         StageIn: {
             stage: components["schemas"]["Stage"];
         };
+        /**
+         * Stratum
+         * @description Where a posting stood in the ranking when the person labelled it.
+         * @enum {string}
+         */
+        Stratum: "ruled_out" | "not_judged" | "judged";
         /** TaskStatus */
         TaskStatus: {
             /** Failures Last Day */
@@ -3957,6 +4082,74 @@ export interface operations {
             header?: never;
             path: {
                 hidden_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_ranking_labels_sample: {
+        parameters: {
+            query?: {
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleOut"];
+                };
+            };
+        };
+    };
+    apps_ranking_labels_give_label: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                score_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOut"];
+                };
+            };
+        };
+    };
+    apps_ranking_labels_remove_label: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                score_id: number;
             };
             cookie?: never;
         };

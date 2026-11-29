@@ -719,3 +719,67 @@ point at it.
 3. **Save to board** puts the posting on the board as *Saved*; the application's page shows the
    posting's text.
 4. As the demo account the feed is empty and offers nothing to press.
+
+### 9.11 Calibration: labels and the evaluation
+
+No variable. The commit carries a migration that adds one per-user table.
+
+**Labelling** is done in the app: **Feed → Label a sample**. The page shows postings from
+three places (ranked, waiting, ruled out by a filter) mixed together, and nothing of what the
+ranking made of them. Thirty to fifty labels are what the plan asks for; each takes a fit from
+1 to 5 and, where the posting was read, a yes, partly or no on each thing it requires.
+
+**The evaluation** runs inside the worker's container, which is where the gateway is reachable.
+Every run with `--run` makes real, paid model calls. Without `--run` a command only prints what
+it would send.
+
+1. **Verify** the commands work, on the made-up set the image carries. This sends nothing:
+
+   ```sh
+   docker exec $(docker ps -qf name=worker-) entrypoint manage eval_ranking --set evals/ranking/synthetic-v1.json
+   docker exec $(docker ps -qf name=worker-) entrypoint manage eval_extraction --set evals/extraction/synthetic-v1.json
+   ```
+
+   Each prints the number of cases and of calls, and `Nothing was sent.`
+2. **Verify** a real run on the made-up sets: at most 24 calls for the first and 8 for the
+   second. This is the cheapest way to see what a call costs here.
+
+   ```sh
+   docker exec $(docker ps -qf name=worker-) entrypoint manage eval_ranking --set evals/ranking/synthetic-v1.json --repeats 1 --run
+   docker exec $(docker ps -qf name=worker-) entrypoint manage eval_extraction --set evals/extraction/synthetic-v1.json --repeats 1 --run
+   ```
+
+   Each prints its calls, tokens and estimated cost, the model that answered, and four (or
+   three) numbers with an interval. Twelve cases decide nothing; the intervals say so.
+3. Once the sample is labelled, freeze it. The file holds the labelled postings, the experience
+   bank and the ranking settings of the instance's owner: keep it out of the repository.
+
+   ```sh
+   docker exec $(docker ps -qf name=worker-) entrypoint manage freeze_labels --owner --name v1 > ~/labels-v1.json
+   ```
+
+   Add `--with-home` to include the home's coordinates, so that the commute is scored as it is
+   in the app. Without it, the distance from home is left out of every score in the run.
+4. See what the full run would send, then try three cases, then run it and keep the result:
+
+   ```sh
+   docker exec -i $(docker ps -qf name=worker-) entrypoint manage eval_ranking --set - < ~/labels-v1.json
+   docker exec -i $(docker ps -qf name=worker-) entrypoint manage eval_ranking --set - --limit 3 --repeats 1 --run < ~/labels-v1.json
+   docker exec -i $(docker ps -qf name=worker-) entrypoint manage eval_ranking --set - --run --json < ~/labels-v1.json > ~/run-v1.json
+   ```
+
+   The three-case trial prints the cost of three cases; the full run is that, times the cases
+   over three, times three repeats. The kept file has numbers and ids only.
+
+**Comparing a cheaper model** needs an alias for it, and an alias needs three things
+(section 7.3): an entry in `infra/litellm/config.yaml`, the provider's key in the gateway's own
+resource, and the worker's key allowed to call it. Then, with the threshold chosen first:
+
+```sh
+docker exec -i $(docker ps -qf name=worker-) entrypoint manage eval_ranking --set - --run --variant candidate:fit-judge=the-new-alias --max-drop 0.05 < ~/labels-v1.json
+```
+
+`the-new-alias` is the name given to the entry in the gateway's configuration. The run ends
+with a decision for the candidate: the current model stays unless every interval excludes a
+drop larger than the threshold
+([ADR 0024](../adr/0024-calibration-labels-frozen-sets-and-the-evaluation.md)).

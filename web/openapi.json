@@ -2376,6 +2376,96 @@
         "title": "ImportStatus",
         "type": "string"
       },
+      "LabelIn": {
+        "properties": {
+          "fit": {
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Fit",
+            "type": "integer"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "requirements": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RequirementIn"
+            },
+            "maxItems": 40,
+            "title": "Requirements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fit"
+        ],
+        "title": "LabelIn",
+        "type": "object"
+      },
+      "LabelOut": {
+        "properties": {
+          "fit": {
+            "title": "Fit",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/LabelledRequirement"
+            },
+            "title": "Requirements",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fit",
+          "requirements",
+          "note",
+          "updated_at"
+        ],
+        "title": "LabelOut",
+        "type": "object"
+      },
+      "LabelledRequirement": {
+        "properties": {
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "requirement_id": {
+            "title": "Requirement Id",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "met",
+              "partial",
+              "missing"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement_id",
+          "quote",
+          "verdict"
+        ],
+        "title": "LabelledRequirement",
+        "type": "object"
+      },
       "LinkOut": {
         "properties": {
           "expires_at": {
@@ -2411,6 +2501,24 @@
           "password"
         ],
         "title": "LoginIn",
+        "type": "object"
+      },
+      "MustHave": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "quote"
+        ],
+        "title": "MustHave",
         "type": "object"
       },
       "NotificationOut": {
@@ -3117,6 +3225,31 @@
         "title": "ReadIn",
         "type": "object"
       },
+      "RequirementIn": {
+        "properties": {
+          "requirement_id": {
+            "maxLength": 8,
+            "minLength": 1,
+            "title": "Requirement Id",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "met",
+              "partial",
+              "missing"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement_id",
+          "verdict"
+        ],
+        "title": "RequirementIn",
+        "type": "object"
+      },
       "RequirementOut": {
         "properties": {
           "bullet_ids": {
@@ -3631,6 +3764,80 @@
         "title": "SalaryPeriod",
         "type": "string"
       },
+      "SampleItem": {
+        "properties": {
+          "description_text": {
+            "title": "Description Text",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "must_haves": {
+            "items": {
+              "$ref": "#/components/schemas/MustHave"
+            },
+            "title": "Must Haves",
+            "type": "array"
+          },
+          "posting": {
+            "$ref": "#/components/schemas/PostingBrief"
+          },
+          "stratum": {
+            "$ref": "#/components/schemas/Stratum"
+          }
+        },
+        "required": [
+          "id",
+          "posting",
+          "description_text",
+          "stratum",
+          "must_haves",
+          "label"
+        ],
+        "title": "SampleItem",
+        "type": "object"
+      },
+      "SampleOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SampleItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "labelled": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Labelled",
+            "type": "object"
+          },
+          "per_stratum": {
+            "title": "Per Stratum",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "labelled",
+          "per_stratum"
+        ],
+        "title": "SampleOut",
+        "type": "object"
+      },
       "SavedSearchIn": {
         "properties": {
           "active": {
@@ -4035,6 +4242,16 @@
         ],
         "title": "StageIn",
         "type": "object"
+      },
+      "Stratum": {
+        "description": "Where a posting stood in the ranking when the person labelled it.",
+        "enum": [
+          "ruled_out",
+          "not_judged",
+          "judged"
+        ],
+        "title": "Stratum",
+        "type": "string"
       },
       "TaskStatus": {
         "properties": {
@@ -6840,6 +7057,122 @@
         "summary": "Show Company Again",
         "tags": [
           "feed"
+        ]
+      }
+    },
+    "/api/labels/sample": {
+      "get": {
+        "description": "What to label: every posting already labelled, then enough of each place to fill it.",
+        "operationId": "apps_ranking_labels_sample",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 45,
+              "maximum": 90,
+              "minimum": 6,
+              "title": "Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Sample",
+        "tags": [
+          "labels"
+        ]
+      }
+    },
+    "/api/labels/{score_id}": {
+      "delete": {
+        "operationId": "apps_ranking_labels_remove_label",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "score_id",
+            "required": true,
+            "schema": {
+              "title": "Score Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Remove Label",
+        "tags": [
+          "labels"
+        ]
+      },
+      "put": {
+        "operationId": "apps_ranking_labels_give_label",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "score_id",
+            "required": true,
+            "schema": {
+              "title": "Score Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Give Label",
+        "tags": [
+          "labels"
         ]
       }
     },
