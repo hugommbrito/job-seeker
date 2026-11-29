@@ -9,21 +9,31 @@ synthetic demo on the same instance.
 
 ## Status
 
-**Phase 1 (the lean tracker) is implemented; it is not deployed yet.** Phase 0, the foundation,
-is deployed. What exists today:
+**Phases 0 and 1 are deployed. Phase 2 (evidence, discovery and ranking) is implemented and not
+deployed yet.** What exists today:
 
 - **A tracker**: a kanban board and a table of applications, each with its timeline, contacts,
   the documents that were sent, a next action, and Ontario's 45-day decision clock.
-- **Capture**: paste a posting, a model reads it in the background, you review every field, and
-  it becomes an application with a frozen copy of the posting. Without a model it still works:
-  the fields are typed in.
-- **Reminders**: due next actions, the 45-day clock and quiet applications, each once, in the
-  app and on Telegram outside your quiet hours.
+- **Capture**: paste a posting or give its address, a model reads it in the background, you
+  review every field, and it becomes an application with a frozen copy of the posting. Without
+  a model it still works: the fields are typed in.
+- **An experience bank**: roles and bullets, each marked as done hands-on, led or supervised,
+  typed in or proposed from a CV and reviewed before anything is saved.
+- **Discovery**: postings collected from the public job boards of the companies you follow
+  (Greenhouse, Lever, Ashby) and from saved searches on Adzuna. No scraping.
+- **Ranking**: hard filters that record why they ruled a posting out, a model that gives a
+  verdict on each requirement with the posting's own words, and a score computed in code from
+  your weights. The feed shows what every score is made of.
+- **Calibration**: a screen to label a sample of postings without seeing the ranking's answer,
+  and commands that measure the ranking against those labels, with intervals.
+- **Notifications**: reminders, a daily digest and an alert for a strong match, in the app and
+  on Telegram, email and browser notifications, outside your quiet hours.
 - **Import** of past applications from CSV or JSON, a first-run wizard, and a **guest login** to a
   synthetic demo.
 
-Ranking and the collection of postings from job boards are next. The full design is in
-[docs/planning](docs/planning/README.md); decisions taken since are in [docs/adr](docs/adr/README.md).
+Help with the application itself (a tailored CV, answers) and reading replies from a mailbox are
+next. The full design is in [docs/planning](docs/planning/README.md); decisions taken since are
+in [docs/adr](docs/adr/README.md).
 
 ## How isolation works
 
@@ -66,11 +76,13 @@ This is the part of Phase 0 worth reading the code for.
 backend/           Django project
   config/          settings, URLs, API wiring
   apps/            one Django app per domain: tenancy, accounts, profiles, applications,
-                   postings, documents, llm, notifications, demo, operations
+                   postings, documents, experience, companies, sources, geo, ranking, llm,
+                   notifications, demo, operations
   tests/           pytest suite; runs against a real Postgres as the app role
 web/               React client
 infra/             Dockerfile, compose files, Postgres bootstrap script, the model gateway
 demo/              the synthetic persona the guest sees
+evals/             made-up evaluation sets; a real one is a person's data and never committed
 scripts/           hygiene checks, smoke test, restore drill
 docs/planning/     the design and the decision log
 docs/adr/          later decisions

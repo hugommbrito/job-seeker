@@ -406,6 +406,24 @@ It prints one address.
 **Status: written with the code, not yet run on the server.** Every step below that has not been
 run there is marked **verify**. Phase 2 adds no service to the compose file.
 
+Nothing below has to be done at once. Every part is off until what it needs is there, and the
+app runs as before without it:
+
+| Section | What it turns on | What it needs from you |
+| --- | --- | --- |
+| 9.2 | The experience bank and the import of a CV | Nothing new |
+| 9.3 | Reading the boards of followed companies | A contact address in `HTTP_USER_AGENT` |
+| 9.4 | Saved searches | An Adzuna account |
+| 9.5 | The admin, and companies to follow | An SSH tunnel; the list of companies |
+| 9.6 | Capture from an address | Nothing new |
+| 9.7 | The commute in the score | One run of `seed_transit`; optionally `GEOCODER` |
+| 9.8 | Ordering postings by closeness to a track | An OpenAI key in the gateway's resource |
+| 9.9, 9.10 | Judging, scores and the feed | Nothing new: the gateway of 7.3 |
+| 9.11 | Measuring the ranking | Thirty to fifty labels, and paid model calls |
+| 9.12 | Email and browser notifications | A mail account; a key pair made on the server |
+| 9.13 | The daily digest and the instant alert | Nothing new |
+| 9.14 | The daily upkeep at a fixed time | Nothing |
+
 ### 9.1 Before deploying a Phase 2 commit
 
 The instance holds real data, and most Phase 2 commits carry a migration. Each one says so in its
@@ -588,8 +606,8 @@ admin, come with an imported catalog file, or are found by a geocoder:
 With it set, `geo.locate_offices` asks about up to twenty offices every 30 minutes, one request
 every two seconds or so, and stores each answer on the office: each address is asked about
 once. Nominatim's usage policy asks for a User-Agent that names the app (`HTTP_USER_AGENT`, 9.3)
-and at most one request a second. Only offices are ever sent to it. A person's home is set on
-the map or typed, and goes nowhere
+and at most one request a second. Only offices are ever sent to it. A person's home is typed,
+or taken from the browser's own location, and goes nowhere
 ([ADR 0020](../adr/0020-geocoding-offices-only-and-the-transit-ladder.md)).
 
 **Verify**: after a run, an office in the admin has coordinates and `nominatim` as its geocode
