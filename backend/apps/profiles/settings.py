@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from datetime import time
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 import pydantic
 from pydantic import Field, StringConstraints
@@ -65,6 +65,58 @@ class NotifySettings(Strict):
     remind_next_action: bool = True
     remind_decision_due: bool = True
     remind_quiet: bool = True
+
+
+TransitMode = Literal["subway", "light_rail", "streetcar", "bus"]
+
+
+class TransitTier(Strict):
+    """One rung of the ladder an office's transit is judged on.
+
+    An office gets ``credit`` when a stop of one of ``modes`` is within ``full_within_m`` on
+    foot, less as the walk grows, and nothing from this rung beyond ``zero_at_m``.
+    """
+
+    modes: Annotated[list[TransitMode], Field(min_length=1, max_length=4)]
+    credit: Annotated[float, Field(ge=0, le=1)]
+    full_within_m: Annotated[float, Field(ge=0, le=5000)] = 400
+    zero_at_m: Annotated[float, Field(gt=0, le=10000)] = 900
+
+    @pydantic.model_validator(mode="after")
+    def _decays_outward(self) -> Self:
+        if self.zero_at_m <= self.full_within_m:
+            raise ValueError("zero_at_m must be beyond full_within_m")
+        return self
+
+
+def _default_ladder() -> list[TransitTier]:
+    return [
+        TransitTier(modes=["subway", "light_rail"], credit=1.0),
+        TransitTier(modes=["streetcar"], credit=0.6),
+        TransitTier(modes=["bus"], credit=0.3),
+    ]
+
+
+class CommuteSettings(Strict):
+    """How a person values the way to an office. Straight-line and offline by design."""
+
+    # Full credit for an office this close to home; none from ``zero_at_km`` on.
+    full_credit_km: Annotated[float, Field(ge=0, le=200)] = 5
+    zero_at_km: Annotated[float, Field(gt=0, le=500)] = 30
+    transit_ladder: Annotated[list[TransitTier], Field(max_length=8)] = Field(
+        default_factory=_default_ladder
+    )
+    # Days a week on site when the posting does not say, by workplace type.
+    hybrid_days: Annotated[int, Field(ge=1, le=5)] = 3
+    onsite_days: Annotated[int, Field(ge=1, le=5)] = 5
+    # What an office nobody could locate is worth: neither rewarded nor punished for it.
+    unknown_office_credit: Annotated[float, Field(ge=0, le=1)] = 0.5
+
+    @pydantic.model_validator(mode="after")
+    def _decays_outward(self) -> Self:
+        if self.zero_at_km <= self.full_credit_km:
+            raise ValueError("zero_at_km must be beyond full_credit_km")
+        return self
 
 
 class TrackFilters(Strict):

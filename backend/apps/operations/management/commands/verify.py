@@ -14,6 +14,7 @@ from typing import Any
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.geo.ladders import ladder_problems
 from apps.tenancy.catalog import catalog_problems, rows_visible_without_a_user
 from apps.tenancy.checks import read_role_facts, role_problems
 from apps.tenancy.context import active_user_id
@@ -41,6 +42,13 @@ class Command(BaseCommand):
             self.stdout.write(f"{table}: {count} row(s) visible with no user set")
             if count:
                 problems.append(f"{table}: {count} row(s) readable without a tenant context")
+
+        # The commute components' two promises, tried under the default settings: a closer
+        # office never scores lower, and subway, streetcar and bus rank in that order at the
+        # same distance. Pure arithmetic; nothing is read or written.
+        ladders = ladder_problems()
+        problems += ladders
+        self.stdout.write(f"commute ladders: {len(ladders)} problem(s)")
 
         if problems:
             for problem in problems:

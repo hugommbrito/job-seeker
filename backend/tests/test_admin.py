@@ -103,6 +103,7 @@ def test_no_per_user_table_is_registered():
         "SourceState",
         "SourceRun",
         "TaskRun",
+        "TransitStop",
     }
 
 

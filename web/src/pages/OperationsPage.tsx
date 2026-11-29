@@ -16,6 +16,8 @@ const SOURCE_LABELS: Record<SourceStatus["source"], string> = {
   lever: "Lever",
   ashby: "Ashby",
   adzuna: "Adzuna",
+  overpass: "OpenStreetMap (transit stops)",
+  nominatim: "OpenStreetMap (office addresses)",
 };
 
 const PAUSE_REASONS: Record<string, string> = {

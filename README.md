@@ -119,6 +119,13 @@ history. Fixtures are synthetic and use placeholder companies.
 
 See the [deploy runbook](docs/operations/deploy.md).
 
+## Data from others
+
+Transit stops, and the coordinates of offices when a geocoder is switched on, come from
+[OpenStreetMap](https://www.openstreetmap.org/copyright): © OpenStreetMap contributors, under
+the Open Database License. Postings found by a saved search come from the
+[Adzuna](https://www.adzuna.ca) API and are labelled as such wherever they are shown.
+
 ## Licence
 
 [MIT](LICENSE).

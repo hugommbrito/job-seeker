@@ -3108,7 +3108,9 @@
           "greenhouse",
           "lever",
           "ashby",
-          "adzuna"
+          "adzuna",
+          "overpass",
+          "nominatim"
         ],
         "title": "Source",
         "type": "string"

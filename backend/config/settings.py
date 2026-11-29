@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "apps.experience",
     "apps.applications",
     "apps.companies",
+    "apps.geo",
     "apps.sources",
     "apps.postings",
     "apps.documents",
@@ -226,6 +227,8 @@ SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     "sources.poll_boards": {"interval": timedelta(minutes=15)},
     # The same for saved searches: each is due once a day, and this only asks which are.
     "sources.run_saved_searches": {"interval": timedelta(minutes=30)},
+    # Places offices that have an address and no coordinates, a few at a time.
+    "geo.locate_offices": {"interval": timedelta(minutes=30)},
     # Linking a chat waits for this; a minute is the longest a person should have to wait.
     "notifications.poll_telegram": {"interval": timedelta(minutes=1)},
     "notifications.deliver": {"interval": timedelta(minutes=5)},
@@ -294,6 +297,13 @@ ADZUNA_APP_ID = env("ADZUNA_APP_ID", "")
 ADZUNA_COUNTRY = env("ADZUNA_COUNTRY", "ca")
 # A ceiling of our own under the plan's, whatever that is: the account page shows the real one.
 ADZUNA_MAX_REQUESTS_PER_DAY = int(env("ADZUNA_MAX_REQUESTS_PER_DAY", "60"))
+
+# --- Map data (apps.geo)
+# Which geocoder places an office's address: "nominatim", or empty for none, in which case
+# offices are placed by hand in the admin. Only offices are ever sent to it, never a home.
+GEOCODER = env("GEOCODER", "").strip().lower()
+# Limits what the geocoder searches, so that a street name is not found on another continent.
+GEOCODER_COUNTRY_CODES = env("GEOCODER_COUNTRY_CODES", "ca")
 
 # --- The demo tenant and the guest login
 # The synthetic persona the guest sees, rebuilt by `manage.py seed_demo` (demo/ in the repository).

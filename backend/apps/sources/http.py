@@ -74,14 +74,24 @@ class PoliteClient:
     def close(self) -> None:
         self._http.close()
 
-    def get_json(self, url: str, params: Mapping[str, str] | None = None) -> Any:
-        """The decoded JSON body, or ``SourceHttpError`` (``RateLimited`` for 429 and 403)."""
+    def get_json(
+        self,
+        url: str,
+        params: Mapping[str, str] | None = None,
+        *,
+        timeout: float | None = None,
+    ) -> Any:
+        """The decoded JSON body, or ``SourceHttpError`` (``RateLimited`` for 429 and 403).
+
+        ``timeout`` is for the rare request that is slow by nature: a map query that runs for
+        minutes on the server before it answers. Everything else keeps the default.
+        """
         last = "unreachable"
         for attempt in range(ATTEMPTS):
             if attempt:
                 self._sleep(BASE_BACKOFF_SECONDS * 2 ** (attempt - 1))
             try:
-                response = self._http.get(url, params=params)
+                response = self._http.get(url, params=params, timeout=timeout or TIMEOUT_SECONDS)
             except httpx2.TimeoutException:
                 # Our side giving up, not the source refusing: retried like any failure.
                 last = "timeout"

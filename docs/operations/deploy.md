@@ -557,3 +557,45 @@ No server step and no variable. **Add posting** now takes an address alone:
    nothing was asked of it. `https://litellm/` is a safe one to try: the name resolves only on
    the server's own network.
 
+### 9.7 Transit stops and office addresses
+
+**The transit stops** are seeded once, by hand, from OpenStreetMap, and again whenever the
+network changes (a new line opening). The command asks the public Overpass API four questions,
+ten seconds apart, each of which may take a minute or two; the bus stops alone are a download
+of several megabytes. Check first, then write:
+
+```sh
+docker exec $(docker ps -qf name=worker-) entrypoint manage seed_transit --dry-run
+docker exec $(docker ps -qf name=worker-) entrypoint manage seed_transit
+```
+
+**Verify**: it prints a count per mode and per rapid-transit line and ends with "Wrote N
+stops". If an answer came back thinned out (a line missing, or far fewer stops of a mode than
+exist), it refuses, says which, and keeps the stops already stored. The floors it checks
+against were written from what Toronto's network should have, not from a real answer: if a
+sound-looking seed is refused, the floor is what to look at
+(`REQUIRED_LINE_STOPS` and `REQUIRED_MODE_STOPS` in `backend/apps/geo/transit.py`).
+
+Until the stops are seeded, every office scores nothing on transit; nothing fails.
+
+**Office addresses.** The commute is measured to an office's coordinates. They are typed in the
+admin, come with an imported catalog file, or are found by a geocoder:
+
+| Variable | Value |
+| --- | --- |
+| `GEOCODER` | `nominatim` to have OpenStreetMap's public geocoder place offices that have an address and no coordinates. Empty, the default, asks nobody |
+
+With it set, `geo.locate_offices` asks about up to twenty offices every 30 minutes, one request
+every two seconds or so, and stores each answer on the office: each address is asked about
+once. Nominatim's usage policy asks for a User-Agent that names the app (`HTTP_USER_AGENT`, 9.3)
+and at most one request a second. Only offices are ever sent to it. A person's home is set on
+the map or typed, and goes nowhere
+([ADR 0020](../adr/0020-geocoding-offices-only-and-the-transit-ladder.md)).
+
+**Verify**: after a run, an office in the admin has coordinates and `nominatim` as its geocode
+source, or `not_found` when the geocoder only knew the city. One marked `not_found` is placed by
+hand; clearing the mark has it asked about again.
+
+**Verify** on the deployed database: `entrypoint manage verify` now also prints
+`commute ladders: 0 problem(s)`.
+

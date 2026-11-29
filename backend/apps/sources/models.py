@@ -24,6 +24,10 @@ class Source(models.TextChoices):
     LEVER = "lever", "Lever"
     ASHBY = "ashby", "Ashby"
     ADZUNA = "adzuna", "Adzuna"
+    # Not sources of postings: OpenStreetMap's two services, asked for transit stops and for
+    # where an office's address is. Listed here because they are paced and paused like the rest.
+    OVERPASS = "overpass", "OpenStreetMap Overpass"
+    NOMINATIM = "nominatim", "OpenStreetMap Nominatim"
 
 
 class SourceState(CatalogModel):

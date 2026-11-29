@@ -94,6 +94,9 @@ services:
       LLM_GATEWAY_KEY: ${LLM_GATEWAY_KEY:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+      # "nominatim" places offices' addresses through OpenStreetMap's geocoder; empty asks
+      # nobody, and offices are placed by hand in the admin. Never used for anyone's home.
+      GEOCODER: ${GEOCODER:-}
       # 1 once the gateway spike's fallback check has passed (ADR 0014).
       LLM_REFUSAL_FALLBACKS: ${LLM_REFUSAL_FALLBACKS:-0}
       # Names the app to every source it asks. Empty keeps the default; add a contact address.

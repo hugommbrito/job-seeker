@@ -1933,7 +1933,7 @@ export interface components {
          * Source
          * @enum {string}
          */
-        Source: "greenhouse" | "lever" | "ashby" | "adzuna";
+        Source: "greenhouse" | "lever" | "ashby" | "adzuna" | "overpass" | "nominatim";
         /** SourceStatus */
         SourceStatus: {
             /** Consecutive Failures */
