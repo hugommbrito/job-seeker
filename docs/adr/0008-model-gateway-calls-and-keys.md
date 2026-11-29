@@ -3,6 +3,7 @@
 2026-11-24. Accepted for the code; **the deployment part is Proposed** until the first deploy
 with keys. Refines the implementation plan, section 3.4, and section 3.2 for `litellm`.
 The worker's key and `llm.E001` are superseded by [ADR 0013](0013-worker-secrets-are-coolify-variables.md).
+The spike's result, which settles the deployment part, is in [ADR 0014](0014-gateway-spike-passed.md).
 
 ## Context
 

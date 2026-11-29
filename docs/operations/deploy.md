@@ -4,8 +4,8 @@ How the app is deployed on a single server managed by Coolify, and how to check 
 sound. The reasoning behind the layout is in
 [ADR 0004](../adr/0004-deployment-topology-on-coolify.md).
 
-**Status on 2026-11-27: Phase 0 deployed, sections 5 and 6 passed; Phase 1 (section 7) not yet
-deployed.** Section 5 passed on 2026-11-24: `verify`, the smoke test with two users and HSTS on,
+**Status on 2026-11-29: Phase 0 deployed, sections 5 and 6 passed; Phase 1 (section 7) deployed
+in part, see its own status.** Section 5 passed on 2026-11-24: `verify`, the smoke test with two users and HSTS on,
 `make hygiene`, and a browser sign-in. Section 6 passed on 2026-11-27: backups go to an off-host
 bucket ([ADR 0012](../adr/0012-off-host-backups-on-oci-object-storage.md)), and a restore drill
 of a backup run by hand is recorded; the first scheduled run is still to be seen in the bucket.
@@ -244,9 +244,14 @@ security does not filter, so it holds every user's rows.
 
 ## 7. Phase 1: background work, the model gateway, Telegram and the demo
 
-**Status on 2026-11-24: written, not yet run on the server.** The code is in place and tested
-locally; nothing below has been verified on Coolify. Do these before deploying a Phase 1 commit,
-in this order, because the compose file now refuses to start without `REDIS_PASSWORD`.
+**Status on 2026-11-29: 7.1, 7.3 and 7.5 run on the server; 7.2's check, 7.4 and 7.6 still to
+do.** The worker, the scheduler and the broker run, and the first scheduled task was seen in
+`/api/operations`. The gateway is deployed, the worker's key created, and the spike passed
+([ADR 0014](../adr/0014-gateway-spike-passed.md)). That deploy found three faults, fixed since:
+tasks were sent to a queue the worker did not read, the broker shared its name with Coolify's
+own Redis, and the gateway's address was not the documented one. Do the steps in this order
+before deploying a Phase 1 commit, because the compose file refuses to start without
+`REDIS_PASSWORD`.
 
 ### 7.1 Variables for the app
 
@@ -296,7 +301,7 @@ prints `0`.
 
    The second answers `"I'm alive!"` once the gateway has applied its migrations, about a minute
    after its first start. `-sS` matters: `-s` alone hides a name that does not resolve.
-5. Create the worker's key with a hard budget (**verify**); adjust the budget to taste:
+5. Create the worker's key with a hard budget; adjust the budget to taste:
 
    ```sh
    read -rs LITELLM_MASTER_KEY
@@ -309,13 +314,14 @@ prints `0`.
    The answer is JSON; its `key` field is the worker's key. Set it as `LLM_GATEWAY_KEY` and the
    address as `LLM_GATEWAY_URL` in the app, and redeploy it.
 6. **Run the spike** (implementation plan, section 3.4), on the worker:
-   `docker exec <worker-container> entrypoint manage llm_spike`. It makes four small calls and
+   `docker exec <worker-container> entrypoint manage llm_spike`. It makes five small calls and
    prints PASS or FAIL for structured output, caching, adaptive thinking with effort, and
    refusal fallbacks (the last is informational). If any of the first three fails, set
    `LLM_GATEWAY_URL` to `http://litellm:4000/anthropic` and `LLM_MODEL_EXTRACTOR` (and
    the other `LLM_MODEL_*`) to `claude-opus-5-5`, redeploy and run it again. If fallbacks pass,
-   `LLM_REFUSAL_FALLBACKS=1` turns them on. Record the result in a new ADR that follows up
-   ADR 0008, whose deployment part is Proposed until then; a record is never edited.
+   `LLM_REFUSAL_FALLBACKS=1` turns them on. The run of 2026-11-29 passed all four
+   ([ADR 0014](../adr/0014-gateway-spike-passed.md)). Run it again after changing the gateway's
+   image or the model behind an alias, and record a different result in a new ADR.
 
 ### 7.4 Telegram (needs a bot)
 
