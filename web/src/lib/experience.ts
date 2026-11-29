@@ -1,4 +1,4 @@
-import type { EvidenceLevel, Role, RoleKind } from "@/api/experience";
+import type { EvidenceLevel, ImportKind, Role, RoleKind } from "@/api/experience";
 
 export const EVIDENCE_LABELS: Record<EvidenceLevel, string> = {
   hands_on: "Hands-on",
@@ -44,4 +44,30 @@ export function formatPeriod(role: Pick<Role, "started" | "ended" | "is_current"
   if (start) return `From ${start}`;
   if (end) return role.is_current ? "Current" : `Until ${end}`;
   return "";
+}
+
+export const IMPORT_KIND_LABELS: Record<ImportKind, string> = {
+  cv: "CV",
+  profile_export: "Profile export",
+  other: "Other",
+};
+
+export const IMPORT_KINDS = Object.keys(IMPORT_KIND_LABELS) as ImportKind[];
+
+/** Why a document produced no proposal, in words a person can act on. */
+const IMPORT_ERRORS: Record<string, string> = {
+  no_text: "No text could be read from this file. A scanned document has none: paste the text instead.",
+  too_long: "This is longer than a CV or a profile export. Paste the part about your work.",
+  damaged: "The file could not be opened.",
+  encrypted: "The file is protected by a password.",
+  unavailable: "No model is set up on this server, so nothing was proposed.",
+  over_budget: "Today's limit of model calls has been reached. Try again tomorrow.",
+  denied: "This account cannot have documents read.",
+  refused: "The model declined to read this document.",
+  truncated: "The document was too long to read in one go.",
+  stalled: "The reading did not finish.",
+};
+
+export function importErrorMessage(error: string): string {
+  return IMPORT_ERRORS[error] ?? "The reading failed.";
 }

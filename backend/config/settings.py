@@ -200,6 +200,7 @@ CELERY_TASK_EAGER_PROPAGATES = CELERY_TASK_ALWAYS_EAGER
 SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     "operations.housekeeping": {"interval": timedelta(hours=24)},
     "postings.sweep_stalled_captures": {"interval": timedelta(minutes=10)},
+    "experience.sweep_stalled_imports": {"interval": timedelta(minutes=10)},
     # Linking a chat waits for this; a minute is the longest a person should have to wait.
     "notifications.poll_telegram": {"interval": timedelta(minutes=1)},
     "notifications.deliver": {"interval": timedelta(minutes=5)},
@@ -225,6 +226,15 @@ LLM_TASKS: dict[str, dict[str, Any]] = {
         "effort": "low",
     },
     "writer": {"model": env("LLM_MODEL_WRITER", "writer"), "effort": "high"},
+    # Reading a CV into the experience bank. The same alias as the extractor, so the worker's
+    # key needs no change; its own entry because the answer copies most of the document back,
+    # which takes more tokens and more time than reading a posting does.
+    "bank-import": {
+        "model": env("LLM_MODEL_EXTRACTOR", "extractor"),
+        "effort": "medium",
+        "max_tokens": 32000,
+        "timeout": 300.0,
+    },
 }
 for _task in LLM_TASKS.values():
     _task.setdefault("max_tokens", 16000)

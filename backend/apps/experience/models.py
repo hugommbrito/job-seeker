@@ -105,3 +105,60 @@ class ExperienceBullet(TenantModel):
 
     def __str__(self) -> str:
         return f"experience bullet {self.pk}"
+
+
+class ImportKind(models.TextChoices):
+    CV = "cv", "CV"
+    PROFILE_EXPORT = "profile_export", "Profile export"
+    OTHER = "other", "Other"
+
+
+class ImportStatus(models.TextChoices):
+    PENDING = "pending", "Being read"
+    PROPOSED = "proposed", "Ready for review"
+    # The document could not be read, or the model was not asked, failed or refused. The bank
+    # is filled in by hand; whatever text was read stays available to copy from.
+    NOT_EVALUATED = "not_evaluated", "Not evaluated"
+    SAVED = "saved", "Reviewed and saved"
+
+
+class ExperienceImport(TenantModel):
+    """A document a person asked to have read into their bank, and what was proposed from it.
+
+    The proposal is only ever a proposal: saving it is a separate act by the person, who sends
+    back the roles and bullets they decided to keep. The row outlives that, because comparing
+    what two documents say about the same role is a later feature's input.
+    """
+
+    kind = models.CharField(max_length=16, choices=ImportKind.choices, default=ImportKind.CV)
+    filename = models.CharField(max_length=200, blank=True, default="")
+    # The upload itself, kept only until the worker has taken its text.
+    content = models.BinaryField(null=True, blank=True)
+    # What was read from the file, or pasted: what the model is given and its answer is checked
+    # against. The person's own document, still only ever rendered as text.
+    text = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=16, choices=ImportStatus.choices, default=ImportStatus.PENDING
+    )
+    # Why there is no proposal: a reason from apps.experience.reading, an outcome of apps.llm,
+    # or "stalled". Machine-readable.
+    error = models.CharField(max_length=32, blank=True, default="")
+    # apps.experience.importing.ReviewedProposal.
+    proposal = models.JSONField(null=True, blank=True)
+    saved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=ImportKind.values), name="experience_import_kind_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=ImportStatus.values),
+                name="experience_import_status_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"experience import {self.pk}"

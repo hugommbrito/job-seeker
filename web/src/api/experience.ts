@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { errorMessage } from "@/api/applications";
 import { api, ApiError } from "@/api/client";
-import type { components } from "@/api/schema";
+import type { components, paths } from "@/api/schema";
 
 export type Role = components["schemas"]["RoleOut"];
 export type Bullet = components["schemas"]["BulletOut"];
@@ -90,5 +90,116 @@ export function useDeleteBullet() {
       params: { path: { bullet_id: id } },
     });
     if (!response.ok) fail(response, error, "Could not remove the bullet.");
+  });
+}
+
+// --- Reading a document into the bank
+
+export type ImportSummary = components["schemas"]["BankImportSummary"];
+export type BankImport = components["schemas"]["BankImportOut"];
+export type ImportKind = ImportSummary["kind"];
+export type ProposedRole = components["schemas"]["ReviewedRole"];
+export type ProposedBullet = components["schemas"]["ReviewedBullet"];
+export type ImportItem = components["schemas"]["BankImportItem"];
+
+const IMPORTS_KEY = ["experience", "imports"] as const;
+const importKey = (id: number) => ["experience", "import", id] as const;
+
+export function useImports() {
+  return useQuery({
+    queryKey: IMPORTS_KEY,
+    queryFn: async (): Promise<ImportSummary[]> => {
+      const { data, error, response } = await api.GET("/api/experience/imports");
+      if (!data) fail(response, error, "Could not load the documents.");
+      return data;
+    },
+  });
+}
+
+/** One import, asked for again every two seconds while the document is being read. */
+export function useImport(id: number) {
+  return useQuery({
+    queryKey: importKey(id),
+    queryFn: async (): Promise<BankImport> => {
+      const { data, error, response } = await api.GET("/api/experience/imports/{import_id}", {
+        params: { path: { import_id: id } },
+      });
+      if (!data) fail(response, error, "Could not load the document.");
+      return data;
+    },
+    refetchInterval: (query) => (query.state.data?.status === "pending" ? 2000 : false),
+  });
+}
+
+type ImportBody = NonNullable<
+  paths["/api/experience/imports"]["post"]["requestBody"]
+>["content"]["multipart/form-data"];
+
+export function useCreateImport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { kind: ImportKind; file: File | null; text: string }) => {
+      const form = new FormData();
+      form.append("kind", input.kind);
+      if (input.file) form.append("file", input.file);
+      else form.append("text", input.text);
+      const { data, error, response } = await api.POST("/api/experience/imports", {
+        // The generated type describes the form's fields; the browser needs the form itself.
+        body: form as unknown as ImportBody,
+      });
+      if (!data) fail(response, error, "Could not take the document.");
+      return data;
+    },
+    onSuccess: (created) => {
+      queryClient.setQueryData(importKey(created.id), created);
+      void queryClient.invalidateQueries({ queryKey: IMPORTS_KEY });
+    },
+  });
+}
+
+export function useReadImportAgain(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<BankImport> => {
+      const { data, error, response } = await api.POST(
+        "/api/experience/imports/{import_id}/read",
+        { params: { path: { import_id: id } } },
+      );
+      if (!data) fail(response, error, "Could not ask for a new reading.");
+      return data;
+    },
+    onSuccess: (record) => queryClient.setQueryData(importKey(id), record),
+  });
+}
+
+export function useSaveImport(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (items: ImportItem[]): Promise<BankImport> => {
+      const { data, error, response } = await api.POST(
+        "/api/experience/imports/{import_id}/save",
+        { params: { path: { import_id: id } }, body: { items } },
+      );
+      if (!data) fail(response, error, "Could not save to your experience.");
+      return data;
+    },
+    onSuccess: (record) => {
+      queryClient.setQueryData(importKey(id), record);
+      void queryClient.invalidateQueries({ queryKey: IMPORTS_KEY });
+      void queryClient.invalidateQueries({ queryKey: ROLES_KEY });
+    },
+  });
+}
+
+export function useDiscardImport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> => {
+      const { error, response } = await api.DELETE("/api/experience/imports/{import_id}", {
+        params: { path: { import_id: id } },
+      });
+      if (!response.ok) fail(response, error, "Could not discard the document.");
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: IMPORTS_KEY }),
   });
 }

@@ -1,5 +1,6 @@
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 
 import {
   type Bullet,
@@ -220,11 +221,16 @@ export function ExperiencePage() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="font-heading text-lg font-semibold">Experience</h1>
         {canWrite && (
-          <RoleDialog>
-            <Button size="sm">
-              <PlusIcon /> Add role
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/experience/import">Read a document</Link>
             </Button>
-          </RoleDialog>
+            <RoleDialog>
+              <Button size="sm">
+                <PlusIcon /> Add role
+              </Button>
+            </RoleDialog>
+          </div>
         )}
       </div>
       <p className="text-sm text-muted-foreground">

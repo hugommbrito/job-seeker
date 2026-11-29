@@ -51,6 +51,9 @@ class GatewayRequest:
     output: type[pydantic.BaseModel]
     effort: str
     max_tokens: int
+    # Seconds, for a task whose answer is long enough to outlast LLM_TIMEOUT_SECONDS. A call
+    # with its own timeout is made once: a retry would run past the worker's time limit.
+    timeout: float | None = None
 
 
 @dataclass(frozen=True)
@@ -116,8 +119,13 @@ class AnthropicGateway:
             "effort": request.effort,
             "format": {"type": "json_schema", "schema": anthropic.transform_schema(request.output)},
         }
+        client = (
+            self.client.with_options(timeout=request.timeout, max_retries=0)
+            if request.timeout is not None
+            else self.client
+        )
         if settings.LLM_REFUSAL_FALLBACKS:
-            return self.client.beta.messages.create(
+            return client.beta.messages.create(
                 model=request.model,
                 max_tokens=request.max_tokens,
                 system=system,
@@ -127,7 +135,7 @@ class AnthropicGateway:
                 betas=[FALLBACK_BETA],
                 fallbacks="default",
             )
-        return self.client.messages.create(
+        return client.messages.create(
             model=request.model,
             max_tokens=request.max_tokens,
             system=system,

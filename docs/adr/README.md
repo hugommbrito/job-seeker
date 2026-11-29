@@ -22,6 +22,7 @@ added and the old one gets a line pointing to it.
 | [0012](0012-off-host-backups-on-oci-object-storage.md) | Off-host backups go to an OCI Object Storage bucket that only one key can reach | Accepted |
 | [0013](0013-worker-secrets-are-coolify-variables.md) | The worker's secrets are Coolify variables, shared with the api | Accepted |
 | [0014](0014-gateway-spike-passed.md) | The gateway spike passed: the worker stays on LiteLLM's Anthropic endpoint | Accepted |
+| [0015](0015-experience-bank-and-document-import.md) | The experience bank's shape, and how a document becomes a proposal for it | Accepted |
 
 ## Format
 

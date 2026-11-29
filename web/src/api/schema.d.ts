@@ -491,6 +491,85 @@ export interface paths {
         patch: operations["apps_experience_api_update_bullet"];
         trace?: never;
     };
+    "/api/experience/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Imports */
+        get: operations["apps_experience_api_list_imports"];
+        put?: never;
+        /**
+         * Create Import
+         * @description Take a PDF or text file, or pasted text, and queue it to be read.
+         */
+        post: operations["apps_experience_api_create_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experience/imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Import */
+        get: operations["apps_experience_api_get_import"];
+        put?: never;
+        post?: never;
+        /**
+         * Discard Import
+         * @description Remove an import and its text. What was saved from it stays in the bank.
+         */
+        delete: operations["apps_experience_api_discard_import"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experience/imports/{import_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Again */
+        post: operations["apps_experience_api_read_again"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experience/imports/{import_id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Import
+         * @description Put what the person kept from a proposal into the bank, all of it or none of it.
+         */
+        post: operations["apps_experience_api_save_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experience/roles": {
         parameters: {
             query?: never;
@@ -841,6 +920,61 @@ export interface components {
             /** Source */
             source?: string | null;
         };
+        /**
+         * BankImportItem
+         * @description One role the person decided to keep: a new one, or bullets for one already in the bank.
+         */
+        BankImportItem: {
+            /** Bullets */
+            bullets?: components["schemas"]["BulletFields"][];
+            role?: components["schemas"]["RoleFields"] | null;
+            /** Role Id */
+            role_id?: number | null;
+        };
+        /** BankImportOut */
+        BankImportOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string;
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: number;
+            kind: components["schemas"]["ImportKind"];
+            proposal: components["schemas"]["ReviewedProposal"] | null;
+            /** Saved At */
+            saved_at: string | null;
+            status: components["schemas"]["ImportStatus"];
+            /** Text */
+            text: string;
+        };
+        /** BankImportSaveIn */
+        BankImportSaveIn: {
+            /** Items */
+            items: components["schemas"]["BankImportItem"][];
+        };
+        /** BankImportSummary */
+        BankImportSummary: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string;
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: number;
+            kind: components["schemas"]["ImportKind"];
+            /** Saved At */
+            saved_at: string | null;
+            status: components["schemas"]["ImportStatus"];
+        };
         /** BulletFields */
         BulletFields: {
             evidence_level: components["schemas"]["EvidenceLevel"];
@@ -1186,6 +1320,11 @@ export interface components {
             /** Longitude */
             longitude: number | string;
         };
+        /**
+         * ImportKind
+         * @enum {string}
+         */
+        ImportKind: "cv" | "profile_export" | "other";
         /** ImportOut */
         ImportOut: {
             /** Created */
@@ -1195,6 +1334,11 @@ export interface components {
             /** Skipped */
             skipped: number;
         };
+        /**
+         * ImportStatus
+         * @enum {string}
+         */
+        ImportStatus: "pending" | "proposed" | "not_evaluated" | "saved";
         /** LinkOut */
         LinkOut: {
             /**
@@ -1412,6 +1556,46 @@ export interface components {
         ReadIn: {
             /** Ids */
             ids?: number[] | null;
+        };
+        /** ReviewedBullet */
+        ReviewedBullet: {
+            evidence_level: components["schemas"]["EvidenceLevel"] | null;
+            /** Metrics */
+            metrics: string[];
+            /** Skills */
+            skills: string[];
+            /** Text */
+            text: string;
+            /** Verbatim */
+            verbatim: boolean;
+        };
+        /**
+         * ReviewedProposal
+         * @description A proposal after the checks below: what the review screen shows.
+         */
+        ReviewedProposal: {
+            /** Roles */
+            roles: components["schemas"]["ReviewedRole"][];
+        };
+        /** ReviewedRole */
+        ReviewedRole: {
+            /** Bullets */
+            bullets: components["schemas"]["ReviewedBullet"][];
+            /** Ended */
+            ended: string;
+            /** Is Current */
+            is_current: boolean;
+            /** Issues */
+            issues: string[];
+            kind: components["schemas"]["RoleKind"];
+            /** Location */
+            location: string;
+            /** Organisation */
+            organisation: string;
+            /** Started */
+            started: string;
+            /** Title */
+            title: string;
         };
         /**
          * Role
@@ -2555,6 +2739,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulletOut"];
+                };
+            };
+        };
+    };
+    apps_experience_api_list_imports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankImportSummary"][];
+                };
+            };
+        };
+    };
+    apps_experience_api_create_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** File */
+                    file?: string | null;
+                    /** @default cv */
+                    kind?: "cv" | "profile_export" | "other";
+                    /**
+                     * Text
+                     * @default
+                     */
+                    text?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankImportOut"];
+                };
+            };
+        };
+    };
+    apps_experience_api_get_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankImportOut"];
+                };
+            };
+        };
+    };
+    apps_experience_api_discard_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_experience_api_read_again: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankImportOut"];
+                };
+            };
+        };
+    };
+    apps_experience_api_save_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankImportSaveIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankImportOut"];
                 };
             };
         };

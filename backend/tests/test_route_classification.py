@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+import pydantic
 import pytest
 from django.http import HttpResponse
 from django.test import RequestFactory
@@ -76,6 +77,12 @@ def test_the_expected_decisions():
         "POST api/experience/roles/<int:role_id>/bullets": DemoAccess.DENIED,
         "PATCH api/experience/bullets/<int:bullet_id>": DemoAccess.DENIED,
         "DELETE api/experience/bullets/<int:bullet_id>": DemoAccess.DENIED,
+        "POST api/experience/imports": DemoAccess.DENIED,
+        "GET api/experience/imports": DemoAccess.READABLE,
+        "GET api/experience/imports/<int:import_id>": DemoAccess.READABLE,
+        "POST api/experience/imports/<int:import_id>/read": DemoAccess.DENIED,
+        "POST api/experience/imports/<int:import_id>/save": DemoAccess.DENIED,
+        "DELETE api/experience/imports/<int:import_id>": DemoAccess.DENIED,
         "GET api/applications": DemoAccess.READABLE,
         "POST api/applications": DemoAccess.DENIED,
         "POST api/applications/import": DemoAccess.DENIED,
@@ -210,3 +217,24 @@ def test_the_guard_decides_per_method_on_an_api_path(make_user):
     assert _guard(callback, demo, "POST").status_code == 403
     # A method the path does not serve has no mark, so it is denied like any unmarked view.
     assert _guard(callback, demo, "DELETE").status_code == 403
+
+
+def _subclasses(cls: type) -> set[type]:
+    found = set()
+    for subclass in cls.__subclasses__():
+        found.add(subclass)
+        found |= _subclasses(subclass)
+    return found
+
+
+def test_no_two_shapes_in_the_schema_share_a_name():
+    # The schema lists each shape under its class name alone. Two classes with one name become
+    # one entry, and whichever lost is then described to the web client by the other's fields,
+    # with no error anywhere.
+    in_schema = set(api.get_openapi_schema()["components"]["schemas"])
+    owners: dict[str, set[str]] = {}
+    for model in _subclasses(pydantic.BaseModel):
+        if model.__module__.startswith("apps.") and model.__name__ in in_schema:
+            owners.setdefault(model.__name__, set()).add(model.__module__)
+    shared = {name: sorted(modules) for name, modules in owners.items() if len(modules) > 1}
+    assert not shared, f"Rename one of each: {shared}"

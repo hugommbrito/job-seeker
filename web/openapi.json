@@ -607,6 +607,176 @@
         "title": "ApplicationPatch",
         "type": "object"
       },
+      "BankImportItem": {
+        "description": "One role the person decided to keep: a new one, or bullets for one already in the bank.",
+        "properties": {
+          "bullets": {
+            "items": {
+              "$ref": "#/components/schemas/BulletFields"
+            },
+            "maxItems": 60,
+            "title": "Bullets",
+            "type": "array"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Id"
+          }
+        },
+        "title": "BankImportItem",
+        "type": "object"
+      },
+      "BankImportOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ImportKind"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewedProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportStatus"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "filename",
+          "status",
+          "error",
+          "created_at",
+          "saved_at",
+          "text",
+          "proposal"
+        ],
+        "title": "BankImportOut",
+        "type": "object"
+      },
+      "BankImportSaveIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BankImportItem"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "BankImportSaveIn",
+        "type": "object"
+      },
+      "BankImportSummary": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ImportKind"
+          },
+          "saved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportStatus"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "filename",
+          "status",
+          "error",
+          "created_at",
+          "saved_at"
+        ],
+        "title": "BankImportSummary",
+        "type": "object"
+      },
       "BulletFields": {
         "additionalProperties": false,
         "properties": {
@@ -1613,6 +1783,15 @@
         "title": "Home",
         "type": "object"
       },
+      "ImportKind": {
+        "enum": [
+          "cv",
+          "profile_export",
+          "other"
+        ],
+        "title": "ImportKind",
+        "type": "string"
+      },
       "ImportOut": {
         "properties": {
           "created": {
@@ -1638,6 +1817,16 @@
         ],
         "title": "ImportOut",
         "type": "object"
+      },
+      "ImportStatus": {
+        "enum": [
+          "pending",
+          "proposed",
+          "not_evaluated",
+          "saved"
+        ],
+        "title": "ImportStatus",
+        "type": "string"
       },
       "LinkOut": {
         "properties": {
@@ -2183,6 +2372,129 @@
           }
         },
         "title": "ReadIn",
+        "type": "object"
+      },
+      "ReviewedBullet": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metrics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "verbatim": {
+            "title": "Verbatim",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "evidence_level",
+          "skills",
+          "metrics",
+          "verbatim"
+        ],
+        "title": "ReviewedBullet",
+        "type": "object"
+      },
+      "ReviewedProposal": {
+        "additionalProperties": false,
+        "description": "A proposal after the checks below: what the review screen shows.",
+        "properties": {
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedRole"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles"
+        ],
+        "title": "ReviewedProposal",
+        "type": "object"
+      },
+      "ReviewedRole": {
+        "additionalProperties": false,
+        "properties": {
+          "bullets": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedBullet"
+            },
+            "title": "Bullets",
+            "type": "array"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "string"
+          },
+          "is_current": {
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RoleKind"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "organisation": {
+            "title": "Organisation",
+            "type": "string"
+          },
+          "started": {
+            "title": "Started",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "organisation",
+          "location",
+          "started",
+          "ended",
+          "is_current",
+          "issues",
+          "bullets"
+        ],
+        "title": "ReviewedRole",
         "type": "object"
       },
       "Role": {
@@ -4371,6 +4683,258 @@
           }
         ],
         "summary": "Update Bullet",
+        "tags": [
+          "experience"
+        ]
+      }
+    },
+    "/api/experience/imports": {
+      "get": {
+        "operationId": "apps_experience_api_list_imports",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BankImportSummary"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Imports",
+        "tags": [
+          "experience"
+        ]
+      },
+      "post": {
+        "description": "Take a PDF or text file, or pasted text, and queue it to be read.",
+        "operationId": "apps_experience_api_create_import",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "anyOf": [
+                      {
+                        "format": "binary",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "File"
+                  },
+                  "kind": {
+                    "allOf": [
+                      {
+                        "enum": [
+                          "cv",
+                          "profile_export",
+                          "other"
+                        ],
+                        "title": "ImportKind",
+                        "type": "string"
+                      }
+                    ],
+                    "default": "cv"
+                  },
+                  "text": {
+                    "default": "",
+                    "title": "Text",
+                    "type": "string"
+                  }
+                },
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankImportOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Create Import",
+        "tags": [
+          "experience"
+        ]
+      }
+    },
+    "/api/experience/imports/{import_id}": {
+      "delete": {
+        "description": "Remove an import and its text. What was saved from it stays in the bank.",
+        "operationId": "apps_experience_api_discard_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Discard Import",
+        "tags": [
+          "experience"
+        ]
+      },
+      "get": {
+        "operationId": "apps_experience_api_get_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankImportOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Import",
+        "tags": [
+          "experience"
+        ]
+      }
+    },
+    "/api/experience/imports/{import_id}/read": {
+      "post": {
+        "operationId": "apps_experience_api_read_again",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankImportOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Read Again",
+        "tags": [
+          "experience"
+        ]
+      }
+    },
+    "/api/experience/imports/{import_id}/save": {
+      "post": {
+        "description": "Put what the person kept from a proposal into the bank, all of it or none of it.",
+        "operationId": "apps_experience_api_save_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankImportSaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankImportOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Save Import",
         "tags": [
           "experience"
         ]

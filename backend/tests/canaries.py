@@ -18,7 +18,13 @@ from apps.accounts.models import User
 from apps.applications.models import Application, ApplicationEvent, Contact, EventKind
 from apps.documents.models import Document, DocumentBlob
 from apps.documents.store import document_store
-from apps.experience.models import EvidenceLevel, ExperienceBullet, ExperienceRole
+from apps.experience.models import (
+    EvidenceLevel,
+    ExperienceBullet,
+    ExperienceImport,
+    ExperienceRole,
+    ImportStatus,
+)
 from apps.llm.models import CallOutcome, LlmCall
 from apps.notifications.models import (
     ChannelKind,
@@ -166,6 +172,39 @@ def _experience_bullets(user: User, canary: str) -> None:
         metrics=[canary],
         skills=[canary],
         evidence_level=EvidenceLevel.HANDS_ON,
+    )
+
+
+@seeds(ExperienceImport)
+def _experience_imports(user: User, canary: str) -> None:
+    ExperienceImport.objects.create(
+        filename=f"{canary}.pdf",
+        content=canary.encode(),
+        text=canary,
+        status=ImportStatus.PROPOSED,
+        proposal={
+            "roles": [
+                {
+                    "kind": "work",
+                    "title": canary,
+                    "organisation": canary,
+                    "location": "",
+                    "started": "",
+                    "ended": "",
+                    "is_current": False,
+                    "issues": [],
+                    "bullets": [
+                        {
+                            "text": canary,
+                            "evidence_level": None,
+                            "skills": [],
+                            "metrics": [],
+                            "verbatim": True,
+                        }
+                    ],
+                }
+            ]
+        },
     )
 
 

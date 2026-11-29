@@ -181,6 +181,7 @@ def run_task[OutputT: pydantic.BaseModel](
                 output=task.output,
                 effort=spec["effort"],
                 max_tokens=spec["max_tokens"],
+                timeout=spec.get("timeout"),
             )
         )
 

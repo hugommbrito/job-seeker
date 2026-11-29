@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import anthropic
 import httpx2
@@ -36,6 +38,12 @@ from tests.fakes import FakeGateway
 
 class Answer(pydantic.BaseModel):
     city: str
+
+
+def _gateway_aliases() -> list[str]:
+    """The model names in the gateway's configuration, read without a YAML parser."""
+    config = Path(__file__).resolve().parents[2] / "infra" / "litellm" / "config.yaml"
+    return re.findall(r"^\s*- model_name: (\S+)$", config.read_text(), flags=re.MULTILINE)
 
 
 TASK = ModelTask(name="extractor", prompt_version="test-v1", system="Find the city.", output=Answer)
@@ -154,6 +162,45 @@ def test_errors_are_outcomes_not_exceptions():
     result = mocked(unreachable).run(request())
     assert result.outcome == CallOutcome.ERROR
     assert result.error == "connection"
+
+
+def test_a_task_with_its_own_timeout_is_tried_once(settings):
+    seen = []
+
+    def failing(http_request):
+        seen.append(http_request)
+        return httpx2.Response(500, json={"error": {"type": "api_error"}})
+
+    # By default the SDK's timeout is the configured one, and a server error is retried once.
+    assert mocked(failing).run(request()).error == "http_500"
+    assert [sent.extensions["timeout"]["read"] for sent in seen] == [
+        settings.LLM_TIMEOUT_SECONDS
+    ] * 2
+
+    # A task that allows itself minutes is not retried: twice that would outlast the worker's
+    # limit, and the task would be killed with nothing recorded.
+    seen.clear()
+    assert mocked(failing).run(request(timeout=300.0)).error == "http_500"
+    assert [sent.extensions["timeout"]["read"] for sent in seen] == [300.0]
+
+    # With refusal fallbacks on, the call goes through another SDK method; the same holds.
+    settings.LLM_REFUSAL_FALLBACKS = True
+    seen.clear()
+    mocked(failing).run(request(timeout=300.0))
+    assert [sent.extensions["timeout"]["read"] for sent in seen] == [300.0]
+
+
+def test_every_task_names_what_the_gateway_needs(settings):
+    aliases = set(_gateway_aliases())
+    for name, spec in settings.LLM_TASKS.items():
+        assert spec["model"] in aliases, f"{name} asks for a model the gateway does not list"
+        assert spec["effort"] in {"low", "medium", "high", "xhigh", "max"}
+        assert spec["max_tokens"] > 0
+        # Left to itself, the SDK refuses a request this large without streaming.
+        assert spec["max_tokens"] <= 16000 or spec.get("timeout"), name
+        if spec.get("timeout"):
+            # A slow task raises its own limit; the worker's default would cut it off.
+            assert spec["timeout"] > settings.LLM_TIMEOUT_SECONDS
 
 
 def test_refusal_fallbacks_are_sent_only_when_switched_on(settings):
