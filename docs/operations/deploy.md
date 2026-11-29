@@ -461,3 +461,31 @@ A source that refuses (429 or 403) is paused at once for six hours, and one that
 times in a row for one hour. The owner gets one notification per pause. As the owner,
 **Operations** in the app shows each source's state and every scheduled task.
 
+### 9.4 Saved searches on Adzuna (needs an Adzuna account)
+
+A person saves a search in **Settings → Saved searches**; `sources.run_saved_searches` runs
+every 30 minutes and asks Adzuna for each search that is due, once a day per search. Without the
+two variables below nothing is asked and the page says the server is not set up.
+
+1. Register at developer.adzuna.com and create an application. Read the terms on that site
+   before accepting them: they allow a personal job search, ask that every advert shown be
+   labelled "Adzuna" with a link, and describe the free plan as being for evaluation.
+2. Set the variables in the app and redeploy:
+
+   | Variable | Value |
+   | --- | --- |
+   | `ADZUNA_APP_ID` | The application's id. Not a secret; it is also how the api knows searches can run |
+   | `ADZUNA_APP_KEY` | The application's key. Only the worker uses it |
+
+3. **Verify**: the account page on Adzuna's site shows the plan's limits. The app keeps its own
+   ceiling of 60 requests a day (`ADZUNA_MAX_REQUESTS_PER_DAY`, read by the worker) and two
+   pages per search; lower it if the plan allows less.
+4. **Verify**: save a search, wait for the next run (up to 30 minutes), and see "N posting(s) so
+   far" under it. As the owner, **Operations** lists Adzuna among the sources.
+5. **Verify** that the key is in no log, since it travels in the address of every request:
+   `docker logs --since 1h $(docker ps -qf name=worker-) 2>&1 | grep -c 'app_key'` prints `0`.
+
+Adzuna's format comes from its documentation and was not checked against the live API. If the
+first run fails with "no results list", the answer had another shape: the run is in
+`source_runs` with the outcome `changed`.
+

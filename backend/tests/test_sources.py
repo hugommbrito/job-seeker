@@ -530,6 +530,7 @@ def test_due_boards_are_read_recorded_and_rescheduled(company):
     assert (run.kind, run.outcome, run.board) == (RunKind.POLL, RunOutcome.OK, "examplecorp")
     assert run.counts == {
         "fetched": 3, "unparsable": 2, "new": 3, "changed": 0, "reopened": 0, "closed": 0,
+        "linked": 0,
     }  # fmt: skip
     # Nothing a source returned is dropped in silence.
     assert run.unparsable == [

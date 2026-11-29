@@ -24,6 +24,7 @@ added and the old one gets a line pointing to it.
 | [0014](0014-gateway-spike-passed.md) | The gateway spike passed: the worker stays on LiteLLM's Anthropic endpoint | Accepted |
 | [0015](0015-experience-bank-and-document-import.md) | The experience bank's shape, and how a document becomes a proposal for it | Accepted |
 | [0016](0016-sources-pacing-and-polling-in-the-database.md) | A source's pacing, its breaker and a board's schedule live in the database | Accepted |
+| [0017](0017-adzuna-is-discovery-only.md) | Adzuna finds postings and does not get them judged; what it estimates is not a fact | Accepted |
 
 ## Format
 

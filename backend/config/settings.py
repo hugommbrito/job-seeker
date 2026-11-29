@@ -206,6 +206,8 @@ SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     # Asks which boards are due; a board's own interval is kept on its company, in the
     # database, because the scheduler forgets its timers at every deploy.
     "sources.poll_boards": {"interval": timedelta(minutes=15)},
+    # The same for saved searches: each is due once a day, and this only asks which are.
+    "sources.run_saved_searches": {"interval": timedelta(minutes=30)},
     # Linking a chat waits for this; a minute is the longest a person should have to wait.
     "notifications.poll_telegram": {"interval": timedelta(minutes=1)},
     "notifications.deliver": {"interval": timedelta(minutes=5)},
@@ -260,7 +262,20 @@ TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME", "")
 APP_BASE_URL = env("APP_BASE_URL", "")
 
 # Every outbound request names the app (project rule 7). Add a contact address at deploy time.
-HTTP_USER_AGENT = env("HTTP_USER_AGENT", "job-seeker/0.1 (self-hosted job-search assistant)")
+# Empty counts as unset: the compose file passes the variable through even when nobody set it,
+# and an empty User-Agent would name nobody.
+HTTP_USER_AGENT = (
+    env("HTTP_USER_AGENT", "").strip() or "job-seeker/0.1 (self-hosted job-search assistant)"
+)
+
+# --- Sources (apps.sources)
+# Adzuna, the aggregator behind saved searches. The id is not a secret and tells the api that
+# the source is set up; the key is read by the worker when a search is made, from ADZUNA_APP_KEY
+# or the file ADZUNA_APP_KEY_FILE names. Without both, no search is run and nothing fails.
+ADZUNA_APP_ID = env("ADZUNA_APP_ID", "")
+ADZUNA_COUNTRY = env("ADZUNA_COUNTRY", "ca")
+# A ceiling of our own under the plan's, whatever that is: the account page shows the real one.
+ADZUNA_MAX_REQUESTS_PER_DAY = int(env("ADZUNA_MAX_REQUESTS_PER_DAY", "60"))
 
 # --- The demo tenant and the guest login
 # The synthetic persona the guest sees, rebuilt by `manage.py seed_demo` (demo/ in the repository).

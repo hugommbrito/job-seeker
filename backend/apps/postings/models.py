@@ -170,6 +170,9 @@ class JobPosting(CatalogModel):
     )
     # Untrusted text, kept as given and only ever rendered as text.
     description_text = models.TextField(blank=True, default="")
+    # An aggregator sends the first lines only. Such a posting can be found and filtered, but
+    # not judged: judging needs the whole text, from the employer's own board or pasted.
+    description_is_snippet = models.BooleanField(default=False)
     content_hash = models.CharField(max_length=64, blank=True, default="")
     language = models.CharField(max_length=8, blank=True, default="")
     salary_min = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)

@@ -51,3 +51,57 @@ class Track(TenantModel):
 
     def __str__(self) -> str:
         return f"track {self.pk}"
+
+
+class SavedSearch(TenantModel):
+    """A search a person asks an aggregator to repeat for them, once a day.
+
+    What somebody searches for is their own business: the words stay in this per-user row and
+    are never written to a shared table or a log. Only the postings that came back are shared.
+    """
+
+    name = models.CharField(max_length=100)
+    # Keywords, as the aggregator takes them.
+    what = models.CharField(max_length=200)
+    where = models.CharField(max_length=100, blank=True, default="")
+    # How far back a posting may have been published and still be asked for.
+    max_days_old = models.PositiveSmallIntegerField(default=14)
+    active = models.BooleanField(default=True)
+    # When it is next due. Empty means now. In the database, not in the scheduler, which
+    # forgets everything at each deploy.
+    next_run_at = models.DateTimeField(null=True, blank=True)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    # Machine-readable: empty when the last run went well.
+    last_error = models.CharField(max_length=32, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"saved search {self.pk}"
+
+
+class SearchMatch(TenantModel):
+    """A catalog posting one of the person's searches returned.
+
+    Together with the companies a person follows, these rows are the only way anyone sees a
+    posting from the shared catalog: nobody browses the whole of it.
+    """
+
+    saved_search = models.ForeignKey(SavedSearch, on_delete=models.CASCADE, related_name="matches")
+    posting = models.ForeignKey(
+        "postings.JobPosting", on_delete=models.CASCADE, related_name="search_matches"
+    )
+    # The search's words when it matched, so "why am I seeing this?" has an answer even after
+    # the search is edited.
+    query = models.CharField(max_length=200)
+    first_matched_at = models.DateTimeField()
+    last_matched_at = models.DateTimeField()
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["saved_search", "posting"], name="search_match_once_per_posting"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"match {self.pk} of search {self.saved_search_id}"

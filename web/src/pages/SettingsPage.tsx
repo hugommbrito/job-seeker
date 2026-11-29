@@ -9,6 +9,7 @@ import {
   TimezoneSection,
   TracksSection,
 } from "@/components/settings/Sections";
+import { SearchesSection } from "@/components/settings/SearchesSection";
 import { TelegramSection } from "@/components/settings/TelegramSection";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -43,6 +44,9 @@ export function SettingsPage() {
       <h1 className="font-heading text-lg font-semibold">Settings</h1>
       <Section title="Tracks">
         <TracksSection />
+      </Section>
+      <Section title="Saved searches">
+        <SearchesSection />
       </Section>
       <Section title="Filters">
         <FiltersSection profile={profile.data} />

@@ -1,0 +1,88 @@
+"""Files that must agree and that nothing else compares: the compose files, the code that reads
+the environment, and the runbook that tells the operator which variables to set.
+
+The Phase 1 deploy found three faults of exactly this kind, each invisible to every test that
+ran one side at a time. These read the files as text and compare the names in them.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from django.conf import settings
+
+ROOT = Path(__file__).resolve().parents[2]
+APP_COMPOSE = ROOT / "infra" / "docker-compose.coolify.yml"
+GATEWAY_COMPOSE = ROOT / "infra" / "litellm" / "docker-compose.coolify.yml"
+GATEWAY_CONFIG = ROOT / "infra" / "litellm" / "config.yaml"
+ENTRYPOINT = ROOT / "infra" / "entrypoint.sh"
+RUNBOOK = ROOT / "docs" / "operations" / "deploy.md"
+
+_READ_IN_PYTHON = re.compile(
+    r"""(?:\benv(?:_bool|_list)?|_secret)\(\s*"([A-Z][A-Z0-9_]+)"|"""
+    r"""os\.environ(?:\.get\(|\.setdefault\(|\[)\s*"([A-Z][A-Z0-9_]+)\""""
+)
+_READ_IN_SHELL = re.compile(r"\$\{([A-Z][A-Z0-9_]+)")
+
+
+def code_names() -> set[str]:
+    """Every environment variable the backend or the entrypoint reads."""
+    names: set[str] = set()
+    for path in [
+        *(ROOT / "backend" / "config").rglob("*.py"),
+        *(ROOT / "backend" / "apps").rglob("*.py"),
+    ]:
+        for match in _READ_IN_PYTHON.finditer(path.read_text()):
+            names.add(match[1] or match[2])
+    names |= set(_READ_IN_SHELL.findall(ENTRYPOINT.read_text()))
+    # NAME_FILE is read wherever NAME is (config.settings.env).
+    return names | {f"{name}_FILE" for name in names}
+
+
+def compose_keys(path: Path) -> set[str]:
+    """The variables a compose file hands to a container."""
+    return set(re.findall(r"^\s+([A-Z][A-Z0-9_]+):", path.read_text(), flags=re.MULTILINE))
+
+
+def compose_inputs(path: Path) -> set[str]:
+    """The variables a compose file takes from the platform."""
+    return set(re.findall(r"\$\{([A-Z][A-Z0-9_]+)", path.read_text()))
+
+
+def runbook_variables() -> set[str]:
+    """Every variable the runbook tells the operator to set: the first cell of a table row."""
+    return set(re.findall(r"^\| `([A-Z][A-Z0-9_]+)` \|", RUNBOOK.read_text(), flags=re.MULTILINE))
+
+
+def test_the_compose_file_hands_over_nothing_the_code_does_not_read():
+    # A name here that nothing reads is a typo or a leftover: the feature it was meant to
+    # configure is silently running on its default.
+    read_by_a_container_itself = {
+        "REDIS_PASSWORD",  # the broker's own command line
+    }
+    unread = compose_keys(APP_COMPOSE) - code_names() - read_by_a_container_itself
+    assert not unread, f"Named in the compose file and read by nothing: {sorted(unread)}"
+
+
+def test_every_variable_in_the_runbook_exists_somewhere():
+    # The runbook is followed by hand. A variable it names that no file takes is a step that
+    # changes nothing, and nobody is told.
+    taken = (
+        compose_inputs(APP_COMPOSE)
+        | compose_inputs(GATEWAY_COMPOSE)
+        | set(re.findall(r"os\.environ/([A-Z][A-Z0-9_]+)", GATEWAY_CONFIG.read_text()))
+    )
+    documented = runbook_variables()
+    assert documented, "the runbook's variable tables were not found"
+    unknown = documented - taken
+    assert not unknown, f"In the runbook and in no compose file: {sorted(unknown)}"
+
+
+def test_an_unset_user_agent_still_names_the_app(monkeypatch):
+    # The compose file passes the variable through empty when the operator set nothing.
+    assert settings.HTTP_USER_AGENT.startswith("job-seeker/")
+    compose = APP_COMPOSE.read_text()
+    assert "HTTP_USER_AGENT: ${HTTP_USER_AGENT:-}" in compose
+    source = (ROOT / "backend" / "config" / "settings.py").read_text()
+    assert 'env("HTTP_USER_AGENT", "").strip() or' in source

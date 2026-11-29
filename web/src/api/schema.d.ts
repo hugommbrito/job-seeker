@@ -692,6 +692,45 @@ export interface paths {
         patch: operations["apps_profiles_api_update_profile"];
         trace?: never;
     };
+    "/api/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Searches */
+        get: operations["apps_profiles_api_list_searches"];
+        put?: never;
+        /** Create Search */
+        post: operations["apps_profiles_api_create_search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/searches/{search_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Search
+         * @description Remove the search and its matches. The postings stay in the shared catalog.
+         */
+        delete: operations["apps_profiles_api_delete_search"];
+        options?: never;
+        head?: never;
+        /** Update Search */
+        patch: operations["apps_profiles_api_update_search"];
+        trace?: never;
+    };
     "/api/tracks": {
         parameters: {
             query?: never;
@@ -1714,6 +1753,74 @@ export interface components {
          * @enum {string}
          */
         SalaryPeriod: "year" | "month" | "week" | "day" | "hour" | "unknown";
+        /** SavedSearchIn */
+        SavedSearchIn: {
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            /**
+             * Max Days Old
+             * @default 14
+             */
+            max_days_old: number;
+            /** Name */
+            name: string;
+            /** What */
+            what: string;
+            /**
+             * Where
+             * @default
+             */
+            where: string;
+        };
+        /** SavedSearchOut */
+        SavedSearchOut: {
+            /** Active */
+            active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Last Error */
+            last_error: string;
+            /** Last Run At */
+            last_run_at: string | null;
+            /** Matches */
+            matches: number;
+            /** Max Days Old */
+            max_days_old: number;
+            /** Name */
+            name: string;
+            /** What */
+            what: string;
+            /** Where */
+            where: string;
+        };
+        /** SavedSearchPatch */
+        SavedSearchPatch: {
+            /** Active */
+            active?: boolean | null;
+            /** Max Days Old */
+            max_days_old?: number | null;
+            /** Name */
+            name?: string | null;
+            /** What */
+            what?: string | null;
+            /** Where */
+            where?: string | null;
+        };
+        /** SavedSearchesOut */
+        SavedSearchesOut: {
+            /** Available */
+            available: boolean;
+            /** Searches */
+            searches: components["schemas"]["SavedSearchOut"][];
+        };
         /**
          * Source
          * @enum {string}
@@ -3140,6 +3247,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+        };
+    };
+    apps_profiles_api_list_searches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchesOut"];
+                };
+            };
+        };
+    };
+    apps_profiles_api_create_search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchOut"];
+                };
+            };
+        };
+    };
+    apps_profiles_api_delete_search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_profiles_api_update_search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchOut"];
                 };
             };
         };

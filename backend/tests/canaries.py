@@ -14,6 +14,8 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from datetime import date
 
+from django.utils import timezone
+
 from apps.accounts.models import User
 from apps.applications.models import Application, ApplicationEvent, Contact, EventKind
 from apps.documents.models import Document, DocumentBlob
@@ -33,8 +35,8 @@ from apps.notifications.models import (
     NotificationChannel,
 )
 from apps.postings.extraction import CaptureExtraction, verify
-from apps.postings.models import CaptureSource, UserPosting
-from apps.profiles.models import Profile, Track
+from apps.postings.models import CaptureSource, JobPosting, UserPosting
+from apps.profiles.models import Profile, SavedSearch, SearchMatch, Track
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import TenantModel
 
@@ -205,6 +207,33 @@ def _experience_imports(user: User, canary: str) -> None:
                 }
             ]
         },
+    )
+
+
+@seeds(SavedSearch)
+def _saved_searches(user: User, canary: str) -> None:
+    SavedSearch.objects.create(name=canary, what=canary, where=canary[:100])
+
+
+@seeds(SearchMatch)
+def _search_matches(user: User, canary: str) -> None:
+    # The posting is shared; what the person searched for to find it is theirs.
+    posting, _ = JobPosting.objects.get_or_create(
+        source="adzuna",
+        source_id="shared-by-every-tenant",
+        defaults={
+            "title": "A posting in the shared catalog",
+            "first_seen_at": timezone.now(),
+            "last_seen_at": timezone.now(),
+        },
+    )
+    search = SavedSearch.objects.create(name="parent of a match", what="anything")
+    SearchMatch.objects.create(
+        saved_search=search,
+        posting=posting,
+        query=canary,
+        first_matched_at=timezone.now(),
+        last_matched_at=timezone.now(),
     )
 
 

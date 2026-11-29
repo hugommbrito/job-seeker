@@ -10,7 +10,9 @@ from __future__ import annotations
 import dataclasses
 import logging
 import random
+from collections.abc import Callable
 from datetime import datetime, timedelta
+from typing import Protocol
 
 from django.db import transaction
 from django.db.models import F, Q
@@ -22,9 +24,16 @@ from apps.notifications.service import notify
 from apps.sources import breaker as breakers
 from apps.sources.breaker import Breaker, SourcePaused
 from apps.sources.connectors import BOARD_SOURCES
-from apps.sources.connectors.base import BoardReading, BoardSource, FormatChanged
+from apps.sources.connectors.base import (
+    BoardReading,
+    BoardSource,
+    FormatChanged,
+    NormalisedPosting,
+    Unparsable,
+)
 from apps.sources.http import PoliteClient, SourceHttpError
 from apps.sources.ingest import store_reading
+from apps.sources.linking import link_duplicates
 from apps.sources.models import RunKind, RunOutcome, Source, SourceRun, SourceState
 from apps.tenancy.context import tenant_context
 
@@ -66,22 +75,35 @@ def claim_due(now: datetime, limit: int = BOARDS_PER_RUN) -> list[Company]:
     return due
 
 
-def read_board(
-    source: BoardSource,
-    slug: str,
-    http: PoliteClient,
+class Paced(Protocol):
+    """What the pacing needs to know of a source."""
+
+    name: str
+    min_interval: timedelta
+    jitter: timedelta
+
+
+class Reading(Protocol):
+    postings: list[NormalisedPosting]
+    unparsable: list[Unparsable]
+
+
+def recorded_read[ReadingT: Reading](
+    source: Paced,
+    request: Callable[[], ReadingT],
     *,
+    board: str = "",
     kind: str = RunKind.POLL,
     company: Company | None = None,
-) -> tuple[SourceRun, BoardReading | None]:
-    """One request for one board, in the source's turn, recorded whatever happens."""
+) -> tuple[SourceRun, ReadingT | None]:
+    """One request to a source, in its turn, recorded whatever happens."""
     run = SourceRun.objects.create(
-        source=source.name, board=slug, company=company, kind=kind, started_at=timezone.now()
+        source=source.name, board=board, company=company, kind=kind, started_at=timezone.now()
     )
-    reading: BoardReading | None = None
+    reading: ReadingT | None = None
     try:
         reading = Breaker(source.name, min_interval=source.min_interval, jitter=source.jitter).run(
-            lambda: source.read_board(slug, http)
+            request
         )
     except SourcePaused as paused:
         run.outcome, run.error = RunOutcome.PAUSED, paused.reason
@@ -100,12 +122,27 @@ def read_board(
     return run, reading
 
 
+def read_board(
+    source: BoardSource,
+    slug: str,
+    http: PoliteClient,
+    *,
+    kind: str = RunKind.POLL,
+    company: Company | None = None,
+) -> tuple[SourceRun, BoardReading | None]:
+    return recorded_read(
+        source, lambda: source.read_board(slug, http), board=slug, kind=kind, company=company
+    )
+
+
 def poll_board(company: Company, http: PoliteClient) -> SourceRun:
     source = BOARD_SOURCES[company.ats_type]
     run, reading = read_board(source, company.ats_slug, http, company=company)
     now = timezone.now()
     if reading is not None:
         run.counts = {**run.counts, **store_reading(company, source.name, reading, now)}
+        # A posting an aggregator showed first may now have its original on this board.
+        run.counts["linked"] = link_duplicates(company)
         run.save(update_fields=["counts"])
     if run.outcome == RunOutcome.PAUSED:
         # Due again when the pause ends, or at the next run when the source was only busy.

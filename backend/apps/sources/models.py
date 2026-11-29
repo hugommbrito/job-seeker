@@ -61,7 +61,8 @@ class RunOutcome(models.TextChoices):
 
 class SourceRun(CatalogModel):
     source = models.CharField(max_length=16, choices=Source.choices)
-    # The board's name at the source, or the search asked of an aggregator.
+    # The board's name at the source. Empty for an aggregator: what a person searched for is
+    # theirs, and is never written to this shared table.
     board = models.CharField(max_length=200, blank=True, default="")
     company = models.ForeignKey(
         Company, null=True, blank=True, on_delete=models.SET_NULL, related_name="source_runs"

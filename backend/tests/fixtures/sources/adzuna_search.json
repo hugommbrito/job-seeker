@@ -1,0 +1,58 @@
+{
+  "__CLASS__": "Adzuna::API::Response::JobSearchResults",
+  "count": 3,
+  "mean": 98000.0,
+  "results": [
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "5100000001",
+      "adref": "eyJhbGciOiJIUzI1NiJ9.example",
+      "title": "Senior <strong>Data</strong> <strong>Analyst</strong>",
+      "description": "Example Corp is hiring a Senior <strong>Data</strong> <strong>Analyst</strong>. 5+ years of SQL and experience with R&amp;D reporting ...",
+      "created": "2026-11-27T14:05:11Z",
+      "redirect_url": "https://www.adzuna.ca/land/ad/5100000001?se=example&v=ABC",
+      "company": {"__CLASS__": "Adzuna::API::Response::Company", "display_name": "Example Corp."},
+      "location": {
+        "__CLASS__": "Adzuna::API::Response::Location",
+        "display_name": "Toronto, Ontario",
+        "area": ["Canada", "Ontario", "Toronto"]
+      },
+      "latitude": 43.6532,
+      "longitude": -79.3832,
+      "category": {"__CLASS__": "Adzuna::API::Response::Category", "label": "IT Jobs", "tag": "it-jobs"},
+      "salary_min": 95000,
+      "salary_max": 115000,
+      "salary_is_predicted": "0",
+      "contract_type": "permanent",
+      "contract_time": "full_time"
+    },
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "5100000002",
+      "title": "<strong>Data</strong> <strong>Analyst</strong>, Marketing",
+      "description": "A growing retailer needs a <strong>data</strong> <strong>analyst</strong> ...",
+      "created": "2026-11-26T09:00:00Z",
+      "redirect_url": "https://www.adzuna.ca/land/ad/5100000002?se=example&v=DEF",
+      "company": {"display_name": "Unlisted Retail Co"},
+      "location": {"display_name": "Ontario", "area": ["Canada", "Ontario"]},
+      "category": {"label": "Retail Jobs", "tag": "retail-jobs"},
+      "salary_min": 71234.5,
+      "salary_max": 71234.5,
+      "salary_is_predicted": "1",
+      "contract_type": "contract"
+    },
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "5100000003",
+      "title": "Analyste de <strong>données</strong>",
+      "description": "Poste à temps partiel.",
+      "created": "2026-11-25T12:00:00Z",
+      "redirect_url": "https://www.adzuna.ca/land/ad/5100000003",
+      "company": {},
+      "location": {"display_name": "Montréal, Québec", "area": ["Canada", "Québec", "Montréal Region", "Montréal"]},
+      "salary_is_predicted": "0",
+      "contract_time": "part_time"
+    },
+    {"title": "An entry with no id", "description": "..."}
+  ]
+}

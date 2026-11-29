@@ -8,19 +8,23 @@ from functools import cache
 from typing import Annotated
 from zoneinfo import available_timezones
 
+from django.conf import settings
+from django.db.models import Count
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Field, Router, Schema, Status
+from ninja.errors import HttpError
 from pydantic import AfterValidator, StringConstraints
 
 from apps.accounts.demo import demo_denied, demo_readable
-from apps.profiles.models import DEFAULT_TIMEZONE, Profile, Track
+from apps.profiles.models import DEFAULT_TIMEZONE, Profile, SavedSearch, Track
 from apps.profiles.settings import HardFilters, NotifySettings, Title, TrackFilters, read
 from apps.tenancy.context import current_user_id
 
 router = Router(tags=["profile"])
 tracks_router = Router(tags=["profile"])
+searches_router = Router(tags=["discovery"])
 
 
 @cache
@@ -193,4 +197,118 @@ def update_track(request: HttpRequest, track_id: int, payload: TrackPatch) -> Tr
 @demo_denied
 def delete_track(request: HttpRequest, track_id: int) -> Status[None]:
     get_object_or_404(Track, pk=track_id).delete()
+    return Status(204, None)
+
+
+# --- Saved searches
+
+# Each search is a request or two a day against an allowance shared by everyone here.
+MAX_SAVED_SEARCHES = 10
+
+SearchName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+Keywords = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
+Where = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+DaysOld = Annotated[int, Field(ge=1, le=60)]
+
+
+class SavedSearchIn(Schema):
+    name: SearchName
+    what: Keywords
+    where: Where = ""
+    max_days_old: DaysOld = 14
+    active: bool = True
+
+
+class SavedSearchPatch(Schema):
+    name: SearchName | None = None
+    what: Keywords | None = None
+    where: Where | None = None
+    max_days_old: DaysOld | None = None
+    active: bool | None = None
+
+
+class SavedSearchOut(Schema):
+    id: int
+    name: str
+    what: str
+    where: str
+    max_days_old: int
+    active: bool
+    last_run_at: datetime | None
+    # Machine-readable: why the last run found nothing, when it failed.
+    last_error: str
+    # Postings this search has returned so far.
+    matches: int
+    created_at: datetime
+
+
+class SavedSearchesOut(Schema):
+    # Whether this server is set up to run searches at all. They are kept either way.
+    available: bool
+    searches: list[SavedSearchOut]
+
+
+def _search_out(search: SavedSearch, matches: int) -> SavedSearchOut:
+    return SavedSearchOut(
+        id=search.pk,
+        name=search.name,
+        what=search.what,
+        where=search.where,
+        max_days_old=search.max_days_old,
+        active=search.active,
+        last_run_at=search.last_run_at,
+        last_error=search.last_error,
+        matches=matches,
+        created_at=search.created_at,
+    )
+
+
+@searches_router.get("", response=SavedSearchesOut)
+@demo_readable
+def list_searches(request: HttpRequest) -> SavedSearchesOut:
+    searches = SavedSearch.objects.annotate(found=Count("matches")).order_by("created_at", "id")
+    return SavedSearchesOut(
+        available=bool(settings.ADZUNA_APP_ID),
+        searches=[_search_out(search, search.found) for search in searches],
+    )
+
+
+@searches_router.post("", response={201: SavedSearchOut})
+@demo_denied
+def create_search(request: HttpRequest, payload: SavedSearchIn) -> Status[SavedSearchOut]:
+    if SavedSearch.objects.count() >= MAX_SAVED_SEARCHES:
+        raise HttpError(409, f"At most {MAX_SAVED_SEARCHES} searches can be saved.")
+    search = SavedSearch.objects.create(**payload.model_dump())
+    return Status(201, _search_out(search, 0))
+
+
+@searches_router.patch("/{int:search_id}", response=SavedSearchOut)
+@demo_denied
+def update_search(
+    request: HttpRequest, search_id: int, payload: SavedSearchPatch
+) -> SavedSearchOut:
+    search = get_object_or_404(SavedSearch, pk=search_id)
+    changes = {
+        name: value
+        for name, value in payload.model_dump(exclude_unset=True).items()
+        if value is not None
+    }
+    asks_something_new = any(
+        name in changes and changes[name] != getattr(search, name)
+        for name in ("what", "where", "max_days_old")
+    )
+    for name, value in changes.items():
+        setattr(search, name, value)
+    if asks_something_new or changes.get("active"):
+        # A different question, or one switched back on, is due now rather than tomorrow.
+        search.next_run_at = None
+    search.save()
+    return _search_out(search, search.matches.count())
+
+
+@searches_router.delete("/{int:search_id}", response={204: None})
+@demo_denied
+def delete_search(request: HttpRequest, search_id: int) -> Status[None]:
+    """Remove the search and its matches. The postings stay in the shared catalog."""
+    get_object_or_404(SavedSearch, pk=search_id).delete()
     return Status(204, None)

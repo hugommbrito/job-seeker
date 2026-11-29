@@ -32,6 +32,8 @@ x-django-env: &django-env
   # links in pushed messages). Empty turns those features off.
   TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
   APP_BASE_URL: ${APP_BASE_URL:-}
+  # Adzuna's application id: not a secret, and how the api knows saved searches can run.
+  ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
 
 services:
   migrate:
@@ -88,6 +90,11 @@ services:
       # api holds them too (ADR 0013). Empty leaves that feature off; nothing fails to start.
       LLM_GATEWAY_KEY: ${LLM_GATEWAY_KEY:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+      # 1 once the gateway spike's fallback check has passed (ADR 0014).
+      LLM_REFUSAL_FALLBACKS: ${LLM_REFUSAL_FALLBACKS:-0}
+      # Names the app to every source it asks. Empty keeps the default; add a contact address.
+      HTTP_USER_AGENT: ${HTTP_USER_AGENT:-}
     # The image's health check calls /health, which only the api serves.
     healthcheck:
       disable: true
