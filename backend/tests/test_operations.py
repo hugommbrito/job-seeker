@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from django.conf import settings
@@ -22,6 +24,18 @@ def test_every_scheduled_task_exists_and_is_in_the_beat_schedule():
     for name in settings.SCHEDULED_TASKS:
         assert name in app.tasks, f"{name} is scheduled but no task has that name"
         assert settings.CELERY_BEAT_SCHEDULE[name]["task"] == name
+
+
+def test_the_production_worker_reads_the_queue_tasks_are_sent_to():
+    # Tests run tasks in-process and `make worker` reads the default queue, whatever its name,
+    # so only this comparison notices when the two sides of the broker disagree.
+    entrypoint = (Path(__file__).resolve().parents[2] / "infra" / "entrypoint.sh").read_text()
+    listens_on = re.search(r"--queues (\S+)", entrypoint)
+    assert listens_on is not None
+    assert app.conf.task_default_queue == listens_on.group(1)
+    app.loader.import_default_modules()
+    for name in settings.SCHEDULED_TASKS:
+        assert app.amqp.router.route({}, name)["queue"].name == listens_on.group(1)
 
 
 def test_tasks_survive_a_restart_instead_of_being_lost():

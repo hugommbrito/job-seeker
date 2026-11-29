@@ -179,6 +179,9 @@ SECURE_CSP = {
 # The default is the local development container (infra/docker-compose.dev.yml).
 CELERY_BROKER_URL = env("REDIS_URL", "redis://127.0.0.1:6380/0")
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+# Named because the production worker listens on a queue by name (infra/entrypoint.sh). Left
+# unset, Celery sends to a queue called "celery", which that worker never reads.
+CELERY_TASK_DEFAULT_QUEUE = "default"
 # Results are written to the database by the tasks themselves.
 CELERY_TASK_IGNORE_RESULT = True
 # Acknowledged after the task finishes, so one interrupted by a restart runs again. Every task
