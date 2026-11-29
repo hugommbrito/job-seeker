@@ -185,6 +185,14 @@ class JobPosting(CatalogModel):
         max_length=12, choices=SalaryOrigin.choices, default=SalaryOrigin.NONE
     )
     application_deadline = models.DateField(null=True, blank=True)
+    # Whether the source itself carries the employer's notice that AI is used in screening.
+    # Only ever "yes" or "unknown" from a source: no notice there is not a statement of none.
+    ai_screening = models.CharField(
+        max_length=8, choices=TriState.choices, default=TriState.UNKNOWN, db_default="unknown"
+    )
+    # When the source was asked for this one posting by itself, which for some sources is the
+    # only way to learn its pay range. Asked once, and only for a posting about to be judged.
+    detail_fetched_at = models.DateTimeField(null=True, blank=True)
     published_at = models.DateTimeField(null=True, blank=True)
     source_updated_at = models.DateTimeField(null=True, blank=True)
     first_seen_at = models.DateTimeField()

@@ -38,7 +38,7 @@ from apps.notifications.models import (
 from apps.postings.extraction import CaptureExtraction, verify
 from apps.postings.models import CaptureSource, JobPosting, UserPosting
 from apps.profiles.models import Profile, SavedSearch, SearchMatch, Track, Watch
-from apps.ranking.models import PostingScore
+from apps.ranking.models import NeedsReview, PostingScore
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import TenantModel
 
@@ -264,6 +264,20 @@ def _posting_scores(user: User, canary: str) -> None:
         eliminations=[{"reason": canary}],
         verdicts={"requirements": [{"quote": canary}]},
     )
+
+
+@seeds(NeedsReview)
+def _needs_review(user: User, canary: str) -> None:
+    posting, _ = JobPosting.objects.get_or_create(
+        source="greenhouse",
+        source_id="reviewed-by-every-tenant",
+        defaults={
+            "title": "A posting in the shared catalog",
+            "first_seen_at": timezone.now(),
+            "last_seen_at": timezone.now(),
+        },
+    )
+    NeedsReview.objects.create(posting=posting, kind="office_unknown", detail=canary)
 
 
 def _channel() -> NotificationChannel:

@@ -91,3 +91,54 @@ class PostingScore(TenantModel):
 
     def __str__(self) -> str:
         return f"score {self.pk} for posting {self.posting_id}"
+
+
+class PostingExtraction(CatalogModel):
+    """What a posting states, read once by the model and checked in code. Shared by everyone.
+
+    It holds only what the posting says, never anything about a person, which is why it can be
+    shared: the second person to need it pays nothing. One row per posting and prompt version,
+    with the hash of the text it was read from, so a rewritten posting is read again.
+    """
+
+    posting = models.ForeignKey(JobPosting, on_delete=models.CASCADE, related_name="extractions")
+    prompt_version = models.CharField(max_length=32)
+    content_hash = models.CharField(max_length=64)
+    # apps.ranking.extraction.Extracted, after its quotes were checked against the posting.
+    data = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["posting", "prompt_version"], name="posting_extraction_once_per_version"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"extraction of posting {self.posting_id} ({self.prompt_version})"
+
+
+class NeedsReview(TenantModel):
+    """Something about a posting that only the person can settle, and that changes its score.
+
+    The first kind is an office nobody could locate for a job that is not remote: the commute
+    was given a neutral credit meanwhile, and adding the office gives it a real one.
+    """
+
+    posting = models.ForeignKey(JobPosting, on_delete=models.CASCADE, related_name="reviews")
+    kind = models.CharField(max_length=32)
+    # What is missing, in words: the place the posting names, or the address it quotes.
+    detail = models.CharField(max_length=300, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["user", "posting", "kind"], name="needs_review_once_per_kind"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} review {self.pk}"

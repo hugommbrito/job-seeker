@@ -659,3 +659,40 @@ or with a constant default, and checks that the `vector` extension is installed.
 with "extension vector is not installed", run the bootstrap again (section 1): it installs the
 extension in the `jobseeker` database without touching any data.
 
+### 9.9 Judging and the score
+
+No variable and no new alias: judging uses `extractor` and `fit-judge`, which the worker's key
+has allowed since 7.3. `ranking.rank` judges, for each member, the postings closest to their
+tracks, up to the number set in **Settings → Ranking** (20 a day by default). Each posting is
+read once for everyone (one call) and judged once per person (one call); the rest wait their
+turn and are judged on later days.
+
+What to expect in **Operations**, in the counts of `ranking.rank`: `judged` climbs to each
+person's daily number and stops; `not_evaluated` counts postings set aside with a reason (an
+aggregator's snippet is never judged; a model failure is retried at the next run, a refusal is
+not).
+
+**Verify** after the first day with companies followed and an experience bank filled in:
+
+1. `ranking.rank` shows `judged` above zero.
+2. The gateway's budget moved by roughly what the `llm_calls` of the day add up to, and the
+   second and later judging calls of a run read their prompt from the cache: on the worker,
+
+   ```sh
+   docker exec $(docker ps -qf name=worker-) entrypoint manage shell -c "from apps.accounts.models import User; from apps.llm.models import LlmCall; from apps.tenancy.context import tenant_context
+   for u in User.objects.exclude(role='demo'):
+       with tenant_context(u.pk): print(u.pk, list(LlmCall.objects.filter(task='fit-judge').order_by('-id').values_list('outcome','input_tokens','cache_read_input_tokens')[:5]))"
+   ```
+
+   A cache read of zero on every call means the rubric and the evidence together are shorter
+   than the model's minimum for caching, which is fine and only costs a little more.
+3. Scores are reproducible. Run it twice and compare; it asks no model and notifies nobody:
+
+   ```sh
+   docker exec $(docker ps -qf name=worker-) entrypoint manage rank_stored | sha256sum
+   docker exec $(docker ps -qf name=worker-) entrypoint manage rank_stored | sha256sum
+   ```
+
+   The two lines are the same. After changing a weight in Settings, `rank_stored` is also how
+   the new scores appear at once instead of at the next judging.
+

@@ -510,6 +510,8 @@ def test_the_task_ranks_everyone_but_the_guest_and_says_whose_settings_are_broke
     assert run.counts == {
         "users": 1, "invalid_settings": 1, "postings": 1, "eliminated": 0, "no_embedder": 1,
         "embedded": 0,
+        # No gateway in this test: the one posting waits, marked as not evaluated.
+        "judged": 0, "not_evaluated": 1,
     }  # fmt: skip
     assert len(_scores(member)) == 1
     # An unknown weight is an error for that person, not a quiet fall back to the defaults.
