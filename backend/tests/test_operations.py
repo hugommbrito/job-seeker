@@ -7,6 +7,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from celery.schedules import crontab
 from django.conf import settings
 from django.utils import timezone
 
@@ -24,6 +25,20 @@ def test_every_scheduled_task_exists_and_is_in_the_beat_schedule():
     for name in settings.SCHEDULED_TASKS:
         assert name in app.tasks, f"{name} is scheduled but no task has that name"
         assert settings.CELERY_BEAT_SCHEDULE[name]["task"] == name
+
+
+def test_a_task_that_runs_once_a_day_runs_at_a_time_of_day():
+    # An interval is counted from when the scheduler started, and it starts again at every
+    # deploy. A daily task scheduled that way runs only if a whole day passes without one.
+    for name, spec in settings.SCHEDULED_TASKS.items():
+        schedule = settings.CELERY_BEAT_SCHEDULE[name]["schedule"]
+        if spec["interval"] >= timedelta(hours=6):
+            assert "at" in spec, f"{name}: a long interval needs a time of day"
+            assert isinstance(schedule, crontab)
+            assert (schedule.hour, schedule.minute) == ({spec["at"].hour}, {spec["at"].minute})
+        else:
+            assert schedule == spec["interval"]
+    assert "at" in settings.SCHEDULED_TASKS["operations.housekeeping"]
 
 
 def test_the_production_worker_reads_the_queue_tasks_are_sent_to():

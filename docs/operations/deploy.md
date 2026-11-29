@@ -855,3 +855,18 @@ score is set there ([ADR 0026](../adr/0026-the-daily-digest-and-the-instant-aler
    set up.
 3. Set **Strong matches** below the score of a posting waiting to be judged; after the next
    `ranking.rank` run that judges one at or above it, "A strong match" arrives once.
+
+### 9.14 Left over from Phase 1: the daily upkeep
+
+`operations.housekeeping` was scheduled every 24 hours counted from when the scheduler started,
+and the scheduler starts again at every deploy. It now runs at 09:15 UTC each day, whenever the
+scheduler was last started ([ADR 0027](../adr/0027-a-daily-task-runs-at-a-time-of-day.md)).
+
+**Verify** the morning after the deploy: **Operations** shows `operations.housekeeping` with a
+successful run from that morning. Whether it ever ran before can be read on the server:
+
+```sh
+docker exec $(docker ps -qf name=api-) entrypoint manage shell -c "from apps.operations.models import TaskRun; print(list(TaskRun.objects.filter(name='operations.housekeeping').order_by('-started_at').values_list('started_at', 'outcome')[:5]))"
+```
+
+An empty list means it never had.

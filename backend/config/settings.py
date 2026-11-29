@@ -7,11 +7,12 @@ serves every service and no secret is ever written to a file in the repository.
 from __future__ import annotations
 
 import os
-from datetime import timedelta
+from datetime import time, timedelta
 from pathlib import Path
 from typing import Any
 
 import dj_database_url
+from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.csp import CSP
 
@@ -220,7 +221,11 @@ CELERY_TASK_EAGER_PROPAGATES = CELERY_TASK_ALWAYS_EAGER
 # What beat runs, and how often. `interval` is also how /api/operations decides that a task is
 # overdue, so it is kept next to the schedule it describes.
 SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
-    "operations.housekeeping": {"interval": timedelta(hours=24)},
+    # Once a day, at a time of day (UTC; a quarter past four in the morning in Toronto in
+    # winter). An interval is counted from when the scheduler started, and the scheduler
+    # starts again at every deploy: counted that way, a daily task runs only if a whole day
+    # passes without one (ADR 0027).
+    "operations.housekeeping": {"interval": timedelta(hours=24), "at": time(9, 15)},
     "postings.sweep_stalled_captures": {"interval": timedelta(minutes=10)},
     "experience.sweep_stalled_imports": {"interval": timedelta(minutes=10)},
     # Asks which boards are due; a board's own interval is kept on its company, in the
@@ -241,8 +246,16 @@ SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     # database, so a deploy at the wrong minute delays a digest and never drops or repeats it.
     "notifications.send_digests": {"interval": timedelta(minutes=15)},
 }
+
+
+def _beat_schedule(spec: dict[str, Any]) -> Any:
+    """A time of day where the task names one, its interval otherwise."""
+    at = spec.get("at")
+    return crontab(hour=at.hour, minute=at.minute) if at is not None else spec["interval"]
+
+
 CELERY_BEAT_SCHEDULE = {
-    name: {"task": name, "schedule": spec["interval"]} for name, spec in SCHEDULED_TASKS.items()
+    name: {"task": name, "schedule": _beat_schedule(spec)} for name, spec in SCHEDULED_TASKS.items()
 }
 
 # --- Model gateway (apps.llm)
