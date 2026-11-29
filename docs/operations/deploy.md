@@ -8,7 +8,7 @@ sound. The reasoning behind the layout is in
 and its steps run, see its own status.** Section 5 passed on 2026-11-24: `verify`, the smoke test with two users and HSTS on,
 `make hygiene`, and a browser sign-in. Section 6 passed on 2026-11-27: backups go to an off-host
 bucket ([ADR 0012](../adr/0012-off-host-backups-on-oci-object-storage.md)), and a restore drill
-of a backup run by hand is recorded; the first scheduled run is still to be seen in the bucket.
+of a backup run by hand is recorded; a scheduled run was seen in the bucket on 2026-11-29.
 Before the server existed, the image, `migrate` followed by `api`, the mounted credential, `api`
 refusing that credential and bootstrap-then-restore were rehearsed locally with Docker. The
 Coolify-specific steps were written from Coolify's documentation (version 4.7); the server runs
@@ -103,6 +103,10 @@ sudo chmod 400 /data/job-seeker/secrets/migrator_database_url
    | `TRUSTED_PROXY_COUNT` | `1`; `2` if a CDN sits in front of Coolify's proxy |
    | `DJANGO_HSTS_SECONDS` | `0` for the first deploy; `31536000` once HTTPS is confirmed |
 
+   Mark every variable as not available at build time; the label of that option depends on the
+   Coolify version. Left as it is, Coolify adds each variable to the Dockerfile as a build
+   argument (a deployment log of 2026-11-29 shows `Added 3 ARG declarations` and one
+   `--build-arg` per variable), and nothing in either image needs one while building.
 5. Deploy. `migrate` runs and exits; `api` starts after it and becomes healthy when `/health`
    answers.
 
@@ -248,7 +252,7 @@ security does not filter, so it holds every user's rows.
 scheduler and the broker run, and scheduled tasks are recorded in `/api/operations`. The gateway
 is deployed, the worker's key created, and the spike passed
 ([ADR 0014](../adr/0014-gateway-spike-passed.md)). The api holds no Anthropic or LiteLLM key, and
-`verify` passed on the deployed database. That deploy found three faults, fixed since:
+`verify` passed on the deployed database. Refusal fallbacks were turned on after the spike. That deploy found three faults, fixed since:
 tasks were sent to a queue the worker did not read, the broker shared its name with Coolify's
 own Redis, and the gateway's address was not the documented one. Do the steps in this order
 before deploying a Phase 1 commit, because the compose file refuses to start without
@@ -263,6 +267,7 @@ before deploying a Phase 1 commit, because the compose file refuses to start wit
 | `TELEGRAM_BOT_USERNAME` | The bot's username without `@`, once the bot exists (7.4). Empty hides the option |
 | `LLM_GATEWAY_URL` | `http://litellm:4000` once the gateway runs (7.3). Empty: captures are filled in by hand |
 | `LLM_GATEWAY_KEY` | The worker's budget-capped key, once the gateway runs (7.3). Empty: no gateway |
+| `LLM_REFUSAL_FALLBACKS` | `1` once the spike's fallback check has passed (7.3). Off: a refusal is recorded as a failure |
 | `TELEGRAM_BOT_TOKEN` | The bot's token, once the bot exists (7.4). Empty: nothing is pushed to Telegram |
 | `DEMO_SEED` | `1` to rebuild the guest's synthetic tenant on every deploy |
 | `DEMO_LOGIN_ENABLED` | `0` until 7.6 has passed on this instance, then `1` |
@@ -361,7 +366,8 @@ It prints one address.
 
 ## 8. Routine operations
 
-- **Deploy**: push to `main` and deploy from Coolify. Migrations run first, as above.
+- **Deploy**: push to `main` and deploy from Coolify. Migrations run first, as above. Once the
+  instance holds real data, run a backup by hand before deploying a commit that has migrations.
 - **Roll back**: redeploy the previous commit from Coolify. Migrations are not reversed
   automatically; a release that needs a schema rollback says so in its commit message. Reverse
   it before redeploying, with the newer image, which has the migration files:
