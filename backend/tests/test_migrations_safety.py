@@ -37,8 +37,16 @@ def test_a_column_added_to_a_table_can_be_left_out_by_the_version_still_running(
     for app, name, migration in _our_migrations():
         if (app, name) in BEFORE_REAL_USE:
             continue
+        # A table made by this same migration has no rows and no older version writing to it.
+        new_here = {
+            operation.name.lower()
+            for operation in migration.operations
+            if isinstance(operation, migrations.CreateModel)
+        }
         for operation in migration.operations:
             if not isinstance(operation, migrations.AddField):
+                continue
+            if operation.model_name.lower() in new_here:
                 continue
             field = operation.field
             if not field.null and field.db_default is NOT_PROVIDED and not field.many_to_many:

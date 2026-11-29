@@ -1,0 +1,282 @@
+"""The feed: what a person sees of their ranking, and what they can do with a posting."""
+
+from __future__ import annotations
+
+import pytest
+
+from apps.accounts.models import Role
+from apps.applications.models import Application
+from apps.companies.models import CompanyOffice
+from apps.postings.models import JobPosting
+from apps.profiles.models import Profile, Watch
+from apps.ranking import judging, pipeline
+from apps.ranking.models import HiddenCompany, NeedsReview, PostingScore
+from apps.tenancy.context import tenant_context
+from tests.ranking_fixtures import TEXT, make_posting, rank_and_judge
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("no_waiting")]
+
+JSON = "application/json"
+
+
+@pytest.fixture
+def client(person, client_for):
+    return client_for(person)
+
+
+def _feed(client, view="ranked"):
+    return client.get(f"/api/feed?view={view}").json()
+
+
+def test_the_feed_shows_each_posting_with_what_explains_its_place(
+    client,
+    person,
+    company,
+    gateway,
+):
+    with tenant_context(person.pk):
+        Profile.objects.create(hard={"workplace_types": ["remote"]}, soft={"judged_per_day": 1})
+    judged = make_posting(company)
+    waiting = make_posting(company, text=TEXT + "\nAnother one.")
+    ruled_out = make_posting(company, workplace_type="onsite")
+    rank_and_judge(person)
+
+    ranked = _feed(client)
+    assert (ranked["ranked"], ranked["waiting"], ranked["ruled_out"]) == (1, 1, 1)
+    (item,) = ranked["items"]
+    assert item["posting"]["id"] == judged.pk
+    assert (item["posting"]["title"], item["posting"]["company_name"]) == (
+        "Data Analyst",
+        "Example Corp",
+    )
+    assert (item["stage"], item["track"], item["seniority"]) == ("judged", "Data analysis", "match")
+    # The number comes with its parts, which add up to it...
+    assert sum(item["breakdown"].values()) == pytest.approx(item["score"], abs=0.05)
+    assert item["components"]["mustHaveCoverage"] == 0.75
+    # ...and each requirement with the posting's own words, its verdict and why code changed it.
+    assert [(r["id"], r["importance"], r["verdict"], r["flags"]) for r in item["requirements"]] == [
+        ("r1", "must", "met", []),
+        ("r2", "must", "partial", ["evidence_level"]),
+        ("r3", "nice", "missing", []),
+    ]
+    assert item["requirements"][1]["quote"] == "Hands-on experience building dashboards in Power BI"
+    assert item["risks"] == ["Asks for French, which is not in the evidence."]
+    assert "description_text" not in item
+
+    (later,) = _feed(client, "waiting")["items"]
+    assert (later["posting"]["id"], later["stage"], later["score"]) == (
+        waiting.pk,
+        "filtered",
+        None,
+    )
+    assert later["requirements"] == []
+    (gone,) = _feed(client, "ruled_out")["items"]
+    assert gone["posting"]["id"] == ruled_out.pk
+    assert gone["eliminations"] == [{"reason": "workplace_type", "posting": "onsite"}]
+
+    detail = client.get(f"/api/feed/{item['id']}").json()
+    assert detail["description_text"] == TEXT
+    assert detail["score"] == item["score"]
+
+
+def test_a_closed_posting_leaves_the_feed(client, person, company, gateway):
+    posting = make_posting(company)
+    rank_and_judge(person)
+    assert _feed(client)["ranked"] == 1
+    JobPosting.objects.filter(pk=posting.pk).update(closed_at=posting.first_seen_at)
+    assert _feed(client) == {"ranked": 0, "waiting": 0, "ruled_out": 0, "items": []}
+
+
+def test_saving_to_the_board_makes_an_application_with_its_own_copy(
+    client,
+    person,
+    company,
+    gateway,
+):
+    posting = make_posting(company, url="https://jobs.lever.co/examplecorp/abc")
+    rank_and_judge(person)
+    (item,) = _feed(client)["items"]
+
+    saved = client.post(f"/api/feed/{item['id']}/save")
+    assert saved.status_code == 201
+    application = saved.json()
+    assert (application["company_name"], application["role_title"], application["stage"]) == (
+        "Example Corp",
+        "Data Analyst",
+        "saved",
+    )
+    assert (application["posting_url"], application["source"]) == (
+        "https://jobs.lever.co/examplecorp/abc",
+        "feed",
+    )
+    assert client.post(f"/api/feed/{item['id']}/save").status_code == 409
+    # It is on the board now, not in the list of what is still to decide.
+    assert _feed(client)["ranked"] == 0
+    assert client.get(f"/api/feed/{item['id']}").json()["application_id"] == application["id"]
+
+    # The copy is the application's own: what happens to the posting later does not reach it.
+    JobPosting.objects.filter(pk=posting.pk).update(
+        title="Rewritten", description_text="Rewritten.", closed_at=posting.first_seen_at
+    )
+    kept = client.get(f"/api/applications/{application['id']}").json()
+    assert kept["role_title"] == "Data Analyst"
+    assert kept["posting_snapshot"]["description"] == TEXT
+    assert kept["posting_snapshot"]["ranking"]["score"] == item["score"]
+    with tenant_context(person.pk):
+        assert Application.objects.count() == 1
+
+
+def test_deleting_the_application_puts_the_posting_back_in_the_list(
+    client,
+    person,
+    company,
+    gateway,
+):
+    make_posting(company)
+    rank_and_judge(person)
+    (item,) = _feed(client)["items"]
+    application = client.post(f"/api/feed/{item['id']}/save").json()
+    assert _feed(client)["ranked"] == 0
+
+    assert client.delete(f"/api/applications/{application['id']}").status_code == 204
+    (back,) = _feed(client)["items"]
+    assert (back["id"], back["application_id"], back["score"]) == (item["id"], None, item["score"])
+    assert client.post(f"/api/feed/{item['id']}/save").status_code == 201
+
+
+def test_thumbs_are_kept_and_change_no_score(client, person, company, gateway):
+    make_posting(company)
+    rank_and_judge(person)
+    (item,) = _feed(client)["items"]
+    url = f"/api/feed/{item['id']}/feedback"
+
+    down = client.put(url, data={"feedback": "down", "note": "Too junior"}, content_type=JSON)
+    assert (down.json()["feedback"], down.json()["feedback_note"]) == ("down", "Too junior")
+    assert down.json()["score"] == item["score"]
+    cleared = client.put(url, data={"feedback": ""}, content_type=JSON).json()
+    assert (cleared["feedback"], cleared["feedback_note"]) == ("", "")
+    assert client.put(url, data={"feedback": "meh"}, content_type=JSON).status_code == 422
+
+
+def test_hiding_a_company_removes_its_postings_at_once_and_only_for_that_person(
+    client,
+    person,
+    company,
+    gateway,
+    make_user,
+    client_for,
+):
+    other = make_user()
+    with tenant_context(other.pk):
+        Watch.objects.create(company=company)
+    make_posting(company)
+    make_posting(company, text=TEXT + "\nA second one.")
+    rank_and_judge(person)
+    pipeline.rank(other.pk, None)
+    (first, _second) = _feed(client)["items"]
+
+    hidden = client.post(f"/api/feed/{first['id']}/hide-company")
+    assert hidden.status_code == 201
+    assert hidden.json()["name"] == "Example Corp"
+    assert client.post(f"/api/feed/{first['id']}/hide-company").status_code == 409
+    after = _feed(client, "ruled_out")
+    assert (after["ranked"], after["ruled_out"]) == (0, 2)
+    assert {tuple(item["eliminations"][0].items()) for item in after["items"]} == {
+        (("reason", "hidden_company"),)
+    }
+    # Somebody else still sees the company, and a ranking run keeps it hidden for this person.
+    assert _feed(client_for(other), "waiting")["waiting"] == 2
+    pipeline.rank(person.pk, None)
+    assert _feed(client)["ruled_out"] == 2
+
+    (listed,) = client.get("/api/hidden-companies").json()
+    assert client.delete(f"/api/hidden-companies/{listed['id']}").status_code == 204
+    pipeline.rank(person.pk, None)
+    assert _feed(client, "ruled_out")["ruled_out"] == 0
+    with tenant_context(person.pk):
+        assert not HiddenCompany.objects.exists()
+
+
+def test_an_office_nobody_could_locate_is_settled_by_the_person(
+    client,
+    person,
+    company,
+    gateway,
+):
+    make_posting(company, workplace_type="hybrid")
+    rank_and_judge(person)
+    (review,) = client.get("/api/reviews").json()
+    assert (review["kind"], review["detail"], review["posting"]["title"]) == (
+        "office_unknown",
+        "Toronto, ON",
+        "Data Analyst",
+    )
+
+    url = f"/api/reviews/{review['id']}/office"
+    half = {"address": "100 Example Street", "city": "Toronto", "latitude": "43.6452"}
+    assert client.post(url, data=half, content_type=JSON).status_code == 422
+    office = {**half, "longitude": "-79.3806"}
+    assert client.post(url, data=office, content_type=JSON).status_code == 204
+    stored = CompanyOffice.objects.get()
+    assert (stored.company, stored.city, stored.geocode_source) == (company, "Toronto", "manual")
+    assert stored.verified_on is not None
+    assert client.get("/api/reviews").json() == []
+    assert client.post(url, data=office, content_type=JSON).status_code == 404, "settled once"
+
+    # The office is the company's now: the next score uses it, with no model asked.
+    with tenant_context(person.pk):
+        Profile.objects.create(home_latitude=43.6452, home_longitude=-79.3806)
+    judging.rescore(person.pk)
+    assert _feed(client)["items"][0]["components"]["commuteDistance"] == 1
+
+
+def test_a_review_can_be_dismissed_and_is_nobody_elses(
+    client,
+    person,
+    company,
+    gateway,
+    make_user,
+    client_for,
+):
+    make_posting(company, workplace_type="onsite")
+    rank_and_judge(person)
+    (review,) = client.get("/api/reviews").json()
+    other = client_for(make_user())
+    assert other.get("/api/reviews").json() == []
+    assert other.post(f"/api/reviews/{review['id']}/dismiss").status_code == 404
+    assert client.post(f"/api/reviews/{review['id']}/dismiss").status_code == 204
+    assert client.get("/api/reviews").json() == []
+    with tenant_context(person.pk):
+        assert NeedsReview.objects.get().resolved_at is not None
+
+
+def test_another_persons_feed_is_out_of_reach_and_the_guests_is_empty(
+    client,
+    person,
+    company,
+    gateway,
+    make_user,
+    client_for,
+):
+    make_posting(company)
+    rank_and_judge(person)
+    (item,) = _feed(client)["items"]
+    other = client_for(make_user())
+    assert _feed(other) == {"ranked": 0, "waiting": 0, "ruled_out": 0, "items": []}
+    assert other.get(f"/api/feed/{item['id']}").status_code == 404
+    assert other.post(f"/api/feed/{item['id']}/save").status_code == 404
+    assert other.post(f"/api/feed/{item['id']}/hide-company").status_code == 404
+    assert (
+        other.put(
+            f"/api/feed/{item['id']}/feedback", data={"feedback": "up"}, content_type=JSON
+        ).status_code
+        == 404
+    )
+
+    guest = client_for(make_user(role=Role.DEMO))
+    assert _feed(guest)["items"] == []
+    assert guest.get("/api/reviews").json() == []
+    assert guest.get("/api/hidden-companies").json() == []
+    assert guest.post(f"/api/feed/{item['id']}/save").status_code == 403
+    with tenant_context(person.pk):
+        assert PostingScore.objects.get().application_id is None

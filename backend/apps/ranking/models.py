@@ -77,12 +77,29 @@ class PostingScore(TenantModel):
     score = models.FloatField(null=True, blank=True)
     prompt_version = models.CharField(max_length=32, blank=True, default="")
     judged_at = models.DateTimeField(null=True, blank=True)
+    # The application the person made from this posting, once they saved it to their board. It
+    # keeps its own frozen copy of the posting; this link only says "already on your board".
+    application = models.ForeignKey(
+        "applications.Application",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="posting_scores",
+    )
+    # What the person thought of seeing it: "up" or "down", and why in their own words. It
+    # feeds the next set of labels, never the score it is shown beside.
+    feedback = models.CharField(max_length=4, blank=True, default="", db_default="")
+    feedback_note = models.CharField(max_length=500, blank=True, default="", db_default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints: ClassVar = [
             models.UniqueConstraint(fields=["user", "posting"], name="posting_score_once"),
+            models.CheckConstraint(
+                condition=models.Q(feedback__in=["", "up", "down"]),
+                name="posting_score_feedback_valid",
+            ),
             models.CheckConstraint(
                 condition=models.Q(stage__in=ScoreStage.values), name="posting_score_stage_valid"
             ),
@@ -142,3 +159,28 @@ class NeedsReview(TenantModel):
 
     def __str__(self) -> str:
         return f"{self.kind} review {self.pk}"
+
+
+class HiddenCompany(TenantModel):
+    """A company whose postings the person does not want to see. Theirs alone: the company
+    stays in the shared catalog, and everyone else still sees it.
+
+    Kept by name as well as by id, because an aggregator's posting often has no company in the
+    catalog, only the name its employer goes by.
+    """
+
+    company = models.ForeignKey(
+        "companies.Company", null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    name = models.CharField(max_length=200)
+    # The name reduced to what makes two spellings the same company (apps.sources.linking).
+    name_key = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["user", "name_key"], name="hidden_company_once"),
+        ]
+
+    def __str__(self) -> str:
+        return f"hidden company {self.pk}"

@@ -28,6 +28,12 @@ class CompanyAdmin(OwnerPermissions, admin.ModelAdmin):  # type: ignore[type-arg
     inlines = (OfficeInline,)
     actions = ("read_now",)
 
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        # A company is switched off (`active`), never deleted. People's own rows point at it
+        # and at its postings (who follows it, what was scored), and this process can see only
+        # the signed-in owner's: a delete would be refused by the database half-way through.
+        return False
+
     def get_queryset(self, request: HttpRequest) -> QuerySet[Company]:
         companies: QuerySet[Company] = super().get_queryset(request)
         return companies.annotate(

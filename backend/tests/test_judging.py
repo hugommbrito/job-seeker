@@ -6,7 +6,6 @@ import io
 import json
 from datetime import timedelta
 from decimal import Decimal
-from pathlib import Path
 
 import httpx2
 import pytest
@@ -14,207 +13,43 @@ from django.core.management import call_command
 from django.utils import timezone
 
 from apps.companies.models import Company, CompanyOffice
-from apps.experience import bank
 from apps.geo.distance import Point
 from apps.geo.index import Stop, StopIndex
 from apps.llm import gateway as gateway_module
 from apps.llm.gateway import GatewayResult, Usage
 from apps.llm.models import CallOutcome, LlmCall
 from apps.operations.models import TaskRun
-from apps.postings.models import JobPosting
-from apps.postings.services import content_hash
 from apps.profiles.models import Profile, Track, Watch
 from apps.profiles.settings import COMPONENTS, HardFilters, SoftSettings
 from apps.ranking import extraction as extracting
 from apps.ranking import judging, pipeline, scoring
-from apps.ranking.extraction import Extracted, Requirement
+from apps.ranking.extraction import Requirement
 from apps.ranking.facts import PostingFacts, Salary
-from apps.ranking.judging import FitVerdict, RequirementVerdict
+from apps.ranking.judging import FitVerdict
 from apps.ranking.models import NeedsReview, PostingExtraction, PostingScore
 from apps.ranking.tasks import rank_everyone
-from apps.sources import breaker as breaker_module
 from apps.sources.http import PoliteClient
 from apps.tenancy.context import tenant_context
-from tests.fakes import FakeGateway
+from tests.ranking_fixtures import (
+    FIXTURES,
+    NOW,
+    TEXT,
+    extracted,
+    make_posting,
+    nowhere,
+    rank_and_judge,
+    score_of,
+    verdict,
+)
 
-pytestmark = pytest.mark.django_db
-
-FIXTURES = Path(__file__).parent / "fixtures" / "sources"
-NOW = timezone.now()
-
-TEXT = """Example Corp is hiring a Data Analyst in Toronto.
-Requirements:
-- 3+ years of SQL
-- Hands-on experience building dashboards in Power BI
-- Experience leading a small team is a plus
-We work in English and French.
-The salary range is $80,000 - $95,000 CAD per year.
-This posting is for an existing vacancy."""
-
-
-@pytest.fixture(autouse=True)
-def no_waiting(monkeypatch):
-    monkeypatch.setattr(breaker_module, "wait_for", lambda _seconds: None)
-
-
-def nowhere() -> PoliteClient:
-    def refuse(_request):
-        raise AssertionError("no request was expected")
-
-    return PoliteClient(transport=httpx2.MockTransport(refuse), sleep=lambda _seconds: None)
-
-
-def extracted(**changes) -> Extracted:
-    fields = {
-        "requirements": [
-            Requirement(
-                quote="3+ years of SQL", importance="must", category="skill", hands_on=True
-            ),
-            Requirement(
-                quote="Hands-on experience building dashboards in Power BI",
-                importance="must",
-                category="experience",
-                hands_on=True,
-            ),
-            Requirement(
-                quote="Experience leading a small team",
-                importance="nice",
-                category="experience",
-                hands_on=False,
-            ),
-        ],
-        "stack": ["SQL", "Power BI"],
-        "years_required": 3,
-        "years_quote": "3+ years of SQL",
-        "seniority": "unknown",
-        "seniority_quote": "",
-        "languages": ["en", "fr"],
-        "languages_quote": "We work in English and French.",
-        "onsite_days_per_week": None,
-        "onsite_quote": "",
-        "office_address": None,
-        "salary_min": 80000,
-        "salary_max": 95000,
-        "salary_currency": "cad",
-        "salary_period": "year",
-        "salary_quote": "The salary range is $80,000 - $95,000 CAD per year.",
-        "ai_screening": "unknown",
-        "ai_screening_quote": "",
-        "existing_vacancy": "yes",
-        "existing_vacancy_quote": "This posting is for an existing vacancy.",
-        **changes,
-    }
-    return Extracted(**fields)
-
-
-def verdict(requirement_id, kind, bullets=(), quote=None) -> RequirementVerdict:
-    quotes = {
-        "r1": "3+ years of SQL",
-        "r2": "Hands-on experience building dashboards in Power BI",
-        "r3": "Experience leading a small team",
-    }
-    return RequirementVerdict(
-        requirement_id=requirement_id,
-        verdict=kind,
-        bullet_ids=list(bullets),
-        quote=quotes[requirement_id] if quote is None else quote,
-    )
-
-
-def _posting(company, text=TEXT, **fields):
-    values = {
-        "source": "lever",
-        "source_id": str(JobPosting.objects.count() + 1),
-        "company": company,
-        "title": "Data Analyst",
-        "description_text": text,
-        "content_hash": content_hash(text),
-        "location_text": "Toronto, ON",
-        "workplace_type": "remote",
-        "first_seen_at": NOW,
-        "last_seen_at": NOW,
-        **fields,
-    }
-    return JobPosting.objects.create(**values)
-
-
-@pytest.fixture
-def company():
-    return Company.objects.create(
-        name="Example Corp", ats_type="lever", ats_slug="examplecorp", tags=["fintech"]
-    )
-
-
-@pytest.fixture
-def person(make_user, company):
-    """A member who follows the company, with one track and a small bank."""
-    user = make_user()
-    with tenant_context(user.pk):
-        Watch.objects.create(company=company)
-        track = Track.objects.create(name="Data analysis", summary="analyst")
-        role = bank.create_role(bank.RoleFields(title="Analyst", organisation="Example Retail Ltd"))
-        sql = bank.add_bullet(
-            role,
-            bank.BulletFields(
-                text="Wrote the monthly margin report in SQL", evidence_level="hands_on",
-                skills=["SQL", "Excel"],
-            ),
-        )  # fmt: skip
-        overseen = bank.add_bullet(
-            role,
-            bank.BulletFields(
-                text="Supervised the contractor who built the Power BI dashboards",
-                evidence_level="supervised", skills=["Power BI"],
-            ),
-        )  # fmt: skip
-    user.track_id, user.sql_id, user.overseen_id = track.pk, sql.pk, overseen.pk
-    return user
-
-
-@pytest.fixture
-def gateway(monkeypatch, person):
-    """Answers the extractor and the judge, each with a faithful answer by default."""
-    fake = FakeGateway()
-    fake.extraction = extracted()
-    fake.verdict = FitVerdict(
-        requirements=[
-            verdict("r1", "met", [person.sql_id]),
-            verdict("r2", "met", [person.overseen_id]),
-            verdict("r3", "missing"),
-        ],
-        seniority="match",
-        seniority_quote="Example Corp is hiring a Data Analyst",
-        risks=["Asks for French, which is not in the evidence."],
-    )
-
-    def answer(request):
-        output = fake.extraction if request.output is Extracted else fake.verdict
-        if isinstance(output, GatewayResult):
-            return output
-        return GatewayResult(
-            CallOutcome.OK, output=output, model="claude-opus-5-5", usage=Usage(900, 300)
-        )
-
-    fake.answer = answer
-    monkeypatch.setattr(gateway_module, "get_gateway", lambda: fake)
-    return fake
-
-
-def _rank_and_judge(user):
-    pipeline.rank(user.pk, None)
-    return judging.judge(user.pk, nowhere())
-
-
-def _score(user, posting):
-    with tenant_context(user.pk):
-        return PostingScore.objects.get(posting=posting)
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("no_waiting")]
 
 
 # --- The shared extraction, checked
 
 
 def test_what_the_posting_does_not_say_is_dropped_from_its_reading(company):
-    posting = _posting(company)
+    posting = make_posting(company)
     data = extracting.verify(
         extracted(
             requirements=[
@@ -260,7 +95,7 @@ def test_what_the_posting_does_not_say_is_dropped_from_its_reading(company):
 
 
 def test_a_disagreement_with_the_sources_own_fields_is_named(company):
-    posting = _posting(
+    posting = make_posting(
         company, salary_min=Decimal("90000"), salary_max=Decimal("110000"),
         salary_currency="CAD", salary_period="year", salary_origin="structured", ai_screening="yes",
     )  # fmt: skip
@@ -277,7 +112,7 @@ def test_a_disagreement_with_the_sources_own_fields_is_named(company):
 
 
 def test_a_verdict_is_held_to_the_posting_and_to_the_evidence(company, person):
-    posting = _posting(company)
+    posting = make_posting(company)
     data = extracting.verify(extracted(), posting)
     with tenant_context(person.pk):
         evidence = judging.evidence_for(Track.objects.get())
@@ -535,8 +370,8 @@ def test_a_weight_the_scorer_does_not_know_is_an_error():
 def test_a_posting_is_read_once_for_everyone_and_judged_for_each(
     company, person, gateway, make_user
 ):
-    posting = _posting(company)
-    counts = _rank_and_judge(person)
+    posting = make_posting(company)
+    counts = rank_and_judge(person)
     assert (counts["judged"], counts["not_evaluated"], counts["eliminated"]) == (1, 0, 0)
 
     read, judged = gateway.requests
@@ -555,7 +390,7 @@ def test_a_posting_is_read_once_for_everyone_and_judged_for_each(
     )
     assert "[r3] (nice) Experience leading a small team" in judged.content
 
-    score = _score(person, posting)
+    score = score_of(person, posting)
     assert (score.stage, score.not_evaluated, score.prompt_version) == ("judged", "", "fit-v1")
     by_id = {v["requirement_id"]: v for v in score.verdicts["requirements"]}
     assert by_id["r1"]["verdict"] == "met"
@@ -578,7 +413,7 @@ def test_a_posting_is_read_once_for_everyone_and_judged_for_each(
     with tenant_context(other.pk):
         Watch.objects.create(company=company)
         Track.objects.create(name="Analysis", summary="analyst")
-    _rank_and_judge(other)
+    rank_and_judge(other)
     assert [request.model for request in gateway.requests[2:]] == ["fit-judge"]
     assert PostingExtraction.objects.count() == 1
     with tenant_context(person.pk):
@@ -587,14 +422,14 @@ def test_a_posting_is_read_once_for_everyone_and_judged_for_each(
         assert list(LlmCall.objects.values_list("task", flat=True)) == ["fit-judge"]
 
     # Judged once: another run asks nothing more.
-    _rank_and_judge(person)
+    rank_and_judge(person)
     assert len(gateway.requests) == 3
 
 
 def test_the_days_allowance_judges_the_closest_first_and_the_rest_wait(company, person, gateway):
     with tenant_context(person.pk):
         Profile.objects.create(soft={"judged_per_day": 2})
-    postings = [_posting(company) for _ in range(4)]
+    postings = [make_posting(company) for _ in range(4)]
     pipeline.rank(person.pk, None)
     with tenant_context(person.pk):
         for similarity, posting in zip((0.2, 0.9, 0.5, None), postings, strict=True):
@@ -602,7 +437,7 @@ def test_the_days_allowance_judges_the_closest_first_and_the_rest_wait(company, 
 
     counts = judging.judge(person.pk, nowhere())
     assert (counts["judged"], counts["waiting"]) == (2, 4)
-    stages = [_score(person, posting).stage for posting in postings]
+    stages = [score_of(person, posting).stage for posting in postings]
     assert stages == ["filtered", "judged", "judged", "filtered"]
     # Nothing more today, and nothing lost: tomorrow the rest have their turn.
     assert judging.judge(person.pk, nowhere())["judged"] == 0
@@ -612,34 +447,34 @@ def test_the_days_allowance_judges_the_closest_first_and_the_rest_wait(company, 
 
 
 def test_what_cannot_be_judged_says_why_and_takes_nobodys_turn(company, person, gateway):
-    snippet = _posting(company, source="adzuna", description_is_snippet=True)
-    whole = _posting(company)
-    counts = _rank_and_judge(person)
+    snippet = make_posting(company, source="adzuna", description_is_snippet=True)
+    whole = make_posting(company)
+    counts = rank_and_judge(person)
     assert (counts["judged"], counts["not_evaluated"]) == (1, 1)
-    assert (_score(person, snippet).not_evaluated, _score(person, snippet).stage) == (
+    assert (score_of(person, snippet).not_evaluated, score_of(person, snippet).stage) == (
         "snippet",
         "filtered",
     )
-    assert _score(person, whole).stage == "judged"
+    assert score_of(person, whole).stage == "judged"
     # The first lines of a posting were never sent to the model.
     assert all("<posting>" in request.content for request in gateway.requests)
     assert len(gateway.requests) == 2
-    _rank_and_judge(person)
+    rank_and_judge(person)
     assert len(gateway.requests) == 2, "and it is not tried again at this version"
 
 
 def test_the_filters_run_again_once_the_posting_has_been_read(company, person, gateway):
     with tenant_context(person.pk):
         Profile.objects.create(hard={"seniority": ["senior"]})
-    posting = _posting(company, text=TEXT + "\nThis is a junior position.")
+    posting = make_posting(company, text=TEXT + "\nThis is a junior position.")
     gateway.extraction = extracted(seniority="junior", seniority_quote="This is a junior position.")
     pipeline.rank(person.pk, None)
     # The title names no level, so the first pass could not tell.
-    assert _score(person, posting).eliminated is False
+    assert score_of(person, posting).eliminated is False
 
     counts = judging.judge(person.pk, nowhere())
     assert (counts["eliminated"], counts["judged"]) == (1, 0)
-    score = _score(person, posting)
+    score = score_of(person, posting)
     assert score.eliminated is True
     assert score.eliminations == [{"reason": "seniority", "posting": "junior"}]
     assert [request.model for request in gateway.requests] == ["extractor"], (
@@ -647,39 +482,39 @@ def test_the_filters_run_again_once_the_posting_has_been_read(company, person, g
     )
 
 
-def test_a_model_failure_never_drops_a_posting(company, person, gateway, monkeypatch):
-    first, second = _posting(company), _posting(company)
+def test_a_model_failure_never_drops_amake_posting(company, person, gateway, monkeypatch):
+    first, second = make_posting(company), make_posting(company)
     monkeypatch.setattr(gateway_module, "get_gateway", lambda: None)
-    counts = _rank_and_judge(person)
+    counts = rank_and_judge(person)
     # No gateway: the first says so, and the rest are not even tried.
     assert (counts["judged"], counts["not_evaluated"]) == (0, 1)
-    reasons = sorted(_score(person, posting).not_evaluated for posting in (first, second))
+    reasons = sorted(score_of(person, posting).not_evaluated for posting in (first, second))
     assert reasons == ["", "unavailable"]
 
     # With a gateway again, both are judged: nothing was lost by waiting.
     monkeypatch.setattr(gateway_module, "get_gateway", lambda: gateway)
     assert judging.judge(person.pk, nowhere())["judged"] == 2
-    assert _score(person, first).not_evaluated == ""
+    assert score_of(person, first).not_evaluated == ""
 
     # A refusal will not change by asking again: recorded, and not retried at this version.
-    third = _posting(company, text=TEXT + "\nA third posting.")
+    third = make_posting(company, text=TEXT + "\nA third posting.")
     gateway.verdict = GatewayResult(
         CallOutcome.REFUSED, error="refusal_unspecified", usage=Usage(900, 0)
     )
     pipeline.rank(person.pk, None)
     before = len(gateway.requests)
     assert judging.judge(person.pk, nowhere())["not_evaluated"] == 1
-    assert _score(person, third).not_evaluated == "refused"
+    assert score_of(person, third).not_evaluated == "refused"
     assert len(gateway.requests) == before + 2
     judging.judge(person.pk, nowhere())
     assert len(gateway.requests) == before + 2
 
 
 def test_an_office_nobody_could_locate_is_asked_for_and_scored_neutrally(company, person, gateway):
-    posting = _posting(company, workplace_type="hybrid")
+    posting = make_posting(company, workplace_type="hybrid")
     gateway.extraction = extracted(onsite_days_per_week=None)
-    _rank_and_judge(person)
-    score = _score(person, posting)
+    rank_and_judge(person)
+    score = score_of(person, posting)
     assert (score.components["commuteDistance"], score.components["officeTransit"]) == (0.5, 0.5)
     with tenant_context(person.pk):
         review = NeedsReview.objects.get()
@@ -702,14 +537,14 @@ def test_an_office_nobody_could_locate_is_asked_for_and_scored_neutrally(company
         Profile.objects.create(home_latitude=43.6452, home_longitude=-79.3806)
     before = len(gateway.requests)
     judging.rescore(person.pk)
-    assert _score(person, posting).components["commuteDistance"] == 1
+    assert score_of(person, posting).components["commuteDistance"] == 1
     assert len(gateway.requests) == before
 
 
 def test_rank_stored_is_reproducible_and_a_new_weight_costs_nothing(company, person, gateway):
     for number in range(3):
-        _posting(company, text=f"{TEXT}\nPosting {number}.")
-    _rank_and_judge(person)
+        make_posting(company, text=f"{TEXT}\nPosting {number}.")
+    rank_and_judge(person)
     calls = len(gateway.requests)
 
     def run():
@@ -746,7 +581,7 @@ def test_a_greenhouse_postings_pay_range_is_asked_for_only_when_it_is_about_to_b
     with tenant_context(person.pk):
         Watch.objects.create(company=greenhouse)
     job = json.loads((FIXTURES / "greenhouse_job.json").read_text())
-    posting = _posting(greenhouse, source="greenhouse", source_id=str(job["id"]))
+    posting = make_posting(greenhouse, source="greenhouse", source_id=str(job["id"]))
     seen = []
 
     def handler(request):
@@ -768,13 +603,13 @@ def test_a_greenhouse_postings_pay_range_is_asked_for_only_when_it_is_about_to_b
     )
     assert posting.detail_fetched_at is not None
     # The source's own notice counts as a disclosure, and it is asked for only once.
-    assert _score(person, posting).components["transparency"] == 1
+    assert score_of(person, posting).components["transparency"] == 1
     judging.judge(person.pk, http)
     assert len(seen) == 1
 
 
 def test_the_scheduled_task_ranks_and_judges(company, person, gateway):
-    _posting(company)
+    make_posting(company)
     rank_everyone()
     counts = TaskRun.objects.get(name="ranking.rank").counts
     assert (counts["users"], counts["postings"], counts["judged"]) == (1, 1, 1)

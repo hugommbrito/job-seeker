@@ -1,0 +1,257 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { FeedPage } from "@/pages/FeedPage";
+import { GUEST, renderPage } from "@/test/render";
+import { empty, json, serve } from "@/test/server";
+
+function posting(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 7,
+    title: "Data Analyst",
+    company_name: "Example Corp",
+    location_text: "Toronto, ON",
+    workplace_type: "hybrid",
+    employment_type: "full_time",
+    url: "https://boards.greenhouse.io/examplecorp/jobs/1",
+    source: "greenhouse",
+    is_snippet: false,
+    salary_min: "80000.00",
+    salary_max: "95000.00",
+    salary_currency: "CAD",
+    salary_period: "year",
+    salary_origin: "structured",
+    published_at: null,
+    first_seen_at: "2026-11-28T15:00:00Z",
+    ...overrides,
+  };
+}
+
+function item(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 41,
+    posting: posting(),
+    stage: "judged",
+    score: 71.4,
+    breakdown: { mustHaveCoverage: 45.2, ghostRisk: 26.2 },
+    components: { mustHaveCoverage: 0.75, ghostRisk: 1, salaryFit: null },
+    similarity: 0.61,
+    track: "Data analysis",
+    eliminated: false,
+    eliminations: [],
+    reviews: [{ field: "seniority", reason: "the title names no level" }],
+    not_evaluated: "",
+    requirements: [
+      { id: "r1", quote: "SQL for reporting", importance: "must", verdict: "met", bullet_ids: [3], flags: [] },
+      {
+        id: "r2",
+        quote: "Hands-on experience building dashboards",
+        importance: "must",
+        verdict: "partial",
+        bullet_ids: [4],
+        flags: ["evidence_level"],
+      },
+      { id: "r3", quote: "French is an asset", importance: "nice", verdict: "missing", bullet_ids: [], flags: [] },
+    ],
+    seniority: "match",
+    risks: ["Asks for French, which is not in the evidence."],
+    feedback: "",
+    feedback_note: "",
+    application_id: null,
+    judged_at: "2026-11-29T12:00:00Z",
+    ...overrides,
+  };
+}
+
+function feed(items: unknown[], counts: Partial<Record<"ranked" | "waiting" | "ruled_out", number>> = {}) {
+  return { ranked: 1, waiting: 1, ruled_out: 1, ...counts, items };
+}
+
+const QUIET = {
+  "GET /api/reviews": () => json(200, []),
+  "GET /api/hidden-companies": () => json(200, []),
+};
+
+function page(user?: typeof GUEST) {
+  renderPage(<FeedPage />, { route: "/feed", path: "/feed", user });
+}
+
+describe("FeedPage", () => {
+  it("opens a score into its parts, the verdicts and the posting's text", async () => {
+    serve({
+      ...QUIET,
+      "GET /api/feed": () => json(200, feed([item()])),
+      "GET /api/feed/41": () => json(200, { ...item(), description_text: "We need SQL.\nAnd dashboards." }),
+    });
+    const user = userEvent.setup();
+    page();
+
+    expect(await screen.findByLabelText("Score 71 out of 100")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Data Analyst" })).toHaveAttribute(
+      "href",
+      "https://boards.greenhouse.io/examplecorp/jobs/1",
+    );
+    expect(screen.getByText("Example Corp · Toronto, ON · Hybrid")).toBeInTheDocument();
+    expect(screen.getByText("CAD 80,000 to 95,000 a year")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Ranked (1)" })).toHaveAttribute("aria-selected", "true");
+
+    await user.click(screen.getByRole("button", { name: "Why it is here" }));
+    const parts = screen.getByRole("table", { name: "Where the score comes from" });
+    const rows = within(parts).getAllByRole("row");
+    // The biggest part first; one with nothing to go on gave no points and says so.
+    expect(rows[0]).toHaveTextContent("Must-have requirements you meet75%45.2 pts");
+    expect(rows[2]).toHaveTextContent("Salary against your targetnothing to go on—");
+    expect(screen.getByText("Hands-on experience building dashboards")).toBeInTheDocument();
+    expect(screen.getByText("Partly")).toBeInTheDocument();
+    expect(screen.getByText(/Your evidence here is of leading or overseeing/)).toBeInTheDocument();
+    expect(screen.getByText("nice to have")).toBeInTheDocument();
+    expect(screen.getByText("Asks for French, which is not in the evidence.")).toBeInTheDocument();
+    expect(screen.getByText("seniority: the title names no level")).toBeInTheDocument();
+    expect(await screen.findByText(/We need SQL\./)).toBeInTheDocument();
+  });
+
+  it("says why a posting was ruled out and why another is not judged yet", async () => {
+    const waiting = item({
+      id: 42,
+      stage: "embedded",
+      score: null,
+      breakdown: {},
+      components: {},
+      requirements: [],
+      risks: [],
+      reviews: [],
+      not_evaluated: "snippet",
+      // An address that is not a web address is never made into a link.
+      posting: posting({ id: 8, title: "BI Developer", source: "adzuna", is_snippet: true, url: "javascript:alert(1)" }),
+    });
+    const ruledOut = item({
+      id: 43,
+      stage: "filtered",
+      score: null,
+      eliminated: true,
+      eliminations: [
+        { reason: "workplace_type", posting: "onsite" },
+        { reason: "salary_floor", posting_top: "60000", floor: "80000", origin: "structured" },
+        { reason: "something_new" },
+      ],
+      posting: posting({ id: 9, title: "Office Analyst" }),
+    });
+    serve({
+      ...QUIET,
+      "GET /api/feed": (request) => {
+        const view = new URL(request.url).searchParams.get("view");
+        return json(200, feed(view === "waiting" ? [waiting] : view === "ruled_out" ? [ruledOut] : []));
+      },
+    });
+    const user = userEvent.setup();
+    page();
+
+    expect(await screen.findByText(/Nothing has been judged yet/)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Not judged yet (1)" }));
+    expect(await screen.findByText(/Only its first lines are known/)).toBeInTheDocument();
+    expect(screen.getByText("BI Developer")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "BI Developer" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Adzuna" })).toHaveAttribute("href", "https://www.adzuna.ca");
+
+    await user.click(screen.getByRole("tab", { name: "Ruled out (1)" }));
+    expect(await screen.findByText("It is onsite, which your filters leave out.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Its pay tops out at 60000 a year, under your floor of 80000."),
+    ).toBeInTheDocument();
+    // A reason this client has no sentence for is still named.
+    expect(screen.getByText("Ruled out by: something new.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hide Example Corp" })).not.toBeInTheDocument();
+  });
+
+  it("saves to the board, keeps a thumb and hides a company", async () => {
+    document.cookie = "csrftoken=token";
+    const requests = serve({
+      ...QUIET,
+      "GET /api/hidden-companies": () =>
+        json(200, [{ id: 5, name: "Hidden Ltd", created_at: "2026-11-20T15:00:00Z" }]),
+      "GET /api/feed": () => json(200, feed([item({ feedback: "up" })])),
+      "POST /api/feed/41/save": () => json(201, {}),
+      "PUT /api/feed/41/feedback": () => json(200, item()),
+      "POST /api/feed/41/hide-company": () =>
+        json(201, { id: 6, name: "Example Corp", created_at: "2026-11-29T15:00:00Z" }),
+      "DELETE /api/hidden-companies/5": () => empty(),
+    });
+    const user = userEvent.setup();
+    page();
+
+    await user.click(await screen.findByRole("button", { name: "Save to board" }));
+    expect(requests.some((r) => r.method === "POST" && r.url.endsWith("/api/feed/41/save"))).toBe(true);
+
+    expect(screen.getByRole("button", { name: "Good match: Data Analyst" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "Poor match: Data Analyst" }));
+    await user.click(screen.getByRole("button", { name: "Good match: Data Analyst" }));
+    const thumbs = requests.filter((r) => r.method === "PUT");
+    expect(await thumbs[0]?.json()).toEqual({ feedback: "down", note: "" });
+    // Pressing the thumb already given takes it back.
+    expect(await thumbs[1]?.json()).toEqual({ feedback: "", note: "" });
+
+    await user.click(screen.getByRole("button", { name: "Hide Example Corp" }));
+    expect(requests.some((r) => r.url.endsWith("/api/feed/41/hide-company"))).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Show Hidden Ltd again" }));
+    expect(requests.some((r) => r.method === "DELETE")).toBe(true);
+  });
+
+  it("links a saved posting to its place on the board", async () => {
+    serve({ ...QUIET, "GET /api/feed": () => json(200, feed([item({ application_id: 12 })])) });
+    page();
+    expect(await screen.findByRole("link", { name: "On your board" })).toHaveAttribute(
+      "href",
+      "/applications/12",
+    );
+    expect(screen.queryByRole("button", { name: "Save to board" })).not.toBeInTheDocument();
+  });
+
+  it("asks for an office nobody could locate, and lets it be skipped", async () => {
+    document.cookie = "csrftoken=token";
+    const review = {
+      id: 3,
+      kind: "office_unknown",
+      detail: "Toronto, ON",
+      posting: posting(),
+      created_at: "2026-11-29T12:00:00Z",
+    };
+    const requests = serve({
+      ...QUIET,
+      "GET /api/reviews": () => json(200, [review, { ...review, id: 4, posting: posting({ company_name: "Other Inc" }) }]),
+      "GET /api/feed": () => json(200, feed([])),
+      "POST /api/reviews/3/office": () => empty(),
+      "POST /api/reviews/4/dismiss": () => empty(),
+    });
+    const user = userEvent.setup();
+    page();
+
+    expect(await screen.findAllByText(/Data Analyst names Toronto, ON\./)).toHaveLength(2);
+    const first = screen.getAllByRole("listitem").find((row) => within(row).queryByText("Example Corp"));
+    if (!first) throw new Error("no review for Example Corp");
+    await user.type(within(first).getByLabelText("Street address"), "100 Example Street");
+    await user.type(within(first).getByLabelText("City"), "Toronto");
+    await user.click(within(first).getByRole("button", { name: "Add the office" }));
+    const added = requests.find((r) => r.url.endsWith("/api/reviews/3/office"));
+    expect(await added?.json()).toEqual({
+      address: "100 Example Street",
+      city: "Toronto",
+      latitude: null,
+      longitude: null,
+    });
+
+    await user.click(screen.getByRole("button", { name: "Skip the office of Other Inc" }));
+    expect(requests.some((r) => r.url.endsWith("/api/reviews/4/dismiss"))).toBe(true);
+  });
+
+  it("shows the guest an empty feed and nothing to press", async () => {
+    serve({ ...QUIET, "GET /api/feed": () => json(200, feed([], { ranked: 0, waiting: 0, ruled_out: 0 })) });
+    page(GUEST);
+    expect(await screen.findByText(/The demo collects no postings/)).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Ranked (0)" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save to board" })).not.toBeInTheDocument();
+  });
+});

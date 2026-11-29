@@ -38,7 +38,7 @@ from apps.notifications.models import (
 from apps.postings.extraction import CaptureExtraction, verify
 from apps.postings.models import CaptureSource, JobPosting, UserPosting
 from apps.profiles.models import Profile, SavedSearch, SearchMatch, Track, Watch
-from apps.ranking.models import NeedsReview, PostingScore
+from apps.ranking.models import HiddenCompany, NeedsReview, PostingScore
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import TenantModel
 
@@ -278,6 +278,11 @@ def _needs_review(user: User, canary: str) -> None:
         },
     )
     NeedsReview.objects.create(posting=posting, kind="office_unknown", detail=canary)
+
+
+@seeds(HiddenCompany)
+def _hidden_companies(user: User, canary: str) -> None:
+    HiddenCompany.objects.create(name=canary, name_key=canary)
 
 
 def _channel() -> NotificationChannel:

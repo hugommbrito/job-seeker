@@ -1,0 +1,167 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { errorMessage } from "@/api/applications";
+import { api, ApiError } from "@/api/client";
+import type { components } from "@/api/schema";
+
+export type Feed = components["schemas"]["FeedOut"];
+export type FeedItem = components["schemas"]["FeedItem"];
+export type FeedDetail = components["schemas"]["FeedDetail"];
+export type Requirement = components["schemas"]["RequirementOut"];
+export type PostingBrief = components["schemas"]["PostingBrief"];
+export type HiddenCompany = components["schemas"]["HiddenCompanyOut"];
+export type Review = components["schemas"]["ReviewOut"];
+export type OfficeInput = components["schemas"]["OfficeIn"];
+export type FeedView = "ranked" | "waiting" | "ruled_out";
+export type Thumb = "up" | "down" | "";
+
+const FEED_KEY = ["feed"] as const;
+const HIDDEN_KEY = ["hidden-companies"] as const;
+const REVIEWS_KEY = ["reviews"] as const;
+
+function fail(response: Response, error: unknown, fallback: string): never {
+  throw new ApiError(response.status, errorMessage(error, fallback));
+}
+
+export function useFeed(view: FeedView) {
+  return useQuery({
+    queryKey: [...FEED_KEY, view],
+    queryFn: async (): Promise<Feed> => {
+      const { data, error, response } = await api.GET("/api/feed", {
+        params: { query: { view } },
+      });
+      if (!data) fail(response, error, "Could not load the feed.");
+      return data;
+    },
+  });
+}
+
+/** One posting with its text. Not asked until the person opens it. */
+export function useFeedItem(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...FEED_KEY, "item", id],
+    enabled,
+    queryFn: async (): Promise<FeedDetail> => {
+      const { data, error, response } = await api.GET("/api/feed/{score_id}", {
+        params: { path: { score_id: id } },
+      });
+      if (!data) fail(response, error, "Could not load the posting.");
+      return data;
+    },
+  });
+}
+
+function useRefresh() {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: FEED_KEY });
+    void queryClient.invalidateQueries({ queryKey: HIDDEN_KEY });
+    void queryClient.invalidateQueries({ queryKey: REVIEWS_KEY });
+  };
+}
+
+export function useSaveToBoard() {
+  const queryClient = useQueryClient();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> => {
+      const { error, response } = await api.POST("/api/feed/{score_id}/save", {
+        params: { path: { score_id: id } },
+      });
+      if (!response.ok) fail(response, error, "Could not save the posting.");
+    },
+    onSuccess: () => {
+      refresh();
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
+    },
+  });
+}
+
+export function useThumb() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (input: { id: number; feedback: Thumb }): Promise<void> => {
+      const { error, response } = await api.PUT("/api/feed/{score_id}/feedback", {
+        params: { path: { score_id: input.id } },
+        body: { feedback: input.feedback, note: "" },
+      });
+      if (!response.ok) fail(response, error, "Could not keep your answer.");
+    },
+    onSuccess: refresh,
+  });
+}
+
+export function useHideCompany() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> => {
+      const { error, response } = await api.POST("/api/feed/{score_id}/hide-company", {
+        params: { path: { score_id: id } },
+      });
+      if (!response.ok) fail(response, error, "Could not hide the company.");
+    },
+    onSuccess: refresh,
+  });
+}
+
+export function useHiddenCompanies() {
+  return useQuery({
+    queryKey: HIDDEN_KEY,
+    queryFn: async (): Promise<HiddenCompany[]> => {
+      const { data, error, response } = await api.GET("/api/hidden-companies");
+      if (!data) fail(response, error, "Could not load the companies you hid.");
+      return data;
+    },
+  });
+}
+
+export function useShowCompanyAgain() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> => {
+      const { error, response } = await api.DELETE("/api/hidden-companies/{hidden_id}", {
+        params: { path: { hidden_id: id } },
+      });
+      if (!response.ok) fail(response, error, "Could not show the company again.");
+    },
+    onSuccess: refresh,
+  });
+}
+
+export function useReviews() {
+  return useQuery({
+    queryKey: REVIEWS_KEY,
+    queryFn: async (): Promise<Review[]> => {
+      const { data, error, response } = await api.GET("/api/reviews");
+      if (!data) fail(response, error, "Could not load what is waiting for you.");
+      return data;
+    },
+  });
+}
+
+export function useAddOffice() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (input: { id: number; office: OfficeInput }): Promise<void> => {
+      const { error, response } = await api.POST("/api/reviews/{review_id}/office", {
+        params: { path: { review_id: input.id } },
+        body: input.office,
+      });
+      if (!response.ok) fail(response, error, "Could not add the office.");
+    },
+    onSuccess: refresh,
+  });
+}
+
+export function useDismissReview() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> => {
+      const { error, response } = await api.POST("/api/reviews/{review_id}/dismiss", {
+        params: { path: { review_id: id } },
+      });
+      if (!response.ok) fail(response, error, "Could not dismiss it.");
+    },
+    onSuccess: refresh,
+  });
+}

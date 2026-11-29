@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from django.apps import apps
 from django.contrib.admin.models import LogEntry
 from django.test import Client
 from django.urls import URLPattern, URLResolver, get_resolver
@@ -116,6 +117,30 @@ def _admin_views(patterns=None, prefix=""):
             yield prefix + str(entry.pattern), entry.callback
 
 
+def test_a_shared_row_that_peoples_rows_point_at_cannot_be_deleted_here(make_user, rf):
+    """The admin sees one person's rows at most, and a delete cascades through what it sees.
+    Deleting a shared row would be refused by the database on the first other person's row
+    pointing at it, half-way through. Such rows are switched off or closed instead."""
+    request = rf.get("/admin/")
+    request.user = make_user(role=Role.OWNER)
+    pointed_at = {
+        field.related_model
+        for model in apps.get_models()
+        if issubclass(model, TenantModel)
+        for field in model._meta.get_fields()
+        if field.many_to_one
+        and not issubclass(field.related_model, TenantModel)
+        and field.related_model is not User
+    }
+    assert Company in pointed_at, "the test found nothing to check"
+    deletable = sorted(
+        model._meta.label
+        for model in pointed_at
+        if model in site._registry and site._registry[model].has_delete_permission(request)
+    )
+    assert deletable == []
+
+
 def test_every_admin_route_states_that_the_guest_may_not_call_it():
     views = dict(_admin_views())
     assert len(views) > 20, "the walk did not reach the admin's own routes"
@@ -159,6 +184,8 @@ def test_the_owner_edits_the_catalog_and_reads_the_records(owner):
         "/admin/operations/taskrun/",
     ):
         assert on_admin(owner, path).status_code == 200
+    # A company is switched off, never deleted: other people's rows point at it.
+    assert on_admin(owner, f"/admin/companies/company/{company.pk}/delete/").status_code == 403
     # Records the app writes are read here, not made or changed.
     assert on_admin(owner, "/admin/sources/sourcerun/add/").status_code == 403
     assert on_admin(owner, "/admin/postings/jobposting/add/").status_code == 403

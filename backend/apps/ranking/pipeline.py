@@ -38,7 +38,8 @@ from apps.profiles.settings import HardFilters, SoftSettings, TrackFilters, read
 from apps.ranking import filters
 from apps.ranking.evidence import evidence_for, track_text
 from apps.ranking.facts import PostingFacts, facts_of
-from apps.ranking.models import PostingEmbedding, PostingScore, ScoreStage
+from apps.ranking.models import HiddenCompany, PostingEmbedding, PostingScore, ScoreStage
+from apps.sources.linking import name_key
 from apps.tenancy.context import tenant_context
 
 logger = logging.getLogger(__name__)
@@ -66,7 +67,9 @@ class Person:
     tracks: list[TrackView] = field(default_factory=list)
     company_ids: set[int] = field(default_factory=set)
     matched_ids: set[int] = field(default_factory=set)
+    # Companies the person hid: by id, and by name for postings with no company in the catalog.
     hidden_company_ids: set[int] = field(default_factory=set)
+    hidden_names: set[str] = field(default_factory=set)
 
 
 def _hash(text: str) -> str:
@@ -92,6 +95,10 @@ def load_person(user_id: int) -> Person:
             )
         ),
     )
+    for company_id, hidden_key in HiddenCompany.objects.values_list("company_id", "name_key"):
+        person.hidden_names.add(hidden_key)
+        if company_id is not None:
+            person.hidden_company_ids.add(company_id)
     for track in Track.objects.filter(active=True).order_by("id"):
         text = track_text(track, evidence_for(track))
         current = (
@@ -135,7 +142,9 @@ def filter_for(person: Person, facts: PostingFacts) -> tuple[filters.FilterResul
     A posting is ruled out only if every track rules it out. With no track, the profile's own
     filters decide.
     """
-    if facts.company_id in person.hidden_company_ids:
+    if facts.company_id in person.hidden_company_ids or (
+        facts.company_name and name_key(facts.company_name) in person.hidden_names
+    ):
         return filters.FilterResult(rejections=[{"reason": "hidden_company"}]), []
     if not person.tracks:
         return filters.apply(facts, person.hard, person.home), []

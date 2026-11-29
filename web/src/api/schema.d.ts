@@ -647,6 +647,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Feed */
+        get: operations["apps_ranking_api_feed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feed/{score_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Feed Item */
+        get: operations["apps_ranking_api_feed_item"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feed/{score_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Give Feedback */
+        put: operations["apps_ranking_api_give_feedback"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feed/{score_id}/hide-company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide Company
+         * @description Stop showing this posting's company. Its open postings are ruled out at once.
+         */
+        post: operations["apps_ranking_api_hide_company"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feed/{score_id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save To Board
+         * @description Put the posting on the board as a saved application, with its own copy of the posting.
+         */
+        post: operations["apps_ranking_api_save_to_board"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hidden-companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hidden Companies */
+        get: operations["apps_ranking_api_hidden_companies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hidden-companies/{hidden_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Show Company Again
+         * @description Its postings come back at the next ranking run, filtered like any other.
+         */
+        delete: operations["apps_ranking_api_show_company_again"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -714,6 +842,60 @@ export interface paths {
         head?: never;
         /** Update Profile */
         patch: operations["apps_profiles_api_update_profile"];
+        trace?: never;
+    };
+    "/api/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reviews */
+        get: operations["apps_ranking_api_reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Review */
+        post: operations["apps_ranking_api_dismiss_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/office": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Office
+         * @description Give the company an office, for everyone, and close the review.
+         */
+        post: operations["apps_ranking_api_add_office"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/searches": {
@@ -1460,6 +1642,126 @@ export interface components {
          * @enum {string}
          */
         ExtractionStatus: "pending" | "extracted" | "not_evaluated";
+        /** FeedDetail */
+        FeedDetail: {
+            /** Application Id */
+            application_id: number | null;
+            /** Breakdown */
+            breakdown: {
+                [key: string]: number;
+            };
+            /** Components */
+            components: {
+                [key: string]: number | null;
+            };
+            /** Description Text */
+            description_text: string;
+            /** Eliminated */
+            eliminated: boolean;
+            /** Eliminations */
+            eliminations: {
+                [key: string]: unknown;
+            }[];
+            /** Feedback */
+            feedback: string;
+            /** Feedback Note */
+            feedback_note: string;
+            /** Id */
+            id: number;
+            /** Judged At */
+            judged_at: string | null;
+            /** Not Evaluated */
+            not_evaluated: string;
+            posting: components["schemas"]["PostingBrief"];
+            /** Requirements */
+            requirements: components["schemas"]["RequirementOut"][];
+            /** Reviews */
+            reviews: {
+                [key: string]: string;
+            }[];
+            /** Risks */
+            risks: string[];
+            /** Score */
+            score: number | null;
+            /** Seniority */
+            seniority: string;
+            /** Similarity */
+            similarity: number | null;
+            stage: components["schemas"]["ScoreStage"];
+            /** Track */
+            track: string | null;
+        };
+        /** FeedItem */
+        FeedItem: {
+            /** Application Id */
+            application_id: number | null;
+            /** Breakdown */
+            breakdown: {
+                [key: string]: number;
+            };
+            /** Components */
+            components: {
+                [key: string]: number | null;
+            };
+            /** Eliminated */
+            eliminated: boolean;
+            /** Eliminations */
+            eliminations: {
+                [key: string]: unknown;
+            }[];
+            /** Feedback */
+            feedback: string;
+            /** Feedback Note */
+            feedback_note: string;
+            /** Id */
+            id: number;
+            /** Judged At */
+            judged_at: string | null;
+            /** Not Evaluated */
+            not_evaluated: string;
+            posting: components["schemas"]["PostingBrief"];
+            /** Requirements */
+            requirements: components["schemas"]["RequirementOut"][];
+            /** Reviews */
+            reviews: {
+                [key: string]: string;
+            }[];
+            /** Risks */
+            risks: string[];
+            /** Score */
+            score: number | null;
+            /** Seniority */
+            seniority: string;
+            /** Similarity */
+            similarity: number | null;
+            stage: components["schemas"]["ScoreStage"];
+            /** Track */
+            track: string | null;
+        };
+        /** FeedOut */
+        FeedOut: {
+            /** Items */
+            items: components["schemas"]["FeedItem"][];
+            /** Ranked */
+            ranked: number;
+            /** Ruled Out */
+            ruled_out: number;
+            /** Waiting */
+            waiting: number;
+        };
+        /** FeedbackIn */
+        FeedbackIn: {
+            /**
+             * Feedback
+             * @enum {string}
+             */
+            feedback: "up" | "down" | "";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
         /**
          * HardFilters
          * @description What eliminates a posting outright. An empty list means "any"; nothing is assumed.
@@ -1476,6 +1778,18 @@ export interface components {
             seniority?: ("intern" | "junior" | "intermediate" | "senior" | "staff" | "principal" | "manager" | "director")[];
             /** Workplace Types */
             workplace_types?: ("remote" | "hybrid" | "onsite")[];
+        };
+        /** HiddenCompanyOut */
+        HiddenCompanyOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /** Home */
         Home: {
@@ -1576,6 +1890,21 @@ export interface components {
              */
             remind_quiet: boolean;
         };
+        /**
+         * OfficeIn
+         * @description Where the office is. With coordinates it is used at once; without, a geocoder places it
+         *     if one is switched on, and otherwise the owner does.
+         */
+        OfficeIn: {
+            /** Address */
+            address: string;
+            /** City */
+            city: string;
+            /** Latitude */
+            latitude?: number | string | null;
+            /** Longitude */
+            longitude?: number | string | null;
+        };
         /** OperationsOut */
         OperationsOut: {
             /**
@@ -1599,6 +1928,44 @@ export interface components {
          * @enum {string}
          */
         Outcome: "rejected" | "ghosted" | "withdrawn";
+        /** PostingBrief */
+        PostingBrief: {
+            /** Company Name */
+            company_name: string;
+            /** Employment Type */
+            employment_type: string;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /** Id */
+            id: number;
+            /** Is Snippet */
+            is_snippet: boolean;
+            /** Location Text */
+            location_text: string;
+            /** Published At */
+            published_at: string | null;
+            /** Salary Currency */
+            salary_currency: string;
+            /** Salary Max */
+            salary_max: string | null;
+            /** Salary Min */
+            salary_min: string | null;
+            /** Salary Origin */
+            salary_origin: string;
+            /** Salary Period */
+            salary_period: string;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Workplace Type */
+            workplace_type: string;
+        };
         /** ProfileOut */
         ProfileOut: {
             hard: components["schemas"]["HardFilters"];
@@ -1735,6 +2102,36 @@ export interface components {
         ReadIn: {
             /** Ids */
             ids?: number[] | null;
+        };
+        /** RequirementOut */
+        RequirementOut: {
+            /** Bullet Ids */
+            bullet_ids: number[];
+            /** Flags */
+            flags: string[];
+            /** Id */
+            id: string;
+            /** Importance */
+            importance: string;
+            /** Quote */
+            quote: string;
+            /** Verdict */
+            verdict: string;
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Detail */
+            detail: string;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            posting: components["schemas"]["PostingBrief"];
         };
         /** ReviewedBullet */
         ReviewedBullet: {
@@ -1964,6 +2361,11 @@ export interface components {
             /** Searches */
             searches: components["schemas"]["SavedSearchOut"][];
         };
+        /**
+         * ScoreStage
+         * @enum {string}
+         */
+        ScoreStage: "filtered" | "embedded" | "judged";
         /**
          * SoftSettings
          * @description What a person prefers, as opposed to what rules a posting out. All of it has a default,
@@ -3414,6 +3816,161 @@ export interface operations {
             };
         };
     };
+    apps_ranking_api_feed: {
+        parameters: {
+            query?: {
+                view?: "ranked" | "waiting" | "ruled_out";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedOut"];
+                };
+            };
+        };
+    };
+    apps_ranking_api_feed_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                score_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedDetail"];
+                };
+            };
+        };
+    };
+    apps_ranking_api_give_feedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                score_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedItem"];
+                };
+            };
+        };
+    };
+    apps_ranking_api_hide_company: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                score_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenCompanyOut"];
+                };
+            };
+        };
+    };
+    apps_ranking_api_save_to_board: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                score_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationOut"];
+                };
+            };
+        };
+    };
+    apps_ranking_api_hidden_companies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenCompanyOut"][];
+                };
+            };
+        };
+    };
+    apps_ranking_api_show_company_again: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hidden_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     apps_notifications_api_list_notifications: {
         parameters: {
             query?: never;
@@ -3517,6 +4074,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProfileOut"];
                 };
+            };
+        };
+    };
+    apps_ranking_api_reviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"][];
+                };
+            };
+        };
+    };
+    apps_ranking_api_dismiss_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_ranking_api_add_office: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficeIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

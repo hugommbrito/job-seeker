@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const NAV = [
+  { to: "/feed", label: "Feed" },
   { to: "/board", label: "Board" },
   { to: "/applications", label: "Applications" },
   { to: "/capture", label: "Add posting" },

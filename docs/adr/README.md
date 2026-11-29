@@ -30,6 +30,7 @@ added and the old one gets a line pointing to it.
 | [0020](0020-geocoding-offices-only-and-the-transit-ladder.md) | Only offices are geocoded, and an office's transit is the best rung of the ladder | Accepted |
 | [0021](0021-ranking-stages-one-and-two.md) | Ranking's first two stages: reasons on record, and embeddings that only order a queue | Accepted |
 | [0022](0022-judging-and-the-score.md) | Judging and the score: what the model is asked, what code checks, and how the number is made | Accepted |
+| [0023](0023-the-feed-and-what-a-person-can-do-with-a-posting.md) | The feed: reached through a person's own rows, and shared rows are never deleted | Accepted |
 
 ## Format
 

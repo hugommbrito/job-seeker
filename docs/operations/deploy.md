@@ -696,3 +696,26 @@ not).
    The two lines are the same. After changing a weight in Settings, `rank_stored` is also how
    the new scores appear at once instead of at the next judging.
 
+### 9.10 The feed
+
+No variable. The commit carries a migration that adds two columns to the scores table, both
+with a default, and one new per-user table.
+
+The **Feed** page lists, for the person signed in, what was ranked, what is not judged yet and
+why, and what their filters ruled out and on which fact. A posting can be saved to the board,
+given a thumb, or its company hidden. **Waiting for you** asks for the office of a company
+whose office nobody could locate; an office given there is the company's for every member
+([ADR 0023](../adr/0023-the-feed-and-what-a-person-can-do-with-a-posting.md)).
+
+A company cannot be deleted in the admin, only switched off (**Active**): other people's rows
+point at it.
+
+**Verify** once `ranking.rank` has judged something (9.9):
+
+1. **Feed → Ranked** shows postings with a score, and **Why it is here** opens the parts of the
+   score, which add up to it, and the verdict on each requirement.
+2. **Ruled out** names a filter and a fact on every row. If one filter accounts for nearly all of
+   them, it is set too tight in **Settings**.
+3. **Save to board** puts the posting on the board as *Saved*; the application's page shows the
+   posting's text.
+4. As the demo account the feed is empty and offers nothing to press.

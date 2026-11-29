@@ -48,6 +48,8 @@ class PostingFacts:
     posting_id: int
     company_id: int | None
     title: str
+    # The employer as the source names it: all there is when the catalog has no such company.
+    company_name: str = ""
     workplace_type: str = "unknown"
     employment_type: str = "unknown"
     # Every place the posting names: its location, its other locations, its city.
@@ -87,6 +89,7 @@ def facts_of(posting: JobPosting, default_currency: str = "") -> PostingFacts:
         posting_id=posting.pk,
         company_id=posting.company_id,
         title=posting.title,
+        company_name=posting.company_name,
         workplace_type=posting.workplace_type,
         employment_type=posting.employment_type,
         places=list(dict.fromkeys(places)),
