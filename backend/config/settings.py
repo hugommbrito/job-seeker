@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "apps.tenancy",
     "apps.accounts",
     "apps.profiles",
+    "apps.experience",
     "apps.applications",
     "apps.postings",
     "apps.documents",

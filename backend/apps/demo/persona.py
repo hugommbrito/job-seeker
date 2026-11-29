@@ -23,6 +23,7 @@ from apps.applications.models import Application
 from apps.documents.models import Document
 from apps.documents.store import document_store
 from apps.documents.uploads import inspect
+from apps.experience import bank
 from apps.notifications.service import notify
 from apps.profiles.models import Profile, Track
 from apps.profiles.settings import HardFilters, NotifySettings, TrackFilters
@@ -87,6 +88,26 @@ def rebuild(user: User, persona: dict[str, Any]) -> dict[str, int]:
                     track.get("filter_overrides", {})
                 ).model_dump(mode="json", exclude_none=True),
             )
+
+        # Through the same shapes as the API, so a mistake in the file fails the seed.
+        tracks = dict(Track.objects.values_list("name", "pk"))
+        counts["bullets"] = 0
+        for entry in persona.get("experience", []):
+            role = bank.create_role(
+                bank.RoleFields.model_validate(
+                    {name: value for name, value in entry.items() if name != "bullets"}
+                )
+            )
+            for bullet in entry.get("bullets", []):
+                names = bullet.get("tracks", [])
+                fields = {name: value for name, value in bullet.items() if name != "tracks"}
+                bank.add_bullet(
+                    role,
+                    bank.BulletFields.model_validate(
+                        {**fields, "track_ids": [tracks[name] for name in names]}
+                    ),
+                )
+                counts["bullets"] += 1
 
         rows, errors = importer.validate(persona.get("applications", []))
         if errors:

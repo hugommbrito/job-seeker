@@ -14,6 +14,7 @@ from apps.accounts.models import Role, User
 from apps.applications.models import Application
 from apps.demo.persona import resolve_dates
 from apps.documents.models import Document
+from apps.experience.models import ExperienceBullet, ExperienceRole
 from apps.notifications.models import Notification
 from apps.profiles.models import Profile, Track
 from apps.tenancy.context import tenant_context
@@ -42,6 +43,11 @@ def test_seed_builds_the_persona_and_can_run_again():
         assert Track.objects.count() == 2
         assert Document.objects.count() == 1
         assert Notification.objects.count() == 3
+        assert ExperienceRole.objects.count() == 3
+        assert ExperienceBullet.objects.count() == 5
+        # Linked by name in the file, by id in the bank.
+        led = ExperienceBullet.objects.get(evidence_level="led")
+        assert sorted(led.track_ids) == sorted(Track.objects.values_list("pk", flat=True))
         profile = Profile.objects.get()
         assert profile.onboarded_at is not None
         assert profile.home_label.startswith("Union Station")

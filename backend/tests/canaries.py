@@ -18,6 +18,7 @@ from apps.accounts.models import User
 from apps.applications.models import Application, ApplicationEvent, Contact, EventKind
 from apps.documents.models import Document, DocumentBlob
 from apps.documents.store import document_store
+from apps.experience.models import EvidenceLevel, ExperienceBullet, ExperienceRole
 from apps.llm.models import CallOutcome, LlmCall
 from apps.notifications.models import (
     ChannelKind,
@@ -148,6 +149,23 @@ def _captures(user: User, canary: str) -> None:
         title=canary,
         description_text=canary,
         extraction=verify(reading, canary),
+    )
+
+
+@seeds(ExperienceRole)
+def _experience_roles(user: User, canary: str) -> None:
+    ExperienceRole.objects.create(title=canary, organisation=canary, summary=canary)
+
+
+@seeds(ExperienceBullet)
+def _experience_bullets(user: User, canary: str) -> None:
+    role = ExperienceRole.objects.create(title="parent of a bullet", organisation="a company")
+    ExperienceBullet.objects.create(
+        role=role,
+        text=canary,
+        metrics=[canary],
+        skills=[canary],
+        evidence_level=EvidenceLevel.HANDS_ON,
     )
 
 

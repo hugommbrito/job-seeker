@@ -607,6 +607,213 @@
         "title": "ApplicationPatch",
         "type": "object"
       },
+      "BulletFields": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "metrics": {
+            "items": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Metrics",
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Skills",
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "track_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Track Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "text",
+          "evidence_level"
+        ],
+        "title": "BulletFields",
+        "type": "object"
+      },
+      "BulletOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence_level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "metrics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "role_id": {
+            "title": "Role Id",
+            "type": "integer"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "track_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Track Ids",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role_id",
+          "text",
+          "evidence_level",
+          "metrics",
+          "skills",
+          "track_ids",
+          "position",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BulletOut",
+        "type": "object"
+      },
+      "BulletPatch": {
+        "properties": {
+          "evidence_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "maximum": 1000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "skills": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 60,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "track_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Ids"
+          }
+        },
+        "title": "BulletPatch",
+        "type": "object"
+      },
       "CaptureIn": {
         "properties": {
           "text": {
@@ -1257,6 +1464,16 @@
         },
         "title": "EventPatch",
         "type": "object"
+      },
+      "EvidenceLevel": {
+        "description": "How the person was involved in what a bullet describes.\n\nThe distinction is the point of the bank: a posting that asks for hands-on years is not met\nby work the person oversaw, and a generated CV line never claims more than its sources do.",
+        "enum": [
+          "hands_on",
+          "led",
+          "supervised"
+        ],
+        "title": "EvidenceLevel",
+        "type": "string"
       },
       "ExtractionStatus": {
         "enum": [
@@ -1976,6 +2193,250 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "RoleFields": {
+        "additionalProperties": false,
+        "properties": {
+          "ended": {
+            "default": "",
+            "pattern": "(^[0-9]{4}(-(0[1-9]|1[0-2]))?$)|(^$)",
+            "title": "Ended",
+            "type": "string"
+          },
+          "is_current": {
+            "default": false,
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoleKind"
+              }
+            ],
+            "default": "work"
+          },
+          "location": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Location",
+            "type": "string"
+          },
+          "organisation": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Organisation",
+            "type": "string"
+          },
+          "started": {
+            "default": "",
+            "pattern": "(^[0-9]{4}(-(0[1-9]|1[0-2]))?$)|(^$)",
+            "title": "Started",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "organisation"
+        ],
+        "title": "RoleFields",
+        "type": "object"
+      },
+      "RoleKind": {
+        "enum": [
+          "work",
+          "education",
+          "project",
+          "volunteer",
+          "other"
+        ],
+        "title": "RoleKind",
+        "type": "string"
+      },
+      "RoleOut": {
+        "properties": {
+          "bullets": {
+            "items": {
+              "$ref": "#/components/schemas/BulletOut"
+            },
+            "title": "Bullets",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_current": {
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RoleKind"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "organisation": {
+            "title": "Organisation",
+            "type": "string"
+          },
+          "started": {
+            "title": "Started",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "organisation",
+          "location",
+          "started",
+          "ended",
+          "is_current",
+          "summary",
+          "bullets",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RoleOut",
+        "type": "object"
+      },
+      "RolePatch": {
+        "properties": {
+          "ended": {
+            "anyOf": [
+              {
+                "pattern": "(^[0-9]{4}(-(0[1-9]|1[0-2]))?$)|(^$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended"
+          },
+          "is_current": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Current"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "organisation": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "pattern": "(^[0-9]{4}(-(0[1-9]|1[0-2]))?$)|(^$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "RolePatch",
+        "type": "object"
       },
       "RunOutcome": {
         "enum": [
@@ -3837,6 +4298,269 @@
         "summary": "Test Telegram",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/api/experience/bullets/{bullet_id}": {
+      "delete": {
+        "operationId": "apps_experience_api_delete_bullet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bullet_id",
+            "required": true,
+            "schema": {
+              "title": "Bullet Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Delete Bullet",
+        "tags": [
+          "experience"
+        ]
+      },
+      "patch": {
+        "operationId": "apps_experience_api_update_bullet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bullet_id",
+            "required": true,
+            "schema": {
+              "title": "Bullet Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulletPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulletOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Update Bullet",
+        "tags": [
+          "experience"
+        ]
+      }
+    },
+    "/api/experience/roles": {
+      "get": {
+        "operationId": "apps_experience_api_list_roles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RoleOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Roles",
+        "tags": [
+          "experience"
+        ]
+      },
+      "post": {
+        "operationId": "apps_experience_api_create_role",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Create Role",
+        "tags": [
+          "experience"
+        ]
+      }
+    },
+    "/api/experience/roles/{role_id}": {
+      "delete": {
+        "operationId": "apps_experience_api_delete_role",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "title": "Role Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Delete Role",
+        "tags": [
+          "experience"
+        ]
+      },
+      "patch": {
+        "operationId": "apps_experience_api_update_role",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "title": "Role Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Update Role",
+        "tags": [
+          "experience"
+        ]
+      }
+    },
+    "/api/experience/roles/{role_id}/bullets": {
+      "post": {
+        "operationId": "apps_experience_api_add_bullet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "title": "Role Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulletFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulletOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Add Bullet",
+        "tags": [
+          "experience"
         ]
       }
     },

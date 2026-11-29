@@ -35,6 +35,8 @@ PARAMETERS: dict[str, str] = {
     "document_id": "Document",
     "capture_id": "UserPosting",
     "track_id": "Track",
+    "role_id": "ExperienceRole",
+    "bullet_id": "ExperienceBullet",
 }
 
 _PARAMETER = re.compile(r"<(?:\w+:)?(?P<name>\w+)>")

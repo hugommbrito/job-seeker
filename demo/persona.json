@@ -23,6 +23,38 @@
       "summary": "Moving from analysis toward running the processes the analysis describes."
     }
   ],
+  "experience": [
+    {
+      "title": "Data Analyst",
+      "organisation": "Alpine Ski House",
+      "location": "Toronto, ON",
+      "started": "2022-09",
+      "is_current": true,
+      "bullets": [
+        {"text": "Built the weekly sales dashboard used by 40 store managers, replacing a spreadsheet that took a day to assemble.", "evidence_level": "hands_on", "skills": ["SQL", "Power BI"], "metrics": ["40 store managers", "one day a week"], "tracks": ["Data analysis"]},
+        {"text": "Led a three-person project to standardise inventory reporting across 12 stores.", "evidence_level": "led", "skills": ["SQL", "Project coordination"], "metrics": ["3 people", "12 stores"], "tracks": ["Data analysis", "Product operations"]},
+        {"text": "Reviewed the returns forecast a contractor built and signed off on its rollout.", "evidence_level": "supervised", "skills": ["Forecasting"]}
+      ]
+    },
+    {
+      "title": "Reporting Analyst",
+      "organisation": "Coho Winery",
+      "location": "Toronto, ON",
+      "started": "2020",
+      "ended": "2022-08",
+      "bullets": [
+        {"text": "Wrote the monthly margin report for the finance team in SQL and Excel.", "evidence_level": "hands_on", "skills": ["SQL", "Excel"], "tracks": ["Data analysis"]},
+        {"text": "Documented the month-end reporting steps so that a second analyst could run them.", "evidence_level": "hands_on", "skills": ["Process documentation"], "tracks": ["Product operations"]}
+      ]
+    },
+    {
+      "kind": "education",
+      "title": "Bachelor of Commerce",
+      "organisation": "Bellows College",
+      "started": "2016",
+      "ended": "2020"
+    }
+  ],
   "applications": [
     {
       "company_name": "Contoso Health",

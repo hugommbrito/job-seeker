@@ -12,6 +12,7 @@ const NAV = [
   { to: "/board", label: "Board" },
   { to: "/applications", label: "Applications" },
   { to: "/capture", label: "Add posting" },
+  { to: "/experience", label: "Experience" },
   { to: "/settings", label: "Settings" },
 ];
 

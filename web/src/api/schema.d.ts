@@ -473,6 +473,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experience/bullets/{bullet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Bullet */
+        delete: operations["apps_experience_api_delete_bullet"];
+        options?: never;
+        head?: never;
+        /** Update Bullet */
+        patch: operations["apps_experience_api_update_bullet"];
+        trace?: never;
+    };
+    "/api/experience/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Roles */
+        get: operations["apps_experience_api_list_roles"];
+        put?: never;
+        /** Create Role */
+        post: operations["apps_experience_api_create_role"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experience/roles/{role_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Role */
+        delete: operations["apps_experience_api_delete_role"];
+        options?: never;
+        head?: never;
+        /** Update Role */
+        patch: operations["apps_experience_api_update_role"];
+        trace?: never;
+    };
+    "/api/experience/roles/{role_id}/bullets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Bullet */
+        post: operations["apps_experience_api_add_bullet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -770,6 +841,60 @@ export interface components {
             /** Source */
             source?: string | null;
         };
+        /** BulletFields */
+        BulletFields: {
+            evidence_level: components["schemas"]["EvidenceLevel"];
+            /** Metrics */
+            metrics?: string[];
+            /** Skills */
+            skills?: string[];
+            /** Text */
+            text: string;
+            /** Track Ids */
+            track_ids?: number[];
+        };
+        /** BulletOut */
+        BulletOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            evidence_level: components["schemas"]["EvidenceLevel"];
+            /** Id */
+            id: number;
+            /** Metrics */
+            metrics: string[];
+            /** Position */
+            position: number;
+            /** Role Id */
+            role_id: number;
+            /** Skills */
+            skills: string[];
+            /** Text */
+            text: string;
+            /** Track Ids */
+            track_ids: number[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** BulletPatch */
+        BulletPatch: {
+            evidence_level?: components["schemas"]["EvidenceLevel"] | null;
+            /** Metrics */
+            metrics?: string[] | null;
+            /** Position */
+            position?: number | null;
+            /** Skills */
+            skills?: string[] | null;
+            /** Text */
+            text?: string | null;
+            /** Track Ids */
+            track_ids?: number[] | null;
+        };
         /** CaptureIn */
         CaptureIn: {
             /** Text */
@@ -1018,6 +1143,15 @@ export interface components {
             /** Text */
             text?: string | null;
         };
+        /**
+         * EvidenceLevel
+         * @description How the person was involved in what a bullet describes.
+         *
+         *     The distinction is the point of the bank: a posting that asks for hands-on years is not met
+         *     by work the person oversaw, and a generated CV line never claims more than its sources do.
+         * @enum {string}
+         */
+        EvidenceLevel: "hands_on" | "led" | "supervised";
         /**
          * ExtractionStatus
          * @enum {string}
@@ -1284,6 +1418,95 @@ export interface components {
          * @enum {string}
          */
         Role: "owner" | "member" | "demo";
+        /** RoleFields */
+        RoleFields: {
+            /**
+             * Ended
+             * @default
+             */
+            ended: string;
+            /**
+             * Is Current
+             * @default false
+             */
+            is_current: boolean;
+            /** @default work */
+            kind: components["schemas"]["RoleKind"];
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /** Organisation */
+            organisation: string;
+            /**
+             * Started
+             * @default
+             */
+            started: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * RoleKind
+         * @enum {string}
+         */
+        RoleKind: "work" | "education" | "project" | "volunteer" | "other";
+        /** RoleOut */
+        RoleOut: {
+            /** Bullets */
+            bullets: components["schemas"]["BulletOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended */
+            ended: string;
+            /** Id */
+            id: number;
+            /** Is Current */
+            is_current: boolean;
+            kind: components["schemas"]["RoleKind"];
+            /** Location */
+            location: string;
+            /** Organisation */
+            organisation: string;
+            /** Started */
+            started: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** RolePatch */
+        RolePatch: {
+            /** Ended */
+            ended?: string | null;
+            /** Is Current */
+            is_current?: boolean | null;
+            kind?: components["schemas"]["RoleKind"] | null;
+            /** Location */
+            location?: string | null;
+            /** Organisation */
+            organisation?: string | null;
+            /** Started */
+            started?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title?: string | null;
+        };
         /**
          * RunOutcome
          * @enum {string}
@@ -2286,6 +2509,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationOut"];
+                };
+            };
+        };
+    };
+    apps_experience_api_delete_bullet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bullet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_experience_api_update_bullet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bullet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulletPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulletOut"];
+                };
+            };
+        };
+    };
+    apps_experience_api_list_roles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOut"][];
+                };
+            };
+        };
+    };
+    apps_experience_api_create_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleFields"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOut"];
+                };
+            };
+        };
+    };
+    apps_experience_api_delete_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_experience_api_update_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RolePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOut"];
+                };
+            };
+        };
+    };
+    apps_experience_api_add_bullet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulletFields"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulletOut"];
                 };
             };
         };

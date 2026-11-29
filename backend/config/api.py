@@ -9,6 +9,7 @@ from ninja.security import django_auth
 from apps.accounts.api import router as auth_router
 from apps.applications.api import router as applications_router
 from apps.documents.api import router as documents_router
+from apps.experience.api import router as experience_router
 from apps.notifications.api import channels_router
 from apps.notifications.api import router as notifications_router
 from apps.operations.api import router as operations_router
@@ -30,6 +31,7 @@ api = NinjaAPI(
 api.add_router("/auth", auth_router)
 api.add_router("/profile", profile_router)
 api.add_router("/tracks", tracks_router)
+api.add_router("/experience", experience_router)
 api.add_router("/applications", applications_router)
 # Documents are reached through their application, so they share its prefix.
 api.add_router("/applications", documents_router)
