@@ -1,0 +1,55 @@
+[
+  {
+    "id": "a1b2c3d4-0000-4000-8000-000000000001",
+    "text": "Product Operations Specialist",
+    "categories": {
+      "location": "Toronto",
+      "commitment": "Full-time",
+      "team": "Operations",
+      "department": "Product",
+      "allLocations": ["Toronto", "Montreal"]
+    },
+    "country": "CA",
+    "workplaceType": "hybrid",
+    "opening": "<div>Example Retail Ltd is looking for a product operations specialist.</div>",
+    "openingPlain": "Example Retail Ltd is looking for a product operations specialist.",
+    "description": "<div>Example Retail Ltd is looking for a product operations specialist.</div><div>You will run the weekly planning process.</div>",
+    "descriptionPlain": "Example Retail Ltd is looking for a product operations specialist.\n\nYou will run the weekly planning process.",
+    "descriptionBody": "<div>You will run the weekly planning process.</div>",
+    "descriptionBodyPlain": "You will run the weekly planning process.",
+    "lists": [
+      {"text": "What you bring", "content": "<li>3 years in operations</li><li>Comfort with SQL &amp; spreadsheets</li>"}
+    ],
+    "additional": "<div>We are an equal opportunity employer.</div>",
+    "additionalPlain": "We are an equal opportunity employer.",
+    "hostedUrl": "https://jobs.lever.co/exampleretail/a1b2c3d4-0000-4000-8000-000000000001",
+    "applyUrl": "https://jobs.lever.co/exampleretail/a1b2c3d4-0000-4000-8000-000000000001/apply",
+    "salaryRange": {"currency": "CAD", "interval": "per-year-salary", "min": 70000, "max": 85000},
+    "salaryDescription": "<div>Base salary; bonus eligible.</div>",
+    "salaryDescriptionPlain": "Base salary; bonus eligible.",
+    "createdAt": 1731942000000
+  },
+  {
+    "id": "a1b2c3d4-0000-4000-8000-000000000002",
+    "text": "Warehouse Associate",
+    "categories": {"location": "Mississauga", "commitment": "Seasonal", "team": "Logistics"},
+    "country": "CA",
+    "workplaceType": "on-site",
+    "descriptionPlain": "Pick and pack orders at the Mississauga warehouse.",
+    "lists": [],
+    "additionalPlain": "",
+    "hostedUrl": "https://jobs.lever.co/exampleretail/a1b2c3d4-0000-4000-8000-000000000002",
+    "applyUrl": "https://jobs.lever.co/exampleretail/a1b2c3d4-0000-4000-8000-000000000002/apply",
+    "salaryRange": {"currency": "cad", "interval": "per-hour-wage", "min": 24, "max": 21}
+  },
+  {
+    "id": "a1b2c3d4-0000-4000-8000-000000000003",
+    "text": "Reporting Analyst",
+    "categories": {},
+    "country": null,
+    "workplaceType": "unspecified",
+    "descriptionPlain": "Build the reports the finance team reads.",
+    "hostedUrl": "https://jobs.lever.co/exampleretail/a1b2c3d4-0000-4000-8000-000000000003"
+  },
+  {"text": "An entry with no id"}
+]

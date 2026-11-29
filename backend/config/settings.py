@@ -65,6 +65,8 @@ INSTALLED_APPS = [
     "apps.profiles",
     "apps.experience",
     "apps.applications",
+    "apps.companies",
+    "apps.sources",
     "apps.postings",
     "apps.documents",
     "apps.llm",
@@ -201,6 +203,9 @@ SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     "operations.housekeeping": {"interval": timedelta(hours=24)},
     "postings.sweep_stalled_captures": {"interval": timedelta(minutes=10)},
     "experience.sweep_stalled_imports": {"interval": timedelta(minutes=10)},
+    # Asks which boards are due; a board's own interval is kept on its company, in the
+    # database, because the scheduler forgets its timers at every deploy.
+    "sources.poll_boards": {"interval": timedelta(minutes=15)},
     # Linking a chat waits for this; a minute is the longest a person should have to wait.
     "notifications.poll_telegram": {"interval": timedelta(minutes=1)},
     "notifications.deliver": {"interval": timedelta(minutes=5)},

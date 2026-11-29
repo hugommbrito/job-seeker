@@ -1,0 +1,99 @@
+"""Companies and their offices: the shared catalog a watchlist is made from.
+
+Shared by every user and carrying no user column: which company a person follows is their own
+row elsewhere, never a mark on these. A company with an applicant-tracking system and a board
+name is one whose postings the app collects through that system's public API.
+"""
+
+from __future__ import annotations
+
+from typing import ClassVar
+
+from django.db import models
+
+from apps.tenancy.models import CatalogModel
+
+
+class AtsType(models.TextChoices):
+    GREENHOUSE = "greenhouse", "Greenhouse"
+    LEVER = "lever", "Lever"
+    ASHBY = "ashby", "Ashby"
+    NONE = "none", "None"
+
+
+class Company(CatalogModel):
+    name = models.CharField(max_length=200)
+    site = models.URLField(max_length=500, blank=True, default="")
+    ats_type = models.CharField(max_length=16, choices=AtsType.choices, default=AtsType.NONE)
+    # The company's name on its board: the last part of the board's address.
+    ats_slug = models.CharField(max_length=100, blank=True, default="")
+    # Domains its recruiters write from, for the email reader of a later phase.
+    email_domains = models.JSONField(default=list, blank=True)
+    # What the company is ("fintech", "ai"), matched against a profile's preferred domains.
+    tags = models.JSONField(default=list, blank=True)
+    # Off stops the polling without losing the company or its postings.
+    active = models.BooleanField(default=True)
+    # When its board is next due. Empty means now. Kept in the database, not in the scheduler,
+    # because the scheduler forgets everything at each deploy.
+    next_poll_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "companies"
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(ats_type__in=AtsType.values), name="company_ats_type_valid"
+            ),
+            # A board needs a name, and a name needs a board.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(ats_type=AtsType.NONE, ats_slug="")
+                    | (~models.Q(ats_type=AtsType.NONE) & ~models.Q(ats_slug=""))
+                ),
+                name="company_board_is_whole",
+            ),
+            models.UniqueConstraint(
+                fields=["ats_type", "ats_slug"],
+                condition=~models.Q(ats_type="none"),
+                name="company_one_per_board",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class CompanyOffice(CatalogModel):
+    """Where a company's people work. The commute is measured to one of these.
+
+    Coordinates are of a street address, entered by a person or found by a geocoder and
+    recorded as such. A city's centre is never stored as an office: it would make every posting
+    in that city look equally close.
+    """
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="offices")
+    label = models.CharField(max_length=100, blank=True, default="")
+    address = models.CharField(max_length=300)
+    city = models.CharField(max_length=100, blank=True, default="")
+    region = models.CharField(max_length=100, blank=True, default="")
+    country = models.CharField(max_length=100, blank=True, default="")
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    # Who placed the coordinates: "manual", or the name of a geocoder. Empty with none.
+    geocode_source = models.CharField(max_length=32, blank=True, default="")
+    verified_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(latitude__isnull=True, longitude__isnull=True)
+                    | models.Q(latitude__isnull=False, longitude__isnull=False)
+                ),
+                name="company_office_coordinates_are_a_pair",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.company} office: {self.label or self.address}"

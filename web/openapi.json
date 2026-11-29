@@ -1976,6 +1976,13 @@
             "title": "Now",
             "type": "string"
           },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatus"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
           "tasks": {
             "items": {
               "$ref": "#/components/schemas/TaskStatus"
@@ -1986,7 +1993,8 @@
         },
         "required": [
           "now",
-          "tasks"
+          "tasks",
+          "sources"
         ],
         "title": "OperationsOut",
         "type": "object"
@@ -2750,15 +2758,6 @@
         "title": "RolePatch",
         "type": "object"
       },
-      "RunOutcome": {
-        "enum": [
-          "running",
-          "ok",
-          "error"
-        ],
-        "title": "RunOutcome",
-        "type": "string"
-      },
       "SalaryFloor": {
         "additionalProperties": false,
         "properties": {
@@ -2808,6 +2807,108 @@
         ],
         "title": "SalaryPeriod",
         "type": "string"
+      },
+      "Source": {
+        "enum": [
+          "greenhouse",
+          "lever",
+          "ashby",
+          "adzuna"
+        ],
+        "title": "Source",
+        "type": "string"
+      },
+      "SourceStatus": {
+        "properties": {
+          "consecutive_failures": {
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "failures_last_day": {
+            "title": "Failures Last Day",
+            "type": "integer"
+          },
+          "last_error": {
+            "title": "Last Error",
+            "type": "string"
+          },
+          "last_outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/apps__sources__models__RunOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "pause_reason": {
+            "title": "Pause Reason",
+            "type": "string"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "runs_last_day": {
+            "title": "Runs Last Day",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        },
+        "required": [
+          "source",
+          "paused",
+          "pause_reason",
+          "paused_until",
+          "consecutive_failures",
+          "last_run_at",
+          "last_outcome",
+          "last_error",
+          "runs_last_day",
+          "failures_last_day",
+          "last_success_at"
+        ],
+        "title": "SourceStatus",
+        "type": "object"
       },
       "Stage": {
         "enum": [
@@ -2859,7 +2960,7 @@
           "last_outcome": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RunOutcome"
+                "$ref": "#/components/schemas/apps__operations__models__RunOutcome"
               },
               {
                 "type": "null"
@@ -3206,6 +3307,26 @@
           "unknown"
         ],
         "title": "WorkplaceType",
+        "type": "string"
+      },
+      "apps__operations__models__RunOutcome": {
+        "enum": [
+          "running",
+          "ok",
+          "error"
+        ],
+        "title": "RunOutcome",
+        "type": "string"
+      },
+      "apps__sources__models__RunOutcome": {
+        "enum": [
+          "running",
+          "ok",
+          "changed",
+          "paused",
+          "error"
+        ],
+        "title": "RunOutcome",
         "type": "string"
       }
     },

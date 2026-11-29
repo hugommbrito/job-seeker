@@ -77,7 +77,7 @@ def test_housekeeping_clears_what_has_expired():
     assert not TaskRun.objects.filter(name="ancient").exists()
     run = TaskRun.objects.get(name="operations.housekeeping")
     assert run.outcome == RunOutcome.OK
-    assert run.counts == {"throttle_windows": 1, "task_runs": 1}
+    assert run.counts == {"throttle_windows": 1, "task_runs": 1, "source_runs": 0}
 
 
 def test_operations_is_for_the_owner(make_user, client_for):

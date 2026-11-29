@@ -16,6 +16,9 @@ const NAV = [
   { to: "/settings", label: "Settings" },
 ];
 
+// Whether the background work is getting done: the server answers the owner only.
+const OWNER_ITEM = { to: "/operations", label: "Operations" };
+
 function Bell() {
   const notifications = useNotifications();
   const unread = notifications.data?.unread ?? 0;
@@ -45,7 +48,7 @@ export function AppShell() {
         <div className="flex items-center gap-4">
           <span className="font-heading font-semibold">job-seeker</span>
           <nav aria-label="Main" className="flex gap-1">
-            {NAV.map((item) => (
+            {(user.role === "owner" ? [...NAV, OWNER_ITEM] : NAV).map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

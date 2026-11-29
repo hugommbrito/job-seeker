@@ -1,0 +1,46 @@
+{
+  "jobs": [
+    {
+      "id": 4011001,
+      "internal_job_id": 5001,
+      "title": "Senior Data Analyst",
+      "updated_at": "2026-11-18T14:02:11-05:00",
+      "requisition_id": "R-101",
+      "location": {"name": "Toronto, ON (Hybrid)"},
+      "absolute_url": "https://boards.greenhouse.io/examplecorp/jobs/4011001",
+      "language": "en",
+      "metadata": null,
+      "content": "&lt;p&gt;Example Corp is hiring a &lt;strong&gt;Senior Data Analyst&lt;/strong&gt;.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;5+ years of SQL&lt;/li&gt;&lt;li&gt;Experience with R&amp;amp;D reporting&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;The salary range is $95,000 - $115,000 CAD.&lt;/p&gt;&lt;script&gt;track()&lt;/script&gt;",
+      "departments": [{"id": 1, "name": "Analytics", "parent_id": null, "child_ids": []}],
+      "offices": [
+        {"id": 10, "name": "Toronto", "location": "Toronto, Ontario, Canada", "parent_id": null, "child_ids": []}
+      ]
+    },
+    {
+      "id": 4011002,
+      "internal_job_id": 5002,
+      "title": "Analyste de données",
+      "updated_at": "2026-11-19T09:00:00-05:00",
+      "requisition_id": null,
+      "location": {"name": "Remote - Canada"},
+      "absolute_url": "https://boards.greenhouse.io/examplecorp/jobs/4011002",
+      "language": "fr",
+      "metadata": null,
+      "content": "&lt;p&gt;Nous cherchons une ou un analyste.&lt;/p&gt;",
+      "departments": [],
+      "offices": []
+    },
+    {
+      "id": 4011003,
+      "title": "Office Manager",
+      "updated_at": "2026-11-17T09:00:00-05:00",
+      "location": {"name": "Vancouver, BC"},
+      "absolute_url": "https://boards.greenhouse.io/examplecorp/jobs/4011003",
+      "content": "&lt;p&gt;Keep the Vancouver office running.&lt;/p&gt;",
+      "offices": [{"id": 11, "name": "Vancouver", "location": null, "parent_id": null, "child_ids": []}]
+    },
+    {"id": 4011004, "title": "", "location": {"name": "Toronto, ON"}, "absolute_url": "https://boards.greenhouse.io/examplecorp/jobs/4011004", "content": ""},
+    {"title": "An entry with no id"}
+  ],
+  "meta": {"total": 5}
+}

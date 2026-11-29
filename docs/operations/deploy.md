@@ -386,3 +386,64 @@ It prints one address.
 - **What runs where**: `/health` says the process is up and touches no database. The `api`
   container refuses to start if its database role could bypass row-level security; if a deploy
   fails at start with an error mentioning `tenancy.E00x`, the DSN is wrong, not the code.
+
+## 9. Phase 2: evidence, discovery and ranking
+
+**Status: written with the code, not yet run on the server.** Every step below that has not been
+run there is marked **verify**. Phase 2 adds no service to the compose file.
+
+### 9.1 Before deploying a Phase 2 commit
+
+The instance holds real data, and most Phase 2 commits carry a migration. Each one says so in its
+commit message, and each only adds tables or columns: no existing row is rewritten.
+
+1. Run a backup by hand from Coolify (section 6.2) and see it in the bucket.
+2. Deploy. `migrate` runs first, as always.
+3. **Verify**: `docker exec $(docker ps -qf name=api-) entrypoint manage verify` passes. It reads
+   every table's class and policy from the database, so a new per-user table that lost its policy
+   on the way would fail here.
+
+### 9.2 The experience bank
+
+No server step. Roles and bullets are typed on the **Experience** page.
+
+Reading a CV or a profile export into a proposal uses the gateway of 7.3 through the `extractor`
+alias, which the worker's key already allows. The call is its own task, `bank-import`, with a
+five-minute timeout, and the worker task that makes it runs under a seven-minute limit instead
+of the usual five.
+
+**Verify** on the server, as a member: **Experience → Read a document**, with a PDF that has a
+text layer. Within a few minutes the page shows the proposed roles; nothing is in the bank until
+**Save**. Without the gateway the page says so and shows the text it read.
+
+### 9.3 Sources
+
+Nothing is asked of any source until a company with a board exists in the catalog (9.4, with
+the admin). From then on `sources.poll_boards` runs every 15 minutes and reads the boards that
+are due; a board is due every 6 hours, and when it is due is a column on its company, not a
+timer in the scheduler, so a deploy does not reset it.
+
+| Variable | Value |
+| --- | --- |
+| `HTTP_USER_AGENT` | The default names the app. Add a contact address, so a source that minds can say so: `job-seeker/0.1 (self-hosted job-search assistant; contact: you@example.org)` |
+
+**Verify**: probe two live boards. The probe makes one request to the source, in its turn, and
+writes nothing to the catalog; each run is recorded in `source_runs`. Replace the board names
+with two companies' own (the last part of their board's address):
+
+```sh
+docker exec $(docker ps -qf name=worker-) entrypoint manage probe greenhouse <board>
+docker exec $(docker ps -qf name=worker-) entrypoint manage probe ashby <board>
+docker exec $(docker ps -qf name=worker-) entrypoint manage probe lever <board>
+```
+
+Each prints how many postings it read, how many entries it did not understand and why, and
+ends with `OK`. `CHANGED` means the source answered in another shape than the one documented;
+`PAUSED` means it answered 429 or 403 and will not be asked again for six hours. Lever's format
+comes from its documentation and was not checked against a live board before this: its probe is
+the check.
+
+A source that refuses (429 or 403) is paused at once for six hours, and one that fails three
+times in a row for one hour. The owner gets one notification per pause. As the owner,
+**Operations** in the app shows each source's state and every scheduled task.
+

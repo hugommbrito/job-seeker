@@ -1414,6 +1414,8 @@ export interface components {
              * Format: date-time
              */
             now: string;
+            /** Sources */
+            sources: components["schemas"]["SourceStatus"][];
             /** Tasks */
             tasks: components["schemas"]["TaskStatus"][];
         };
@@ -1691,11 +1693,6 @@ export interface components {
             /** Title */
             title?: string | null;
         };
-        /**
-         * RunOutcome
-         * @enum {string}
-         */
-        RunOutcome: "running" | "ok" | "error";
         /** SalaryFloor */
         SalaryFloor: {
             /** Amount */
@@ -1718,6 +1715,34 @@ export interface components {
          */
         SalaryPeriod: "year" | "month" | "week" | "day" | "hour" | "unknown";
         /**
+         * Source
+         * @enum {string}
+         */
+        Source: "greenhouse" | "lever" | "ashby" | "adzuna";
+        /** SourceStatus */
+        SourceStatus: {
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Failures Last Day */
+            failures_last_day: number;
+            /** Last Error */
+            last_error: string;
+            last_outcome: components["schemas"]["apps__sources__models__RunOutcome"] | null;
+            /** Last Run At */
+            last_run_at: string | null;
+            /** Last Success At */
+            last_success_at: string | null;
+            /** Pause Reason */
+            pause_reason: string;
+            /** Paused */
+            paused: boolean;
+            /** Paused Until */
+            paused_until: string | null;
+            /** Runs Last Day */
+            runs_last_day: number;
+            source: components["schemas"]["Source"];
+        };
+        /**
          * Stage
          * @enum {string}
          */
@@ -1738,7 +1763,7 @@ export interface components {
             };
             /** Last Error */
             last_error: string;
-            last_outcome: components["schemas"]["RunOutcome"] | null;
+            last_outcome: components["schemas"]["apps__operations__models__RunOutcome"] | null;
             /** Last Started At */
             last_started_at: string | null;
             /** Last Success At */
@@ -1839,6 +1864,16 @@ export interface components {
          * @enum {string}
          */
         WorkplaceType: "remote" | "hybrid" | "onsite" | "unknown";
+        /**
+         * RunOutcome
+         * @enum {string}
+         */
+        apps__operations__models__RunOutcome: "running" | "ok" | "error";
+        /**
+         * RunOutcome
+         * @enum {string}
+         */
+        apps__sources__models__RunOutcome: "running" | "ok" | "changed" | "paused" | "error";
     };
     responses: never;
     parameters: never;

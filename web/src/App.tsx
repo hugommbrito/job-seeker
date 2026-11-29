@@ -12,6 +12,7 @@ import { ExperiencePage } from "@/pages/ExperiencePage";
 import { ImportPage } from "@/pages/ImportPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotificationsPage } from "@/pages/NotificationsPage";
+import { OperationsPage } from "@/pages/OperationsPage";
 import { ReviewCapturePage } from "@/pages/ReviewCapturePage";
 import { ReviewImportPage } from "@/pages/ReviewImportPage";
 import { SettingsPage } from "@/pages/SettingsPage";
@@ -68,6 +69,7 @@ export function App() {
           <Route path="experience/import/:id" element={<ReviewImportPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="operations" element={<OperationsPage />} />
           <Route path="welcome" element={<WelcomePage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
