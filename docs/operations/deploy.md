@@ -255,7 +255,7 @@ in this order, because the compose file now refuses to start without `REDIS_PASS
 | `REDIS_PASSWORD` | Required. 32 or more random characters. Redis is on the shared predefined network |
 | `APP_BASE_URL` | `https://jobs.example.org`, for links in pushed messages |
 | `TELEGRAM_BOT_USERNAME` | The bot's username without `@`, once the bot exists (7.4). Empty hides the option |
-| `LLM_GATEWAY_URL` | `http://<litellm-host>:4000` once the gateway runs (7.3). Empty: captures are filled in by hand |
+| `LLM_GATEWAY_URL` | `http://litellm:4000` once the gateway runs (7.3). Empty: captures are filled in by hand |
 | `LLM_GATEWAY_KEY` | The worker's budget-capped key, once the gateway runs (7.3). Empty: no gateway |
 | `TELEGRAM_BOT_TOKEN` | The bot's token, once the bot exists (7.4). Empty: nothing is pushed to Telegram |
 | `DEMO_SEED` | `1` to rebuild the guest's synthetic tenant on every deploy |
@@ -282,24 +282,25 @@ prints `0`.
 3. Its variables: `ANTHROPIC_API_KEY`, `LITELLM_MASTER_KEY` (a long random string; LiteLLM's
    documentation asks that it start with `sk-`, **verify**) and `LITELLM_DATABASE_URL`
    (`postgres://litellm:<password>@<db-host>:5432/litellm`). Deploy.
-4. Find `<litellm-host>`, the gateway's name on the predefined network. It is an alias of its
-   container on the `coolify` network that stays the same from one deploy to the next; Coolify's
-   documentation gives it as `litellm-<application uuid>` (**verify**):
+4. The gateway's name on the predefined network is its compose service name, `litellm`, so
+   its address is `http://litellm:4000`. Found on 2026-11-29: on the `coolify` network the container answers to that name
+   and to its container name, which changes with every deploy; `litellm-<application uuid>`,
+   the form Coolify's documentation gives, does not resolve. The server itself resolves neither,
+   so calls go through a throwaway container on that network:
 
    ```sh
-   docker ps --format '{{.Names}}' | grep litellm
-   docker inspect <litellm-container> \
+   docker inspect $(docker ps -qf name=litellm-) \
      --format '{{range $n, $c := .NetworkSettings.Networks}}{{$n}}: {{$c.Aliases}}{{"\n"}}{{end}}'
+   docker run --rm --network coolify curlimages/curl -sS http://litellm:4000/health/liveliness
    ```
 
-5. Create the worker's key with a hard budget; adjust the budget to taste. The server itself
-   does not resolve names of the predefined network, so the call goes through a throwaway
-   container on it (**verify**), which also proves the name answers where the worker will look
-   for it:
+   The second answers `"I'm alive!"` once the gateway has applied its migrations, about a minute
+   after its first start. `-sS` matters: `-s` alone hides a name that does not resolve.
+5. Create the worker's key with a hard budget (**verify**); adjust the budget to taste:
 
    ```sh
    read -rs LITELLM_MASTER_KEY
-   docker run --rm --network coolify curlimages/curl -s http://<litellm-host>:4000/key/generate \
+   docker run --rm --network coolify curlimages/curl -sS http://litellm:4000/key/generate \
      -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
      -d '{"key_alias": "worker", "models": ["extractor", "fit-judge", "email-classifier", "writer"],
           "max_budget": 20, "budget_duration": "30d"}'
@@ -311,7 +312,7 @@ prints `0`.
    `docker exec <worker-container> entrypoint manage llm_spike`. It makes four small calls and
    prints PASS or FAIL for structured output, caching, adaptive thinking with effort, and
    refusal fallbacks (the last is informational). If any of the first three fails, set
-   `LLM_GATEWAY_URL` to `http://<litellm-host>:4000/anthropic` and `LLM_MODEL_EXTRACTOR` (and
+   `LLM_GATEWAY_URL` to `http://litellm:4000/anthropic` and `LLM_MODEL_EXTRACTOR` (and
    the other `LLM_MODEL_*`) to `claude-opus-5-5`, redeploy and run it again. If fallbacks pass,
    `LLM_REFUSAL_FALLBACKS=1` turns them on. Record the result in a new ADR that follows up
    ADR 0008, whose deployment part is Proposed until then; a record is never edited.
