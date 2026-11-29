@@ -16,6 +16,7 @@ from apps.operations.api import router as operations_router
 from apps.postings.api import router as captures_router
 from apps.profiles.api import router as profile_router
 from apps.profiles.api import searches_router, tracks_router
+from apps.profiles.watchlist import companies_router, watchlist_router
 
 api = NinjaAPI(
     title="job-seeker",
@@ -32,6 +33,8 @@ api.add_router("/auth", auth_router)
 api.add_router("/profile", profile_router)
 api.add_router("/tracks", tracks_router)
 api.add_router("/searches", searches_router)
+api.add_router("/companies", companies_router)
+api.add_router("/watchlist", watchlist_router)
 api.add_router("/experience", experience_router)
 api.add_router("/applications", applications_router)
 # Documents are reached through their application, so they share its prefix.

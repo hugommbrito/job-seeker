@@ -18,6 +18,8 @@ FRAMEWORK_TABLES = frozenset(
     {
         "django_migrations",
         "django_content_type",
+        # What the owner changed in the admin, which only ever shows shared tables.
+        "django_admin_log",
         "auth_permission",
         "auth_group",
         "auth_group_permissions",

@@ -432,8 +432,7 @@ text layer. Within a few minutes the page shows the proposed roles; nothing is i
 
 ### 9.3 Sources
 
-Nothing is asked of any source until a company with a board exists in the catalog (9.4, with
-the admin). From then on `sources.poll_boards` runs every 15 minutes and reads the boards that
+Nothing is asked of any source until a company with a board exists in the catalog (9.5). From then on `sources.poll_boards` runs every 15 minutes and reads the boards that
 are due; a board is due every 6 hours, and when it is due is a column on its company, not a
 timer in the scheduler, so a deploy does not reset it.
 
@@ -488,4 +487,52 @@ two variables below nothing is asked and the page says the server is not set up.
 Adzuna's format comes from its documentation and was not checked against the live API. If the
 first run fails with "no results list", the answer had another shape: the run is in
 `source_runs` with the outcome `changed`.
+
+### 9.5 The admin, and filling the catalog of companies
+
+The admin is the owner's tool for the shared catalog: companies and their offices, the collected
+postings, each source's state and runs, and the scheduled tasks' records. It shows no per-user
+table. It is not part of the public site: it is served only to requests addressed to a host
+named in `DJANGO_ADMIN_HOSTS`, which the public proxy never forwards
+([ADR 0018](../adr/0018-admin-on-an-internal-host-and-a-shared-catalog-of-companies.md)).
+
+1. Set the variable in the app and redeploy:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DJANGO_ADMIN_HOSTS` | `localhost:8001`. Empty, the default, serves the admin nowhere |
+
+2. From your own machine, open a tunnel to the api container. The container's address is found
+   on the server by the command inside; replace only the server's name:
+
+   ```sh
+   ssh -N -L 8001:$(ssh <server> "docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' \$(docker ps -qf name=api-) | cut -d' ' -f1"):8000 <server>
+   ```
+
+3. **Verify**: open `http://localhost:8001/admin/` in Chrome or Firefox (Safari does not send a
+   secure cookie to `http://localhost`) and sign in as the owner. The page is styled, which shows
+   the image collected the admin's static files; a member's password is refused like a wrong one.
+4. **Verify** that the public site has no admin: `https://jobs.example.org/admin/` shows the web
+   app's own "Nothing here", never a sign-in form.
+
+**Filling the catalog.** Three ways, none of which makes anybody follow anything:
+
+- In the admin, **Companies → Add**, with the board's system and its name on that system (the
+  last part of the board's address), and each office's street address and coordinates.
+- In the app, any member: **Companies → Add a company**, from the address of the company's board
+  or of one of its postings. The board is recognised from the address alone; whether it exists
+  is found out by the next reading.
+- From a file, for a researched list. The file stays out of the repository. Copy it to the
+  server, then:
+
+  ```sh
+  docker cp companies.json $(docker ps -qf name=api-):/tmp/companies.json
+  docker exec $(docker ps -qf name=api-) entrypoint manage import_companies /tmp/companies.json --dry-run
+  docker exec $(docker ps -qf name=api-) entrypoint manage import_companies /tmp/companies.json
+  ```
+
+  The file is validated whole before anything is written, and loading it twice changes nothing.
+
+**Verify** after the first companies exist: within 15 minutes **Operations** shows the sources
+being read, and each company on the **Companies** page says how many postings its board has.
 

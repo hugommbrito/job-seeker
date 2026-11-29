@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+from typing import Any
+
+from django.contrib import admin
+from django.db.models import Count, Q, QuerySet
+from django.http import HttpRequest
+
+from apps.companies.models import Company, CompanyOffice
+from config.admin import OwnerPermissions, site
+
+
+class OfficeInline(OwnerPermissions, admin.TabularInline):  # type: ignore[type-arg]
+    model = CompanyOffice
+    extra = 0
+    fields = (
+        "label", "address", "city", "region", "country", "latitude", "longitude",
+        "geocode_source", "verified_on",
+    )  # fmt: skip
+
+
+@admin.register(Company, site=site)
+class CompanyAdmin(OwnerPermissions, admin.ModelAdmin):  # type: ignore[type-arg]
+    list_display = ("name", "ats_type", "ats_slug", "active", "open_postings", "next_poll_at")
+    list_filter = ("ats_type", "active")
+    search_fields = ("name", "ats_slug")
+    readonly_fields = ("next_poll_at", "created_at", "updated_at")
+    inlines = (OfficeInline,)
+    actions = ("read_now",)
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[Company]:
+        companies: QuerySet[Company] = super().get_queryset(request)
+        return companies.annotate(
+            open_count=Count("postings", filter=Q(postings__closed_at__isnull=True))
+        )
+
+    @admin.display(description="Open postings", ordering="open_count")
+    def open_postings(self, company: Any) -> int:
+        return int(company.open_count)
+
+    @admin.action(description="Read these boards at the next run")
+    def read_now(self, request: HttpRequest, queryset: QuerySet[Company]) -> None:
+        updated = queryset.update(next_poll_at=None)
+        self.message_user(request, f"{updated} board(s) are due now.")

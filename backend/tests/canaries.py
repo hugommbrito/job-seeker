@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.applications.models import Application, ApplicationEvent, Contact, EventKind
+from apps.companies.models import Company
 from apps.documents.models import Document, DocumentBlob
 from apps.documents.store import document_store
 from apps.experience.models import (
@@ -36,7 +37,7 @@ from apps.notifications.models import (
 )
 from apps.postings.extraction import CaptureExtraction, verify
 from apps.postings.models import CaptureSource, JobPosting, UserPosting
-from apps.profiles.models import Profile, SavedSearch, SearchMatch, Track
+from apps.profiles.models import Profile, SavedSearch, SearchMatch, Track, Watch
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import TenantModel
 
@@ -235,6 +236,13 @@ def _search_matches(user: User, canary: str) -> None:
         first_matched_at=timezone.now(),
         last_matched_at=timezone.now(),
     )
+
+
+@seeds(Watch)
+def _watches(user: User, canary: str) -> None:
+    # The company is shared; that this person follows it, and why, is theirs.
+    company, _ = Company.objects.get_or_create(name="A company in the shared catalog")
+    Watch.objects.create(company=company, note=canary)
 
 
 def _channel() -> NotificationChannel:

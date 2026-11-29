@@ -18,3 +18,8 @@ os.environ["CELERY_TASK_ALWAYS_EAGER"] = "1"
 os.environ.setdefault("DATABASE_URL", "postgres://app:unused@127.0.0.1:5433/jobseeker")
 
 from config.settings import *  # noqa: F403
+
+# The production storage looks every file up in a manifest that `collectstatic` writes, and the
+# tests never run it. The admin's templates name static files, so they need a storage that
+# answers without one.
+STORAGES = {"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}

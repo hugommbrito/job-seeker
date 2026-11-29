@@ -105,3 +105,25 @@ class SearchMatch(TenantModel):
 
     def __str__(self) -> str:
         return f"match {self.pk} of search {self.saved_search_id}"
+
+
+class Watch(TenantModel):
+    """A company the person follows. Its board's postings reach their feed.
+
+    The company is shared; that this person follows it is theirs alone.
+    """
+
+    company = models.ForeignKey(
+        "companies.Company", on_delete=models.CASCADE, related_name="watches"
+    )
+    # Why they follow it, in their own words.
+    note = models.CharField(max_length=300, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["user", "company"], name="watch_once_per_company"),
+        ]
+
+    def __str__(self) -> str:
+        return f"watch {self.pk}"

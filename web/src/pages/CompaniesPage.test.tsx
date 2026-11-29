@@ -1,0 +1,85 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { CompaniesPage } from "@/pages/CompaniesPage";
+import { GUEST, renderPage } from "@/test/render";
+import { empty, json, serve } from "@/test/server";
+
+const COMPANY = { id: 3, name: "Example Corp", site: "", tags: ["fintech"], ats_type: "greenhouse", watched: true };
+
+function watch(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 9,
+    company: COMPANY,
+    note: "A friend works there",
+    open_postings: 4,
+    last_read_at: "2026-11-29T12:00:00Z",
+    last_read_outcome: "ok",
+    created_at: "2026-11-20T15:00:00Z",
+    ...overrides,
+  };
+}
+
+function page(user?: typeof GUEST) {
+  renderPage(<CompaniesPage />, { route: "/companies", path: "/companies", user });
+}
+
+describe("CompaniesPage", () => {
+  it("shows what is followed and how each board is doing", async () => {
+    document.cookie = "csrftoken=token";
+    const requests = serve({
+      "GET /api/watchlist": () =>
+        json(200, [
+          watch(),
+          watch({ id: 10, company: { ...COMPANY, id: 4, name: "Broken Inc", tags: [] }, last_read_outcome: "error", note: "" }),
+          watch({ id: 11, company: { ...COMPANY, id: 5, name: "New Ltd", tags: [] }, last_read_at: null, last_read_outcome: null, note: "" }),
+        ]),
+      "DELETE /api/watchlist/9": () => empty(),
+    });
+    page();
+    expect(await screen.findByText(/4 open posting\(s\) · read/)).toBeInTheDocument();
+    expect(screen.getByText("fintech")).toBeInTheDocument();
+    expect(screen.getByText("A friend works there")).toBeInTheDocument();
+    expect(screen.getByText(/The last reading failed/)).toBeInTheDocument();
+    expect(screen.getByText("Its board has not been read yet.")).toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Stop following Example Corp" }));
+    expect(requests.some((request) => request.method === "DELETE")).toBe(true);
+  });
+
+  it("finds a company by name, follows it, and adds one from its board", async () => {
+    document.cookie = "csrftoken=token";
+    const requests = serve({
+      "GET /api/watchlist": () => json(200, []),
+      "GET /api/companies": () =>
+        json(200, [
+          { ...COMPANY, watched: false },
+          { ...COMPANY, id: 6, name: "Example Labs", watched: true },
+        ]),
+      "POST /api/watchlist": () => json(201, watch()),
+      "POST /api/companies": () => json(201, watch()),
+    });
+    const user = userEvent.setup();
+    page();
+    expect(await screen.findByText("You follow no company yet.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Find a company by name"), "exa");
+    await user.click(await screen.findByRole("button", { name: "Follow Example Corp" }));
+    const followed = requests.find((r) => r.method === "POST" && r.url.endsWith("/api/watchlist"));
+    expect(await followed?.json()).toEqual({ company_id: 3, note: "" });
+    // The one already followed offers nothing to press.
+    expect(screen.queryByRole("button", { name: "Follow Example Labs" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Address of its job board/), "https://jobs.lever.co/exampleretail");
+    await user.click(screen.getByRole("button", { name: "Add and follow" }));
+    const added = requests.find((r) => r.method === "POST" && r.url.endsWith("/api/companies"));
+    expect(await added?.json()).toEqual({ url: "https://jobs.lever.co/exampleretail", name: null, note: "" });
+  });
+
+  it("explains to the guest why there is nothing to follow", async () => {
+    serve({ "GET /api/watchlist": () => json(200, []) });
+    page(GUEST);
+    expect(await screen.findByText(/The demo follows no company/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Find a company by name")).not.toBeInTheDocument();
+  });
+});

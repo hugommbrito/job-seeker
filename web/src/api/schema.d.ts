@@ -473,6 +473,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Companies
+         * @description Companies in the shared catalog whose name contains ``q``, to choose one to follow.
+         */
+        get: operations["apps_profiles_watchlist_search_companies"];
+        put?: never;
+        /**
+         * Add Company
+         * @description Follow the company whose board is at this address, adding it to the catalog if new.
+         */
+        post: operations["apps_profiles_watchlist_add_company"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experience/bullets/{bullet_id}": {
         parameters: {
             query?: never;
@@ -767,6 +791,45 @@ export interface paths {
         patch: operations["apps_profiles_api_update_track"];
         trace?: never;
     };
+    "/api/watchlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Watches */
+        get: operations["apps_profiles_watchlist_list_watches"];
+        put?: never;
+        /** Follow */
+        post: operations["apps_profiles_watchlist_follow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/watchlist/{watch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unfollow
+         * @description Stop following. The company and its postings stay in the shared catalog.
+         */
+        delete: operations["apps_profiles_watchlist_unfollow"];
+        options?: never;
+        head?: never;
+        /** Annotate */
+        patch: operations["apps_profiles_watchlist_annotate"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -959,6 +1022,11 @@ export interface components {
             /** Source */
             source?: string | null;
         };
+        /**
+         * AtsType
+         * @enum {string}
+         */
+        AtsType: "greenhouse" | "lever" | "ashby" | "none";
         /**
          * BankImportItem
          * @description One role the person decided to keep: a new one, or bullets for one already in the bank.
@@ -1165,6 +1233,32 @@ export interface components {
         /** CloseIn */
         CloseIn: {
             outcome: components["schemas"]["Outcome"];
+        };
+        /** CompanyByUrlIn */
+        CompanyByUrlIn: {
+            /** Name */
+            name?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Url */
+            url: string;
+        };
+        /** CompanyOut */
+        CompanyOut: {
+            ats_type: components["schemas"]["AtsType"];
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Site */
+            site: string;
+            /** Tags */
+            tags: string[];
+            /** Watched */
+            watched: boolean;
         };
         /** ContactIn */
         ContactIn: {
@@ -1732,6 +1826,11 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /**
+         * RunOutcome
+         * @enum {string}
+         */
+        RunOutcome: "running" | "ok" | "changed" | "paused" | "error";
         /** SalaryFloor */
         SalaryFloor: {
             /** Amount */
@@ -1965,6 +2064,39 @@ export interface components {
             /** Email */
             email: string;
             role: components["schemas"]["Role"];
+        };
+        /** WatchIn */
+        WatchIn: {
+            /** Company Id */
+            company_id: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** WatchOut */
+        WatchOut: {
+            company: components["schemas"]["CompanyOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Last Read At */
+            last_read_at: string | null;
+            last_read_outcome: components["schemas"]["RunOutcome"] | null;
+            /** Note */
+            note: string;
+            /** Open Postings */
+            open_postings: number;
+        };
+        /** WatchPatch */
+        WatchPatch: {
+            /** Note */
+            note: string;
         };
         /**
          * WorkplaceType
@@ -2839,6 +2971,52 @@ export interface operations {
             };
         };
     };
+    apps_profiles_watchlist_search_companies: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOut"][];
+                };
+            };
+        };
+    };
+    apps_profiles_watchlist_add_company: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyByUrlIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchOut"];
+                };
+            };
+        };
+    };
     apps_experience_api_delete_bullet: {
         parameters: {
             query?: never;
@@ -3427,6 +3605,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackOut"];
+                };
+            };
+        };
+    };
+    apps_profiles_watchlist_list_watches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchOut"][];
+                };
+            };
+        };
+    };
+    apps_profiles_watchlist_follow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchOut"];
+                };
+            };
+        };
+    };
+    apps_profiles_watchlist_unfollow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                watch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_profiles_watchlist_annotate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                watch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchOut"];
                 };
             };
         };

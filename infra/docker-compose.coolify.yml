@@ -70,6 +70,9 @@ services:
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       # Turn on only after the isolation suite and `manage.py verify` pass on this instance.
       DEMO_LOGIN_ENABLED: ${DEMO_LOGIN_ENABLED:-0}
+      # Hosts on which the owner's admin is served instead of the app, such as
+      # "localhost:8001" for an SSH tunnel. Empty serves it nowhere. Never the public hostname.
+      DJANGO_ADMIN_HOSTS: ${DJANGO_ADMIN_HOSTS:-}
     # The health check is defined in the image (GET /health on port 8000).
 
   worker:

@@ -607,6 +607,16 @@
         "title": "ApplicationPatch",
         "type": "object"
       },
+      "AtsType": {
+        "enum": [
+          "greenhouse",
+          "lever",
+          "ashby",
+          "none"
+        ],
+        "title": "AtsType",
+        "type": "string"
+      },
       "BankImportItem": {
         "description": "One role the person decided to keep: a new one, or bullets for one already in the bank.",
         "properties": {
@@ -1265,6 +1275,79 @@
           "outcome"
         ],
         "title": "CloseIn",
+        "type": "object"
+      },
+      "CompanyByUrlIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "CompanyByUrlIn",
+        "type": "object"
+      },
+      "CompanyOut": {
+        "properties": {
+          "ats_type": {
+            "$ref": "#/components/schemas/AtsType"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "site": {
+            "title": "Site",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "watched": {
+            "title": "Watched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "site",
+          "tags",
+          "ats_type",
+          "watched"
+        ],
+        "title": "CompanyOut",
         "type": "object"
       },
       "ContactIn": {
@@ -2758,6 +2841,17 @@
         "title": "RolePatch",
         "type": "object"
       },
+      "RunOutcome": {
+        "enum": [
+          "running",
+          "ok",
+          "changed",
+          "paused",
+          "error"
+        ],
+        "title": "RunOutcome",
+        "type": "string"
+      },
       "SalaryFloor": {
         "additionalProperties": false,
         "properties": {
@@ -3493,6 +3587,96 @@
           "role"
         ],
         "title": "UserOut",
+        "type": "object"
+      },
+      "WatchIn": {
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id"
+        ],
+        "title": "WatchIn",
+        "type": "object"
+      },
+      "WatchOut": {
+        "properties": {
+          "company": {
+            "$ref": "#/components/schemas/CompanyOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Read At"
+          },
+          "last_read_outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "open_postings": {
+            "title": "Open Postings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "company",
+          "note",
+          "open_postings",
+          "last_read_at",
+          "last_read_outcome",
+          "created_at"
+        ],
+        "title": "WatchOut",
+        "type": "object"
+      },
+      "WatchPatch": {
+        "properties": {
+          "note": {
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "WatchPatch",
         "type": "object"
       },
       "WorkplaceType": {
@@ -4930,6 +5114,86 @@
         ]
       }
     },
+    "/api/companies": {
+      "get": {
+        "description": "Companies in the shared catalog whose name contains ``q``, to choose one to follow.",
+        "operationId": "apps_profiles_watchlist_search_companies",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CompanyOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Search Companies",
+        "tags": [
+          "discovery"
+        ]
+      },
+      "post": {
+        "description": "Follow the company whose board is at this address, adding it to the catalog if new.",
+        "operationId": "apps_profiles_watchlist_add_company",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyByUrlIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Add Company",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
     "/api/experience/bullets/{bullet_id}": {
       "delete": {
         "operationId": "apps_experience_api_delete_bullet",
@@ -5867,6 +6131,148 @@
         "summary": "Update Track",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/api/watchlist": {
+      "get": {
+        "operationId": "apps_profiles_watchlist_list_watches",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WatchOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Watches",
+        "tags": [
+          "discovery"
+        ]
+      },
+      "post": {
+        "operationId": "apps_profiles_watchlist_follow",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Follow",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/watchlist/{watch_id}": {
+      "delete": {
+        "description": "Stop following. The company and its postings stay in the shared catalog.",
+        "operationId": "apps_profiles_watchlist_unfollow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watch_id",
+            "required": true,
+            "schema": {
+              "title": "Watch Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Unfollow",
+        "tags": [
+          "discovery"
+        ]
+      },
+      "patch": {
+        "operationId": "apps_profiles_watchlist_annotate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watch_id",
+            "required": true,
+            "schema": {
+              "title": "Watch Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Annotate",
+        "tags": [
+          "discovery"
         ]
       }
     }

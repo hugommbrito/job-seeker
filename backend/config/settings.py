@@ -53,12 +53,19 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 # the container health check calls the app directly; the reverse proxy only forwards requests
 # for the public hostname, so they are not reachable from outside.
 ALLOWED_HOSTS = [*env_list("DJANGO_ALLOWED_HOSTS"), "localhost", "127.0.0.1", "[::1]"]
+# Hosts, with their port, on which the admin is served instead of the app: for example
+# "localhost:8001" for an SSH tunnel to the api container. Empty, the default, serves it
+# nowhere. Never the public hostname: see config.admin_host.
+ADMIN_HOSTS = [host.lower() for host in env_list("DJANGO_ADMIN_HOSTS")]
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.staticfiles",
+    # The owner's admin for the shared catalog (config.admin). Served on internal hosts only.
+    "django.contrib.admin",
+    "django.contrib.messages",
     "ninja",
     "apps.tenancy",
     "apps.accounts",
@@ -77,12 +84,16 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Before anything resolves a URL: an internal host gets the admin's URLconf.
+    "config.admin_host.AdminHostMiddleware",
     "config.static.SpaWhiteNoiseMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Only the admin uses it, to say what an action did.
+    "django.contrib.messages.middleware.MessageMiddleware",
     # Order matters: the tenant context needs request.user, and the demo guard must run inside
     # the same request cycle so its 403 never touches tenant data.
     "apps.tenancy.middleware.TenantContextMiddleware",
@@ -100,7 +111,14 @@ TEMPLATES = [
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "DIRS": [],
         "APP_DIRS": True,
-        "OPTIONS": {"context_processors": ["django.template.context_processors.request"]},
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                # The admin's templates need both.
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ]
+        },
     }
 ]
 
