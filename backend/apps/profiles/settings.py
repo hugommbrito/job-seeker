@@ -119,6 +119,77 @@ class CommuteSettings(Strict):
         return self
 
 
+# Every component the scorer knows, by the name a profile's weights use for it. A weight under
+# any other name is refused: a typo would otherwise drop a criterion without a word.
+COMPONENTS = (
+    "mustHaveCoverage",
+    "niceToHaveCoverage",
+    "seniorityFit",
+    "stackOverlap",
+    "domainMatch",
+    "languageBonus",
+    "salaryFit",
+    "transparency",
+    "ghostRisk",
+    "commuteDistance",
+    "officeTransit",
+)
+
+Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+Language = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z]{2}$")
+]
+Weight = Annotated[float, Field(ge=0, le=100)]
+
+
+def _default_weights() -> dict[str, float]:
+    # They need not add up to anything: the score divides by the weights that were used.
+    return {
+        "mustHaveCoverage": 30,
+        "niceToHaveCoverage": 8,
+        "seniorityFit": 12,
+        "stackOverlap": 10,
+        "domainMatch": 6,
+        "languageBonus": 4,
+        "salaryFit": 10,
+        "transparency": 5,
+        "ghostRisk": 5,
+        "commuteDistance": 6,
+        "officeTransit": 4,
+    }
+
+
+class SoftSettings(Strict):
+    """What a person prefers, as opposed to what rules a posting out. All of it has a default,
+    so a profile written before this existed reads as the defaults."""
+
+    weights: dict[str, Weight] = Field(default_factory=_default_weights)
+    commute: CommuteSettings = Field(default_factory=CommuteSettings)
+    # The salary that earns full credit; credit falls in a straight line to the hard floor.
+    salary_target: SalaryFloor | None = None
+    # Matched against a company's tags, such as "fintech".
+    preferred_domains: Annotated[list[Tag], Field(max_length=20)] = Field(default_factory=list)
+    # Languages the person works in, as two-letter codes. A posting that asks for one of them
+    # beyond English counts in their favour.
+    languages: Annotated[list[Language], Field(max_length=10)] = Field(
+        default_factory=lambda: ["en"]
+    )
+    # Skills beyond the ones named on the bullets of the experience bank.
+    extra_skills: Annotated[list[Tag], Field(max_length=50)] = Field(default_factory=list)
+    # How many postings a day are sent to be judged. Each is a model call or two.
+    judged_per_day: Annotated[int, Field(ge=0, le=100)] = 20
+
+    @pydantic.field_validator("weights")
+    @classmethod
+    def _known_components(cls, weights: dict[str, float]) -> dict[str, float]:
+        unknown = sorted(set(weights) - set(COMPONENTS))
+        if unknown:
+            raise ValueError(
+                f"unknown components: {', '.join(unknown)}. Known: {', '.join(COMPONENTS)}"
+            )
+        return weights
+
+
 class TrackFilters(Strict):
     """A track's own filters, replacing the profile's where set."""
 

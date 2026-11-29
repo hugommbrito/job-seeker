@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.profiles",
     "apps.experience",
+    "apps.ranking",
     "apps.applications",
     "apps.companies",
     "apps.geo",
@@ -229,6 +230,8 @@ SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     "sources.run_saved_searches": {"interval": timedelta(minutes=30)},
     # Places offices that have an address and no coordinates, a few at a time.
     "geo.locate_offices": {"interval": timedelta(minutes=30)},
+    # Cheap: it filters, and embeds only what is new. Judging has its own daily allowance.
+    "ranking.rank": {"interval": timedelta(minutes=30)},
     # Linking a chat waits for this; a minute is the longest a person should have to wait.
     "notifications.poll_telegram": {"interval": timedelta(minutes=1)},
     "notifications.deliver": {"interval": timedelta(minutes=5)},
@@ -275,6 +278,20 @@ LLM_REFUSAL_FALLBACKS = env_bool("LLM_REFUSAL_FALLBACKS")
 # How a call is priced when the gateway reports an alias instead of a model id.
 LLM_PRICED_AS = env("LLM_PRICED_AS", "claude-opus-5-5")
 
+# --- Embeddings (apps.llm.embeddings)
+# Through the same gateway, with the OpenAI SDK, under the alias `embedder`. Off until the
+# alias has a provider key behind it and the worker's key may call it: until then the ranking
+# stops before comparing postings with tracks, and says so.
+EMBEDDINGS_ENABLED = env_bool("EMBEDDINGS_ENABLED")
+EMBEDDING_ALIAS = env("LLM_MODEL_EMBEDDER", "embedder")
+# Asked of the model explicitly, so that the size of a stored vector is this app's decision.
+# 1536 keeps an index possible later: pgvector's stop at 2,000.
+EMBEDDING_DIMENSIONS = int(env("EMBEDDING_DIMENSIONS", "1536"))
+EMBEDDING_PRICED_AS = env("EMBEDDING_PRICED_AS", "text-embedding-3-large")
+# Texts sent in one request, and texts embedded for one person in any 24 hours.
+EMBEDDING_BATCH_SIZE = 64
+EMBEDDINGS_DAILY_TEXTS_PER_USER = int(env("EMBEDDINGS_DAILY_TEXTS_PER_USER", "5000"))
+
 # --- Notifications
 # The bot's public username, which the api needs to build a link. Only the worker uses its
 # token: TELEGRAM_BOT_TOKEN, or the file TELEGRAM_BOT_TOKEN_FILE names (apps.notifications).
@@ -297,6 +314,11 @@ ADZUNA_APP_ID = env("ADZUNA_APP_ID", "")
 ADZUNA_COUNTRY = env("ADZUNA_COUNTRY", "ca")
 # A ceiling of our own under the plan's, whatever that is: the account page shows the real one.
 ADZUNA_MAX_REQUESTS_PER_DAY = int(env("ADZUNA_MAX_REQUESTS_PER_DAY", "60"))
+
+# --- Ranking (apps.ranking)
+# What a bare "$" in a posting's text means here. A sign with no country on it is the local
+# dollar; a posting that names another currency says so and is read as that.
+DEFAULT_CURRENCY = env("DEFAULT_CURRENCY", "CAD")
 
 # --- Map data (apps.geo)
 # Which geocoder places an office's address: "nominatim", or empty for none, in which case

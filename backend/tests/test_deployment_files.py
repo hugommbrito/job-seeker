@@ -86,3 +86,17 @@ def test_an_unset_user_agent_still_names_the_app(monkeypatch):
     assert "HTTP_USER_AGENT: ${HTTP_USER_AGENT:-}" in compose
     source = (ROOT / "backend" / "config" / "settings.py").read_text()
     assert 'env("HTTP_USER_AGENT", "").strip() or' in source
+
+
+def test_the_runbook_lets_the_workers_key_call_every_alias_the_gateway_has():
+    # A new alias needs three things: the gateway's configuration, the provider's key, and the
+    # worker's key being allowed to call it. The third is a command in the runbook, typed by
+    # hand; this keeps the list in that command the same as the gateway's.
+    aliases = set(re.findall(r"^\s*- model_name: (\S+)$", GATEWAY_CONFIG.read_text(), flags=re.M))
+    lists = re.findall(r'\\?"models\\?": \[([^\]]+)\]', RUNBOOK.read_text())
+    assert lists, "the runbook's command for the worker's key was not found"
+    latest = set(re.findall(r"[a-z][a-z-]+", lists[-1]))
+    assert latest == aliases
+    # And every alias the app asks for is one the gateway has.
+    assert settings.EMBEDDING_ALIAS in aliases
+    assert {spec["model"] for spec in settings.LLM_TASKS.values()} <= aliases

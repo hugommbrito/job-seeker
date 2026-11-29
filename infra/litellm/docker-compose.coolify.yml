@@ -16,6 +16,8 @@ services:
     restart: unless-stopped
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?}
+      # For the `embedder` alias only. Optional: without it everything else works.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # Used only to create the worker's budget-capped virtual key, by hand.
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?}
       # The `litellm` role and database created by infra/postgres/bootstrap.sh.

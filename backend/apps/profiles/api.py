@@ -19,7 +19,14 @@ from pydantic import AfterValidator, StringConstraints
 
 from apps.accounts.demo import demo_denied, demo_readable
 from apps.profiles.models import DEFAULT_TIMEZONE, Profile, SavedSearch, Track
-from apps.profiles.settings import HardFilters, NotifySettings, Title, TrackFilters, read
+from apps.profiles.settings import (
+    HardFilters,
+    NotifySettings,
+    SoftSettings,
+    Title,
+    TrackFilters,
+    read,
+)
 from apps.tenancy.context import current_user_id
 
 router = Router(tags=["profile"])
@@ -50,6 +57,7 @@ class Home(Schema):
 class ProfileOut(Schema):
     timezone: str
     hard: HardFilters
+    soft: SoftSettings
     notify: NotifySettings
     home: Home | None
     onboarded: bool
@@ -58,6 +66,9 @@ class ProfileOut(Schema):
 class ProfilePatch(Schema):
     timezone: Zone | None = None
     hard: HardFilters | None = None
+    # Sent whole. A weight under a name the scorer does not know is refused here, so that the
+    # ranking never has to choose between failing and guessing.
+    soft: SoftSettings | None = None
     notify: NotifySettings | None = None
     # null clears it.
     home: Home | None = None
@@ -70,6 +81,7 @@ def _out(profile: Profile | None) -> ProfileOut:
         return ProfileOut(
             timezone=DEFAULT_TIMEZONE,
             hard=HardFilters(),
+            soft=SoftSettings(),
             notify=NotifySettings(),
             home=None,
             onboarded=False,
@@ -85,6 +97,7 @@ def _out(profile: Profile | None) -> ProfileOut:
     return ProfileOut(
         timezone=profile.timezone,
         hard=read(HardFilters, profile.hard, where),
+        soft=read(SoftSettings, profile.soft, where),
         notify=read(NotifySettings, profile.notify, where),
         home=home,
         onboarded=profile.onboarded_at is not None,
@@ -112,6 +125,8 @@ def update_profile(request: HttpRequest, payload: ProfilePatch) -> ProfileOut:
         profile.timezone = changes["timezone"]
     if payload.hard is not None:
         profile.hard = payload.hard.model_dump(mode="json")
+    if payload.soft is not None:
+        profile.soft = payload.soft.model_dump(mode="json")
     if payload.notify is not None:
         profile.notify = payload.notify.model_dump(mode="json")
     if "home" in changes:

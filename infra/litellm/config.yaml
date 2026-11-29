@@ -21,7 +21,13 @@ model_list:
     litellm_params:
       model: anthropic/claude-opus-5-5
       api_key: os.environ/ANTHROPIC_API_KEY
-  # The `embedder` alias (OpenAI) is added in Phase 2, when the embedding model is chosen.
+  # Embeddings, for ordering postings by how close they are to a person's tracks. The app asks
+  # for 1536 dimensions explicitly. Without OPENAI_API_KEY the gateway still starts; a call to
+  # this alias then fails, and the app is told so (EMBEDDINGS_ENABLED stays off until it works).
+  - model_name: embedder
+    litellm_params:
+      model: openai/text-embedding-3-large
+      api_key: os.environ/OPENAI_API_KEY
 
 litellm_settings:
   # Postings, emails and CV text are never sent to logging callbacks; request metadata still is.

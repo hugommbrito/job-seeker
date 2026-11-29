@@ -599,3 +599,63 @@ hand; clearing the mark has it asked about again.
 **Verify** on the deployed database: `entrypoint manage verify` now also prints
 `commute ladders: 0 problem(s)`.
 
+### 9.8 Ranking, and the `embedder` alias (needs an OpenAI key)
+
+`ranking.rank` runs every 30 minutes for every member. It filters each posting a person can see
+and stores why any was ruled out; with embeddings on, it then orders the rest by how close they
+are to the person's tracks. Without embeddings it stops after the filters, and nothing fails.
+
+Each person sets their weights and preferences in **Settings → Ranking**. A profile from before
+this deploy reads as the defaults; nothing about it has to be edited.
+
+A new gateway alias needs three things, in this order. Until the third is done the worker gets
+an answer of 401 or 403 for this alias, so `EMBEDDINGS_ENABLED` is set last.
+
+1. **The alias**: `infra/litellm/config.yaml` now has `embedder`, pointing at OpenAI's
+   `text-embedding-3-large`
+   ([ADR 0021](../adr/0021-ranking-stages-one-and-two.md)). Redeploying the gateway picks it up.
+2. **The provider key**, in the gateway's own Coolify resource, never in the app's:
+
+   | Variable | Value |
+   | --- | --- |
+   | `OPENAI_API_KEY` | An OpenAI key. Used by the `embedder` alias only |
+
+   Redeploy the gateway.
+3. **The worker's key must be allowed to call the alias.** The key from 7.3 lists the models it
+   may call, and `embedder` is not among them. Update it with the master key:
+
+   ```sh
+   read -rs LITELLM_MASTER_KEY && read -rs WORKER_KEY
+   docker run --rm --network coolify curlimages/curl -sS http://litellm:4000/key/update \
+     -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
+     -d "{\"key\": \"$WORKER_KEY\", \"models\": [\"extractor\", \"fit-judge\", \"email-classifier\", \"writer\", \"embedder\"]}"
+   ```
+
+   `WORKER_KEY` is the value of `LLM_GATEWAY_KEY` in the app. **Verify** that the endpoint and
+   its body are as LiteLLM's documentation for the deployed version gives them; this was
+   written from it and not run.
+4. **Verify** the alias answers, from the worker's own key, before switching anything on:
+
+   ```sh
+   docker run --rm --network coolify curlimages/curl -sS http://litellm:4000/v1/embeddings \
+     -H "Authorization: Bearer $WORKER_KEY" -H 'Content-Type: application/json' \
+     -d '{"model": "embedder", "input": ["hello"], "dimensions": 1536}' | head -c 300
+   ```
+
+   The answer starts with `{"object":"list"` or `{"model":` and holds a list of numbers. An
+   error naming the key means step 3 did not take; one naming OpenAI means step 2.
+5. Set the variable in the app and redeploy:
+
+   | Variable | Value |
+   | --- | --- |
+   | `EMBEDDINGS_ENABLED` | `1` once step 4 has answered. `0`, the default, stops the ranking after the filters |
+
+6. **Verify**: within 30 minutes **Operations** shows `ranking.rank` with `embedded` above zero
+   in its counts on the first run and near zero afterwards: a posting is embedded once, for
+   everyone, and again only when its text changes.
+
+The migration of this deploy adds columns to `profiles_profile` and `profiles_track`, each empty
+or with a constant default, and checks that the `vector` extension is installed. If it stops
+with "extension vector is not installed", run the bootstrap again (section 1): it installs the
+extension in the `jobseeker` database without touching any data.
+

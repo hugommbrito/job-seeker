@@ -28,6 +28,7 @@ added and the old one gets a line pointing to it.
 | [0018](0018-admin-on-an-internal-host-and-a-shared-catalog-of-companies.md) | The admin is served on an internal host only, and the catalog of companies is shared | Accepted |
 | [0019](0019-capture-from-an-address.md) | Capture from an address: three kinds of address, and a fetch that cannot be turned inward | Accepted |
 | [0020](0020-geocoding-offices-only-and-the-transit-ladder.md) | Only offices are geocoded, and an office's transit is the best rung of the ladder | Accepted |
+| [0021](0021-ranking-stages-one-and-two.md) | Ranking's first two stages: reasons on record, and embeddings that only order a queue | Accepted |
 
 ## Format
 

@@ -1,0 +1,14 @@
+/** Each thing a posting is scored on, in the words the breakdown uses. */
+export const COMPONENT_LABELS: Record<string, string> = {
+  mustHaveCoverage: "Must-have requirements you meet",
+  niceToHaveCoverage: "Nice-to-have requirements you meet",
+  seniorityFit: "Seniority",
+  stackOverlap: "Skills in common",
+  domainMatch: "A field you prefer",
+  languageBonus: "A language you speak",
+  salaryFit: "Salary against your target",
+  transparency: "How much the posting discloses",
+  ghostRisk: "Signs the posting is live",
+  commuteDistance: "Distance from home",
+  officeTransit: "Transit at the office",
+};

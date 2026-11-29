@@ -38,6 +38,7 @@ from apps.notifications.models import (
 from apps.postings.extraction import CaptureExtraction, verify
 from apps.postings.models import CaptureSource, JobPosting, UserPosting
 from apps.profiles.models import Profile, SavedSearch, SearchMatch, Track, Watch
+from apps.ranking.models import PostingScore
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import TenantModel
 
@@ -243,6 +244,26 @@ def _watches(user: User, canary: str) -> None:
     # The company is shared; that this person follows it, and why, is theirs.
     company, _ = Company.objects.get_or_create(name="A company in the shared catalog")
     Watch.objects.create(company=company, note=canary)
+
+
+@seeds(PostingScore)
+def _posting_scores(user: User, canary: str) -> None:
+    # The posting is shared; what one person's ranking made of it is theirs.
+    posting, _ = JobPosting.objects.get_or_create(
+        source="greenhouse",
+        source_id="scored-by-every-tenant",
+        defaults={
+            "title": "A posting in the shared catalog",
+            "first_seen_at": timezone.now(),
+            "last_seen_at": timezone.now(),
+        },
+    )
+    PostingScore.objects.create(
+        posting=posting,
+        risks=[canary],
+        eliminations=[{"reason": canary}],
+        verdicts={"requirements": [{"quote": canary}]},
+    )
 
 
 def _channel() -> NotificationChannel:

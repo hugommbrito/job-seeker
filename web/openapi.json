@@ -1275,6 +1275,57 @@
         "title": "CloseIn",
         "type": "object"
       },
+      "CommuteSettings": {
+        "additionalProperties": false,
+        "description": "How a person values the way to an office. Straight-line and offline by design.",
+        "properties": {
+          "full_credit_km": {
+            "default": 5,
+            "maximum": 200,
+            "minimum": 0,
+            "title": "Full Credit Km",
+            "type": "number"
+          },
+          "hybrid_days": {
+            "default": 3,
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Hybrid Days",
+            "type": "integer"
+          },
+          "onsite_days": {
+            "default": 5,
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Onsite Days",
+            "type": "integer"
+          },
+          "transit_ladder": {
+            "items": {
+              "$ref": "#/components/schemas/TransitTier"
+            },
+            "maxItems": 8,
+            "title": "Transit Ladder",
+            "type": "array"
+          },
+          "unknown_office_credit": {
+            "default": 0.5,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Unknown Office Credit",
+            "type": "number"
+          },
+          "zero_at_km": {
+            "default": 30,
+            "exclusiveMinimum": 0,
+            "maximum": 500,
+            "title": "Zero At Km",
+            "type": "number"
+          }
+        },
+        "title": "CommuteSettings",
+        "type": "object"
+      },
       "CompanyByUrlIn": {
         "properties": {
           "name": {
@@ -2125,6 +2176,9 @@
             "title": "Onboarded",
             "type": "boolean"
           },
+          "soft": {
+            "$ref": "#/components/schemas/SoftSettings"
+          },
           "timezone": {
             "title": "Timezone",
             "type": "string"
@@ -2133,6 +2187,7 @@
         "required": [
           "timezone",
           "hard",
+          "soft",
           "notify",
           "home",
           "onboarded"
@@ -2182,6 +2237,16 @@
               }
             ],
             "title": "Onboarded"
+          },
+          "soft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SoftSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "timezone": {
             "anyOf": [
@@ -3103,6 +3168,76 @@
         "title": "SavedSearchesOut",
         "type": "object"
       },
+      "SoftSettings": {
+        "additionalProperties": false,
+        "description": "What a person prefers, as opposed to what rules a posting out. All of it has a default,\nso a profile written before this existed reads as the defaults.",
+        "properties": {
+          "commute": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommuteSettings"
+              }
+            ]
+          },
+          "extra_skills": {
+            "items": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Extra Skills",
+            "type": "array"
+          },
+          "judged_per_day": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Judged Per Day",
+            "type": "integer"
+          },
+          "languages": {
+            "items": {
+              "pattern": "^[A-Za-z]{2}$",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Languages",
+            "type": "array"
+          },
+          "preferred_domains": {
+            "items": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Preferred Domains",
+            "type": "array"
+          },
+          "salary_target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalaryFloor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weights": {
+            "additionalProperties": {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            "title": "Weights",
+            "type": "object"
+          }
+        },
+        "title": "SoftSettings",
+        "type": "object"
+      },
       "Source": {
         "enum": [
           "greenhouse",
@@ -3567,6 +3702,53 @@
           }
         },
         "title": "TrackPatch",
+        "type": "object"
+      },
+      "TransitTier": {
+        "additionalProperties": false,
+        "description": "One rung of the ladder an office's transit is judged on.\n\nAn office gets ``credit`` when a stop of one of ``modes`` is within ``full_within_m`` on\nfoot, less as the walk grows, and nothing from this rung beyond ``zero_at_m``.",
+        "properties": {
+          "credit": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Credit",
+            "type": "number"
+          },
+          "full_within_m": {
+            "default": 400,
+            "maximum": 5000,
+            "minimum": 0,
+            "title": "Full Within M",
+            "type": "number"
+          },
+          "modes": {
+            "items": {
+              "enum": [
+                "subway",
+                "light_rail",
+                "streetcar",
+                "bus"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Modes",
+            "type": "array"
+          },
+          "zero_at_m": {
+            "default": 900,
+            "exclusiveMinimum": 0,
+            "maximum": 10000,
+            "title": "Zero At M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "modes",
+          "credit"
+        ],
+        "title": "TransitTier",
         "type": "object"
       },
       "TriState": {

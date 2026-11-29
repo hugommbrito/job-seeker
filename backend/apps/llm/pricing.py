@@ -30,7 +30,22 @@ PRICES: dict[str, Price] = {
     ),
 }
 
+# Embedding models are priced on their input alone.
+EMBEDDING_PRICES: dict[str, Decimal] = {
+    "text-embedding-3-large": Decimal("0.13"),
+    "text-embedding-3-small": Decimal("0.02"),
+}
+
 MILLION = Decimal(1_000_000)
+
+
+def estimate_embedding(model: str, tokens: int) -> Decimal | None:
+    """What an embedding request cost; aliases are priced as EMBEDDING_PRICED_AS."""
+    name = model.rsplit("/", 1)[-1]
+    price = EMBEDDING_PRICES.get(name) or EMBEDDING_PRICES.get(settings.EMBEDDING_PRICED_AS)
+    if price is None:
+        return None
+    return (tokens * price / MILLION).quantize(Decimal("0.000001"))
 
 
 def price_for(model: str) -> Price | None:

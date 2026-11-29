@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from apps.llm.embeddings import Embedded, EmbeddingFailed
 from apps.llm.gateway import GatewayRequest, GatewayResult
 
 
@@ -41,3 +42,32 @@ class FakeBot:
 
     def updates(self, offset: int):
         return [update for update in self.inbox if update.update_id >= offset]
+
+
+@dataclass
+class FakeEmbedder:
+    """Vectors made from the words of a text, so that similar texts really are close.
+
+    Each of ``vocabulary`` is one axis; a text's vector counts how often each word occurs in
+    it, padded with zeros to ``dimensions``. Deterministic, and meaningful enough to test an
+    ordering with.
+    """
+
+    vocabulary: tuple[str, ...] = ("analyst", "engineer", "sql", "python", "manager", "nurse")
+    dimensions: int = 1536
+    fail_with: str | None = None
+    batches: list[list[str]] = field(default_factory=list)
+
+    def embed(self, texts: list[str]) -> Embedded:
+        self.batches.append(list(texts))
+        if self.fail_with:
+            raise EmbeddingFailed(self.fail_with)
+        vectors = []
+        for text in texts:
+            words = text.lower().split()
+            counted = [
+                float(sum(word.strip(".,") == term for word in words)) for term in self.vocabulary
+            ]
+            # Never the zero vector, which has no direction to compare.
+            vectors.append([*counted, 0.01, *([0.0] * (self.dimensions - len(counted) - 1))])
+        return Embedded(vectors=vectors, model="text-embedding-3-large", tokens=10 * len(texts))

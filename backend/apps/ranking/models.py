@@ -1,0 +1,93 @@
+"""What the ranking keeps: a posting's vector, shared; and each person's score for a posting.
+
+A score row exists for every posting a person can see, whatever happened to it. One that was
+ruled out says by which filter and on what fact; one that could not be judged says why. That
+row is the record that nothing was dropped in silence (project rule 2), and it holds everything
+needed to compute the score again without asking anyone anything.
+"""
+
+from __future__ import annotations
+
+from typing import ClassVar
+
+from django.db import models
+from pgvector.django import VectorField
+
+from apps.postings.models import JobPosting
+from apps.profiles.models import Track
+from apps.tenancy.models import CatalogModel, TenantModel
+
+
+class PostingEmbedding(CatalogModel):
+    """A posting's title and description as a vector. Shared: it is the same for everyone.
+
+    The model and the size are on the row, so that changing either leaves the old vectors
+    recognisable and replaceable instead of silently compared with new ones.
+    """
+
+    posting = models.ForeignKey(JobPosting, on_delete=models.CASCADE, related_name="embeddings")
+    model = models.CharField(max_length=100)
+    dimensions = models.PositiveIntegerField()
+    # The posting's text when it was embedded: a rewritten posting is embedded again.
+    content_hash = models.CharField(max_length=64)
+    embedding = VectorField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["posting", "dimensions"], name="posting_embedding_once_per_size"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"embedding of posting {self.posting_id}"
+
+
+class ScoreStage(models.TextChoices):
+    FILTERED = "filtered", "Filtered"
+    EMBEDDED = "embedded", "Compared with the tracks"
+    JUDGED = "judged", "Judged"
+
+
+class PostingScore(TenantModel):
+    posting = models.ForeignKey(JobPosting, on_delete=models.CASCADE, related_name="scores")
+    stage = models.CharField(max_length=12, choices=ScoreStage.choices, default=ScoreStage.FILTERED)
+    # Ruled out by a hard filter. The reasons, each with the values that decided it.
+    eliminated = models.BooleanField(default=False)
+    eliminations = models.JSONField(default=list, blank=True)
+    # Facts a filter needed and the posting did not state. They never rule anything out.
+    reviews = models.JSONField(default=list, blank=True)
+    # The track the posting is closest to, and how close, between -1 and 1.
+    track = models.ForeignKey(
+        Track, null=True, blank=True, on_delete=models.SET_NULL, related_name="scores"
+    )
+    similarity = models.FloatField(null=True, blank=True)
+    # Why there is no verdict: an outcome of apps.llm, "snippet", "over_cap", "no_tracks"...
+    # Empty when there is one, or when its turn has not come.
+    not_evaluated = models.CharField(max_length=32, blank=True, default="")
+    # The per-requirement verdicts after the checks in code, and the seniority verdict.
+    verdicts = models.JSONField(null=True, blank=True)
+    # Shown to the person, never scored.
+    risks = models.JSONField(default=list, blank=True)
+    # Each component's value between 0 and 1, or null when it had nothing to go on.
+    components = models.JSONField(default=dict, blank=True)
+    # The points each component gave the final score; they add up to it.
+    breakdown = models.JSONField(default=dict, blank=True)
+    score = models.FloatField(null=True, blank=True)
+    prompt_version = models.CharField(max_length=32, blank=True, default="")
+    judged_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["user", "posting"], name="posting_score_once"),
+            models.CheckConstraint(
+                condition=models.Q(stage__in=ScoreStage.values), name="posting_score_stage_valid"
+            ),
+        ]
+        indexes: ClassVar = [models.Index(fields=["user", "eliminated", "-score"])]
+
+    def __str__(self) -> str:
+        return f"score {self.pk} for posting {self.posting_id}"

@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import ClassVar
 
 from django.db import models
+from pgvector.django import VectorField
 
 from apps.tenancy.models import TenantModel
 
@@ -25,6 +26,14 @@ class Profile(TenantModel):
     # apps.profiles.settings.HardFilters and NotifySettings.
     hard = models.JSONField(default=dict, blank=True)
     notify = models.JSONField(default=dict, blank=True)
+    # apps.profiles.settings.SoftSettings: weights and preferences the ranking reads. Empty
+    # reads as the defaults, which is what every profile older than the ranking has.
+    # The default is the database's too (as for every column added to a live table): during a
+    # deploy the previous version is still running, knows nothing of this column, and must be
+    # able to insert a row without it.
+    soft = models.JSONField(
+        default=dict, blank=True, db_default=models.Value({}, models.JSONField())
+    )
     # Where the user commutes from: entered in the app only, never logged, never in a fixture.
     home_label = models.CharField(max_length=100, blank=True, default="")
     home_latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
@@ -48,6 +57,13 @@ class Track(TenantModel):
     filter_overrides = models.JSONField(default=dict, blank=True)
     active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # What the track is about, as a vector, for comparing with postings. With it: the model and
+    # size that produced it, so that a change of either is noticed and it is made again, and a
+    # hash of the text it was made from, so that an edited track is too.
+    embedding = VectorField(null=True, blank=True)
+    embedding_model = models.CharField(max_length=100, blank=True, default="", db_default="")
+    embedding_dimensions = models.PositiveIntegerField(null=True, blank=True)
+    embedding_text_hash = models.CharField(max_length=64, blank=True, default="", db_default="")
 
     def __str__(self) -> str:
         return f"track {self.pk}"

@@ -1237,6 +1237,39 @@ export interface components {
         CloseIn: {
             outcome: components["schemas"]["Outcome"];
         };
+        /**
+         * CommuteSettings
+         * @description How a person values the way to an office. Straight-line and offline by design.
+         */
+        CommuteSettings: {
+            /**
+             * Full Credit Km
+             * @default 5
+             */
+            full_credit_km: number;
+            /**
+             * Hybrid Days
+             * @default 3
+             */
+            hybrid_days: number;
+            /**
+             * Onsite Days
+             * @default 5
+             */
+            onsite_days: number;
+            /** Transit Ladder */
+            transit_ladder?: components["schemas"]["TransitTier"][];
+            /**
+             * Unknown Office Credit
+             * @default 0.5
+             */
+            unknown_office_credit: number;
+            /**
+             * Zero At Km
+             * @default 30
+             */
+            zero_at_km: number;
+        };
         /** CompanyByUrlIn */
         CompanyByUrlIn: {
             /** Name */
@@ -1573,6 +1606,7 @@ export interface components {
             notify: components["schemas"]["NotifySettings"];
             /** Onboarded */
             onboarded: boolean;
+            soft: components["schemas"]["SoftSettings"];
             /** Timezone */
             timezone: string;
         };
@@ -1583,6 +1617,7 @@ export interface components {
             notify?: components["schemas"]["NotifySettings"] | null;
             /** Onboarded */
             onboarded?: boolean | null;
+            soft?: components["schemas"]["SoftSettings"] | null;
             /** Timezone */
             timezone?: string | null;
         };
@@ -1930,6 +1965,30 @@ export interface components {
             searches: components["schemas"]["SavedSearchOut"][];
         };
         /**
+         * SoftSettings
+         * @description What a person prefers, as opposed to what rules a posting out. All of it has a default,
+         *     so a profile written before this existed reads as the defaults.
+         */
+        SoftSettings: {
+            commute?: components["schemas"]["CommuteSettings"];
+            /** Extra Skills */
+            extra_skills?: string[];
+            /**
+             * Judged Per Day
+             * @default 20
+             */
+            judged_per_day: number;
+            /** Languages */
+            languages?: string[];
+            /** Preferred Domains */
+            preferred_domains?: string[];
+            salary_target?: components["schemas"]["SalaryFloor"] | null;
+            /** Weights */
+            weights?: {
+                [key: string]: number;
+            };
+        };
+        /**
          * Source
          * @enum {string}
          */
@@ -2061,6 +2120,29 @@ export interface components {
             summary?: string | null;
             /** Target Titles */
             target_titles?: string[] | null;
+        };
+        /**
+         * TransitTier
+         * @description One rung of the ladder an office's transit is judged on.
+         *
+         *     An office gets ``credit`` when a stop of one of ``modes`` is within ``full_within_m`` on
+         *     foot, less as the walk grows, and nothing from this rung beyond ``zero_at_m``.
+         */
+        TransitTier: {
+            /** Credit */
+            credit: number;
+            /**
+             * Full Within M
+             * @default 400
+             */
+            full_within_m: number;
+            /** Modes */
+            modes: ("subway" | "light_rail" | "streetcar" | "bus")[];
+            /**
+             * Zero At M
+             * @default 900
+             */
+            zero_at_m: number;
         };
         /**
          * TriState

@@ -94,6 +94,8 @@ services:
       LLM_GATEWAY_KEY: ${LLM_GATEWAY_KEY:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+      # 1 once the gateway has the `embedder` alias and the worker's key may call it.
+      EMBEDDINGS_ENABLED: ${EMBEDDINGS_ENABLED:-0}
       # "nominatim" places offices' addresses through OpenStreetMap's geocoder; empty asks
       # nobody, and offices are placed by hand in the admin. Never used for anyone's home.
       GEOCODER: ${GEOCODER:-}
