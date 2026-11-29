@@ -783,3 +783,50 @@ docker exec -i $(docker ps -qf name=worker-) entrypoint manage eval_ranking --se
 with a decision for the candidate: the current model stays unless every interval excludes a
 drop larger than the threshold
 ([ADR 0024](../adr/0024-calibration-labels-frozen-sets-and-the-evaluation.md)).
+
+### 9.12 Email and browser notifications (need a mail account and a key pair)
+
+Two more channels beside Telegram. Each is off until its variables are set, and a notification
+waits for a channel that cannot send yet. The commit carries a migration that changes no
+table: it only records two new kinds of channel.
+
+| Variable | Value |
+| --- | --- |
+| `SMTP_HOST` | The mail server to send through, such as `smtp.example.org`. Empty: no email |
+| `SMTP_PORT` | `587` by default. `465` together with `SMTP_SSL` |
+| `SMTP_USER` | The account's login |
+| `SMTP_PASSWORD` | Its password, or an app password where the provider has them |
+| `SMTP_SSL` | `1` only for a server that wants TLS from the first byte (port 465). Otherwise STARTTLS is used |
+| `EMAIL_FROM` | The sender's address. Defaults to `SMTP_USER` |
+| `VAPID_PUBLIC_KEY` | The public half of the pair made below. Empty: no browser notifications |
+| `VAPID_PRIVATE_KEY` | The private half |
+| `VAPID_SUBJECT` | `mailto:` and an address a push service may write to about this server |
+
+**Email.**
+
+1. Set the `SMTP_` variables and redeploy.
+2. **Verify**: **Settings → Email → Turn email on**, then **Send a test**. It arrives at the
+   address you sign in with, outside quiet hours, as plain text.
+3. **Verify** a wrong password is visible: in **Operations**, `notifications.deliver` shows
+   `failed` or `waiting` above zero, and the notification is still in the app.
+
+**Browser notifications.**
+
+1. Make the key pair. It prints the two variables to set, and stores nothing:
+
+   ```sh
+   docker exec $(docker ps -qf name=worker-) entrypoint manage vapid_key
+   ```
+
+2. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`, and redeploy. Keep the pair:
+   a new one means every browser has to turn notifications on again.
+3. **Verify**: **Settings → This browser → Turn on in this browser**. The browser asks for
+   permission; then **Send a test** shows a notification, and pressing it opens the app. On an
+   iPhone or iPad the app has to be added to the Home Screen first and opened from there.
+4. **Verify** the pair is one: in **Operations**, the counts of `notifications.deliver` do not
+   show `webpush_misconfigured`. If they do, the two keys are not the two halves of one pair,
+   or one is missing.
+
+A browser's subscription names the address pushes are sent to. Only addresses on the push
+services of Chrome, Firefox, Safari and Edge are accepted
+([ADR 0025](../adr/0025-email-and-browser-notifications.md)).

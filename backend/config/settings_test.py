@@ -23,3 +23,6 @@ from config.settings import *  # noqa: F403
 # tests never run it. The admin's templates name static files, so they need a storage that
 # answers without one.
 STORAGES = {"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}
+
+# Mail needs no line here: Django's test set-up swaps every mailer for one that keeps messages
+# in memory (django.core.mail.outbox), so no test reaches a mail server.

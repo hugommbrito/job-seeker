@@ -299,6 +299,48 @@ TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME", "")
 # The public address of the app, for links in pushed messages. Empty sends no link.
 APP_BASE_URL = env("APP_BASE_URL", "")
 
+# Email as a channel, through the SMTP server the instance is given. Off until SMTP_HOST is set.
+# Only the worker sends, and only it is given the password (SMTP_PASSWORD, or the file
+# SMTP_PASSWORD_FILE names).
+SMTP_HOST = env("SMTP_HOST", "")
+SMTP_PORT = int(env("SMTP_PORT", "587"))
+SMTP_USER = env("SMTP_USER", "")
+# STARTTLS on the submission port is what nearly every provider offers. Port 465 wants TLS from
+# the first byte instead (SMTP_SSL=1); the two exclude each other.
+SMTP_SSL = env_bool("SMTP_SSL")
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": SMTP_HOST or "localhost",
+            "port": SMTP_PORT,
+            "username": SMTP_USER,
+            "password": env("SMTP_PASSWORD", ""),
+            "use_tls": not SMTP_SSL,
+            "use_ssl": SMTP_SSL,
+            # A send that hangs must not hold the worker: it is retried on the next run.
+            "timeout": 20,
+        },
+    }
+}
+DEFAULT_FROM_EMAIL = env("EMAIL_FROM", "") or SMTP_USER or "job-seeker@localhost"
+
+# Web push. The public key is what browsers subscribe with, so the api needs it; the private
+# key signs each push, and only the worker has it (VAPID_PRIVATE_KEY, or the file
+# VAPID_PRIVATE_KEY_FILE names). `manage.py vapid_key` makes a pair. Off until both are set.
+VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", "").strip()
+# Who a push service may write to about this server: "mailto:" and an address, or an https
+# address. Push services require one.
+VAPID_SUBJECT = env("VAPID_SUBJECT", "").strip()
+# The push services a subscription may name. A browser supplies the address a push is sent
+# to; anything outside these is refused (project rule 6).
+WEBPUSH_SERVICES = [
+    "fcm.googleapis.com",
+    "updates.push.services.mozilla.com",
+    "push.apple.com",
+    "notify.windows.com",
+]
+
 # Every outbound request names the app (project rule 7). Add a contact address at deploy time.
 # Empty counts as unset: the compose file passes the variable through even when nobody set it,
 # and an empty User-Agent would name nobody.

@@ -140,6 +140,11 @@ def test_the_expected_decisions():
         "POST api/channels/telegram/link": DemoAccess.DENIED,
         "DELETE api/channels/telegram": DemoAccess.DENIED,
         "POST api/channels/telegram/test": DemoAccess.DENIED,
+        "PUT api/channels/email": DemoAccess.DENIED,
+        "POST api/channels/webpush/subscriptions": DemoAccess.DENIED,
+        "POST api/channels/webpush/unsubscribe": DemoAccess.DENIED,
+        "DELETE api/channels/webpush": DemoAccess.DENIED,
+        "POST api/channels/test": DemoAccess.DENIED,
         "GET api/operations": DemoAccess.DENIED,
         "* ^(?!api/|static/).*$": DemoAccess.READABLE,
     }

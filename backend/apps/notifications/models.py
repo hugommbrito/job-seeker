@@ -18,6 +18,10 @@ from apps.tenancy.models import CatalogModel, TenantModel
 
 class ChannelKind(models.TextChoices):
     TELEGRAM = "telegram", "Telegram"
+    # To the address the person signs in with. Nothing to link: on or off.
+    EMAIL = "email", "Email"
+    # To browsers that subscribed: {"subscriptions": [{"endpoint", "keys": {...}}]}.
+    WEBPUSH = "webpush", "Browser notifications"
 
 
 class NotificationChannel(TenantModel):

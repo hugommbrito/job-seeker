@@ -45,6 +45,43 @@ class FakeBot:
 
 
 @dataclass
+class FakeMailer:
+    """A mail server that records what it would send."""
+
+    sent: list[tuple[str, str, str]] = field(default_factory=list)
+    fail_with: str | None = None
+
+    def send(self, to: str, subject: str, body: str):
+        from apps.notifications.telegram import SendResult
+
+        if self.fail_with:
+            return SendResult(False, self.fail_with)
+        self.sent.append((to, subject, body))
+        return SendResult(True)
+
+
+@dataclass
+class FakePusher:
+    """A push service that records what it would send, and can say a browser is gone."""
+
+    sent: list[tuple[str, dict]] = field(default_factory=list)
+    gone: set[str] = field(default_factory=set)
+    fail_with: str | None = None
+
+    def send(self, subscription: dict, payload: bytes):
+        import json
+
+        from apps.notifications.telegram import SendResult
+
+        if subscription["endpoint"] in self.gone:
+            return SendResult(False, "gone")
+        if self.fail_with:
+            return SendResult(False, self.fail_with)
+        self.sent.append((subscription["endpoint"], json.loads(payload)))
+        return SendResult(True)
+
+
+@dataclass
 class FakeEmbedder:
     """Vectors made from the words of a text, so that similar texts really are close.
 

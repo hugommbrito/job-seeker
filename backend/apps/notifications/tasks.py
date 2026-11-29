@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+import logging
+
 from celery import shared_task
 
 from apps.notifications import reminders, service
+from apps.notifications.email import get_mailer
+from apps.notifications.service import Senders
 from apps.notifications.telegram import get_bot
+from apps.notifications.webpush import Misconfigured, get_pusher
 from apps.operations.runs import recorded
 from apps.profiles.clock import user_today
 from apps.profiles.models import Profile
 from apps.profiles.settings import NotifySettings, read
 from apps.tenancy.context import tenant_context
+
+logger = logging.getLogger(__name__)
 
 
 @shared_task(name="notifications.poll_telegram")
@@ -23,19 +30,32 @@ def poll_telegram() -> None:
         counts.update(service.poll_telegram(bot))
 
 
+def senders(counts: dict[str, int] | None = None) -> Senders:
+    """Whatever this server can push with. A key pair set up wrongly is not "off": it is said,
+    in the run's counts and in the log, and the other channels carry on."""
+    try:
+        pusher = get_pusher()
+    except Misconfigured as error:
+        pusher = None
+        logger.error("web push is set up wrongly: %s", error)
+        if counts is not None:
+            counts["webpush_misconfigured"] = 1
+    return Senders(bot=get_bot(), mailer=get_mailer(), pusher=pusher)
+
+
 @shared_task(name="notifications.deliver")
 def deliver() -> None:
     with recorded("notifications.deliver") as counts:
-        bot = get_bot()
+        available = senders(counts)
         for user_id in service.recipients():
-            for name, value in service.deliver_pending(user_id, bot).items():
+            for name, value in service.deliver_pending(user_id, available).items():
                 counts[name] = counts.get(name, 0) + value
 
 
 @shared_task(name="notifications.deliver_user")
 def deliver_user(user_id: int) -> None:
     """Push one user's waiting deliveries now, instead of at the next scheduled run."""
-    service.deliver_pending(user_id, get_bot())
+    service.deliver_pending(user_id, senders())
 
 
 @shared_task(name="notifications.scan_reminders")
@@ -43,7 +63,7 @@ def scan_reminders() -> None:
     """Create every due reminder, then push them, one user at a time."""
     with recorded("notifications.scan_reminders") as counts:
         counts.update({"users": 0, "reminders": 0, "sent": 0})
-        bot = get_bot()
+        available = senders(counts)
         for user_id in service.recipients():
             with tenant_context(user_id):
                 profile = Profile.objects.filter(user_id=user_id).first()
@@ -52,5 +72,5 @@ def scan_reminders() -> None:
                 )
                 counts["reminders"] += reminders.create_due(user_today(), preferences)
             # Outside the tenant context: delivery calls the bot.
-            counts["sent"] += service.deliver_pending(user_id, bot)["sent"]
+            counts["sent"] += service.deliver_pending(user_id, available)["sent"]
             counts["users"] += 1

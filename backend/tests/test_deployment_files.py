@@ -111,3 +111,13 @@ def test_the_image_carries_the_made_up_sets_the_runbook_runs():
     for path in named:
         assert (ROOT / path).is_file(), path
     assert "evals/" not in (ROOT / ".dockerignore").read_text()
+
+
+def test_the_client_registers_the_service_worker_where_the_build_puts_it():
+    # A file in web/public is served from the root of the site, which is the only place a
+    # service worker may control the whole app from. The client names that path in a string.
+    assert (ROOT / "web" / "public" / "sw.js").is_file()
+    assert 'const WORKER = "/sw.js";' in (ROOT / "web" / "src" / "lib" / "push.ts").read_text()
+    # The page's own policy lets a worker load from the same origin and from nowhere else.
+    assert settings.SECURE_CSP["default-src"] == ["'self'"]
+    assert "worker-src" not in settings.SECURE_CSP

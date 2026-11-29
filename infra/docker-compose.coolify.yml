@@ -34,6 +34,17 @@ x-django-env: &django-env
   APP_BASE_URL: ${APP_BASE_URL:-}
   # Adzuna's application id: not a secret, and how the api knows saved searches can run.
   ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
+  # Email as a channel: the mail server to send through. Not secrets; the password is the
+  # worker's. An empty SMTP_HOST leaves email off.
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_SSL: ${SMTP_SSL:-0}
+  EMAIL_FROM: ${EMAIL_FROM:-}
+  # Browser notifications: the public half of the key pair, which browsers subscribe with, and
+  # who a push service may write to about this server. Empty leaves them off.
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-}
 
 services:
   migrate:
@@ -94,6 +105,8 @@ services:
       LLM_GATEWAY_KEY: ${LLM_GATEWAY_KEY:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       # 1 once the gateway has the `embedder` alias and the worker's key may call it.
       EMBEDDINGS_ENABLED: ${EMBEDDINGS_ENABLED:-0}
       # "nominatim" places offices' addresses through OpenStreetMap's geocoder; empty asks

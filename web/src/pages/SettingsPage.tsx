@@ -9,6 +9,8 @@ import {
   TimezoneSection,
   TracksSection,
 } from "@/components/settings/Sections";
+import { EmailSection } from "@/components/settings/EmailSection";
+import { PushSection } from "@/components/settings/PushSection";
 import { RankingSection } from "@/components/settings/RankingSection";
 import { SearchesSection } from "@/components/settings/SearchesSection";
 import { TelegramSection } from "@/components/settings/TelegramSection";
@@ -58,8 +60,14 @@ export function SettingsPage() {
       <Section title="Notifications">
         <NotificationsSection profile={profile.data} />
       </Section>
-      <Section title="Phone">
+      <Section title="Telegram">
         <TelegramSection />
+      </Section>
+      <Section title="Email">
+        <EmailSection />
+      </Section>
+      <Section title="This browser">
+        <PushSection />
       </Section>
       <Section title="Home">
         <HomeSection profile={profile.data} />

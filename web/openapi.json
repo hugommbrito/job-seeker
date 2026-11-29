@@ -1253,12 +1253,20 @@
       },
       "ChannelsOut": {
         "properties": {
+          "email": {
+            "$ref": "#/components/schemas/EmailOut"
+          },
           "telegram": {
             "$ref": "#/components/schemas/TelegramOut"
+          },
+          "webpush": {
+            "$ref": "#/components/schemas/WebPushOut"
           }
         },
         "required": [
-          "telegram"
+          "telegram",
+          "email",
+          "webpush"
         ],
         "title": "ChannelsOut",
         "type": "object"
@@ -1620,6 +1628,24 @@
         "title": "DocumentOut",
         "type": "object"
       },
+      "EmailOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available",
+          "enabled"
+        ],
+        "title": "EmailOut",
+        "type": "object"
+      },
       "EmploymentType": {
         "enum": [
           "full_time",
@@ -1631,6 +1657,21 @@
         ],
         "title": "EmploymentType",
         "type": "string"
+      },
+      "EndpointIn": {
+        "properties": {
+          "endpoint": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
+        "title": "EndpointIn",
+        "type": "object"
       },
       "ErrorOut": {
         "properties": {
@@ -4253,6 +4294,61 @@
         "title": "Stratum",
         "type": "string"
       },
+      "SubscriptionIn": {
+        "description": "What a browser's `PushSubscription.toJSON()` gives.",
+        "properties": {
+          "endpoint": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/SubscriptionKeys"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "SubscriptionIn",
+        "type": "object"
+      },
+      "SubscriptionKeys": {
+        "properties": {
+          "auth": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Auth",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "SubscriptionKeys",
+        "type": "object"
+      },
+      "SwitchIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "SwitchIn",
+        "type": "object"
+      },
       "TaskStatus": {
         "properties": {
           "failures_last_day": {
@@ -4751,6 +4847,34 @@
           "note"
         ],
         "title": "WatchPatch",
+        "type": "object"
+      },
+      "WebPushOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "public_key": {
+            "title": "Public Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "public_key",
+          "enabled",
+          "devices"
+        ],
+        "title": "WebPushOut",
         "type": "object"
       },
       "WorkplaceType": {
@@ -6114,6 +6238,36 @@
         ]
       }
     },
+    "/api/channels/email": {
+      "put": {
+        "operationId": "apps_notifications_api_switch_email",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Switch Email",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/api/channels/telegram": {
       "delete": {
         "operationId": "apps_notifications_api_unlink_telegram",
@@ -6183,6 +6337,114 @@
           }
         ],
         "summary": "Test Telegram",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/channels/test": {
+      "post": {
+        "description": "One test message to every channel that is on.",
+        "operationId": "apps_notifications_api_test_channels",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Test Channels",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/channels/webpush": {
+      "delete": {
+        "operationId": "apps_notifications_api_unsubscribe_everywhere",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Unsubscribe Everywhere",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/channels/webpush/subscriptions": {
+      "post": {
+        "operationId": "apps_notifications_api_subscribe_browser",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Subscribe Browser",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/channels/webpush/unsubscribe": {
+      "post": {
+        "operationId": "apps_notifications_api_unsubscribe_browser",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Unsubscribe Browser",
         "tags": [
           "notifications"
         ]

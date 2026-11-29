@@ -87,3 +87,55 @@ export function useTestTelegram() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
   });
 }
+
+export function useSwitchEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const { error, response } = await api.PUT("/api/channels/email", { body: { enabled } });
+      if (!response.ok) fail(response, error, "Could not change the email setting.");
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: CHANNELS_KEY }),
+  });
+}
+
+export type BrowserSubscription = components["schemas"]["SubscriptionIn"];
+
+export function useSubscribeBrowser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (subscription: BrowserSubscription) => {
+      const { error, response } = await api.POST("/api/channels/webpush/subscriptions", {
+        body: subscription,
+      });
+      if (!response.ok) fail(response, error, "Could not turn notifications on.");
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: CHANNELS_KEY }),
+  });
+}
+
+export function useUnsubscribeBrowser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (endpoint: string) => {
+      const { error, response } = await api.POST("/api/channels/webpush/unsubscribe", {
+        body: { endpoint },
+      });
+      if (!response.ok) fail(response, error, "Could not turn notifications off.");
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: CHANNELS_KEY }),
+  });
+}
+
+/** One test message to every channel that is on. */
+export function useTestChannels() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error, response } = await api.POST("/api/channels/test");
+      if (!data) fail(response, error, "Could not send a test.");
+      return data;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+  });
+}
