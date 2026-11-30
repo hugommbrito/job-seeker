@@ -152,8 +152,14 @@ function AddFromBoard() {
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="company-name">Its name</Label>
-        <Input id="company-name" maxLength={200} value={name} onChange={(event) => setName(event.target.value)} />
+        <Label htmlFor="company-name">The company's name</Label>
+        <Input
+          id="company-name"
+          maxLength={200}
+          placeholder="As the company writes it"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
       </div>
       <p className="text-xs text-muted-foreground sm:col-span-3">
         Boards on Greenhouse, Lever and Ashby can be read. The company is added for everyone here,

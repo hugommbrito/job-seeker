@@ -70,6 +70,8 @@ describe("CompaniesPage", () => {
     // The one already followed offers nothing to press.
     expect(screen.queryByRole("button", { name: "Follow Example Labs" })).not.toBeInTheDocument();
 
+    // Named for the company: beside the board's address, "its name" was read as the board's.
+    expect(screen.getByLabelText("The company's name")).toHaveAttribute("placeholder", "As the company writes it");
     await user.type(screen.getByLabelText(/Address of its job board/), "https://jobs.lever.co/exampleretail");
     await user.click(screen.getByRole("button", { name: "Add and follow" }));
     const added = requests.find((r) => r.method === "POST" && r.url.endsWith("/api/companies"));

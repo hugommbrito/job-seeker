@@ -545,7 +545,10 @@ named in `DJANGO_ADMIN_HOSTS`, which the public proxy never forwards
 4. **Verify** that the public site has no admin: `https://jobs.example.org/admin/` shows the web
    app's own "Nothing here", never a sign-in form.
 
-**Filling the catalog.** Three ways, none of which makes anybody follow anything:
+**Filling the catalog.** Three ways, none of which makes anybody follow anything. Give each
+company its name as the company writes it: a saved search's result is attached to a company
+by that name, compared exactly once case, punctuation and legal form are set aside, so
+"Example Corp" does not match "ExampleCorp". A name is corrected in the admin.
 
 - In the admin, **Companies → Add**, with the board's system and its name on that system (the
   last part of the board's address), and each office's street address and coordinates.
