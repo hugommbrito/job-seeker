@@ -134,6 +134,89 @@ export interface paths {
         patch: operations["apps_applications_api_update_contact"];
         trace?: never;
     };
+    "/api/applications/{application_id}/cv-builds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Builds */
+        get: operations["apps_cv_api_list_builds"];
+        put?: never;
+        /**
+         * Start Build
+         * @description Choose the bank's bullets for this posting and ask for a rewrite of each.
+         */
+        post: operations["apps_cv_api_start_build"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application_id}/cv-builds/{build_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Build */
+        get: operations["apps_cv_api_get_build"];
+        put?: never;
+        post?: never;
+        /**
+         * Discard Build
+         * @description Remove a build. A PDF it filed stays with the application's documents.
+         */
+        delete: operations["apps_cv_api_discard_build"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Build
+         * @description Adjust what this one CV says above the experience. The person's own words.
+         */
+        patch: operations["apps_cv_api_change_build"];
+        trace?: never;
+    };
+    "/api/applications/{application_id}/cv-builds/{build_id}/lines/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Decide Line */
+        put: operations["apps_cv_api_decide_line"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application_id}/cv-builds/{build_id}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render
+         * @description Make the PDF, once every line is decided. The worker lays it out and checks it.
+         */
+        post: operations["apps_cv_api_render"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications/{application_id}/documents": {
         parameters: {
             query?: never;
@@ -600,6 +683,24 @@ export interface paths {
          * @description Follow the company whose board is at this address, adding it to the catalog if new.
          */
         post: operations["apps_profiles_watchlist_add_company"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cv/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Details */
+        get: operations["apps_cv_api_get_details"];
+        /** Put Details */
+        put: operations["apps_cv_api_put_details"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1552,6 +1653,11 @@ export interface components {
             saved_at: string | null;
             status: components["schemas"]["ImportStatus"];
         };
+        /**
+         * BuildStatus
+         * @enum {string}
+         */
+        BuildStatus: "drafting" | "review" | "rendering" | "final";
         /** BulletFields */
         BulletFields: {
             evidence_level: components["schemas"]["EvidenceLevel"];
@@ -1834,6 +1940,165 @@ export interface components {
             profile_url?: string | null;
             /** Role */
             role?: string | null;
+        };
+        /** CvBuildIn */
+        CvBuildIn: {
+            /** Language */
+            language?: ("en-CA" | "fr-CA") | null;
+        };
+        /** CvBuildOut */
+        CvBuildOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Document Id */
+            document_id: number | null;
+            /** Finalised At */
+            finalised_at: string | null;
+            header: components["schemas"]["Details"];
+            /** Id */
+            id: number;
+            /** Language */
+            language: string;
+            /** Lines */
+            lines: components["schemas"]["CvLineOut"][];
+            /** Pages */
+            pages: number | null;
+            /** Render Problems */
+            render_problems: string[];
+            /** Rewrite Outcome */
+            rewrite_outcome: string;
+            status: components["schemas"]["BuildStatus"];
+            /** Track Name */
+            track_name: string;
+            /** Undecided */
+            undecided: number;
+        };
+        /** CvBuildPatch */
+        CvBuildPatch: {
+            header: components["schemas"]["Details"];
+        };
+        /** CvBuildSummaryOut */
+        CvBuildSummaryOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Document Id */
+            document_id: number | null;
+            /** Finalised At */
+            finalised_at: string | null;
+            /** Id */
+            id: number;
+            /** Language */
+            language: string;
+            /** Pages */
+            pages: number | null;
+            status: components["schemas"]["BuildStatus"];
+            /** Track Name */
+            track_name: string;
+            /** Undecided */
+            undecided: number;
+        };
+        /** CvDecisionIn */
+        CvDecisionIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "rewrite" | "original" | "drop";
+        };
+        /** CvDiffPart */
+        CvDiffPart: {
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "same" | "added" | "removed";
+            /** Text */
+            text: string;
+        };
+        /** CvLineOut */
+        CvLineOut: {
+            decision: components["schemas"]["Decision"];
+            /** Diff */
+            diff: components["schemas"]["CvDiffPart"][];
+            /** Dropped */
+            dropped: boolean;
+            /** Evidence Level */
+            evidence_level: string;
+            /** Id */
+            id: number;
+            /** May Rewrite */
+            may_rewrite: boolean;
+            /** Priority */
+            priority: number;
+            /** Problems */
+            problems: string[];
+            /** Proposed */
+            proposed: string;
+            /** Requirement Ids */
+            requirement_ids: string[];
+            /** Role */
+            role: string;
+            /** Role Id */
+            role_id: number;
+            /** Sources */
+            sources: components["schemas"]["CvSourceOut"][];
+        };
+        /** CvSourceOut */
+        CvSourceOut: {
+            /** Evidence Level */
+            evidence_level: string;
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
+        };
+        /**
+         * Decision
+         * @enum {string}
+         */
+        Decision: "pending" | "rewrite" | "original" | "drop";
+        /** Details */
+        Details: {
+            /**
+             * Email
+             * @default
+             */
+            email: string;
+            /**
+             * Headline
+             * @default
+             */
+            headline: string;
+            /** Languages */
+            languages?: string[];
+            /** Links */
+            links?: string[];
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
         };
         /**
          * DocumentKind
@@ -3361,6 +3626,176 @@ export interface operations {
             };
         };
     };
+    apps_cv_api_list_builds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvBuildSummaryOut"][];
+                };
+            };
+        };
+    };
+    apps_cv_api_start_build: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvBuildIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvBuildOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_get_build: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                build_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvBuildOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_discard_build: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                build_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_cv_api_change_build: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                build_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvBuildPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvBuildOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_decide_line: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                build_id: number;
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvBuildOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_render: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                build_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvBuildOut"];
+                };
+            };
+        };
+    };
     apps_documents_api_upload_document: {
         parameters: {
             query?: never;
@@ -4100,6 +4535,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WatchOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_get_details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Details"];
+                };
+            };
+        };
+    };
+    apps_cv_api_put_details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Details"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Details"];
                 };
             };
         };

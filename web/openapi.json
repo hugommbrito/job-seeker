@@ -1088,6 +1088,16 @@
         "title": "BankImportSummary",
         "type": "object"
       },
+      "BuildStatus": {
+        "enum": [
+          "drafting",
+          "review",
+          "rendering",
+          "final"
+        ],
+        "title": "BuildStatus",
+        "type": "string"
+      },
       "BulletFields": {
         "additionalProperties": false,
         "properties": {
@@ -1879,6 +1889,433 @@
           }
         },
         "title": "ContactPatch",
+        "type": "object"
+      },
+      "CvBuildIn": {
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en-CA",
+                  "fr-CA"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          }
+        },
+        "title": "CvBuildIn",
+        "type": "object"
+      },
+      "CvBuildOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "finalised_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalised At"
+          },
+          "header": {
+            "$ref": "#/components/schemas/Details"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CvLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "render_problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Render Problems",
+            "type": "array"
+          },
+          "rewrite_outcome": {
+            "title": "Rewrite Outcome",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BuildStatus"
+          },
+          "track_name": {
+            "title": "Track Name",
+            "type": "string"
+          },
+          "undecided": {
+            "title": "Undecided",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "language",
+          "track_name",
+          "undecided",
+          "pages",
+          "document_id",
+          "created_at",
+          "finalised_at",
+          "header",
+          "rewrite_outcome",
+          "render_problems",
+          "lines"
+        ],
+        "title": "CvBuildOut",
+        "type": "object"
+      },
+      "CvBuildPatch": {
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/Details"
+          }
+        },
+        "required": [
+          "header"
+        ],
+        "title": "CvBuildPatch",
+        "type": "object"
+      },
+      "CvBuildSummaryOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "finalised_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalised At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BuildStatus"
+          },
+          "track_name": {
+            "title": "Track Name",
+            "type": "string"
+          },
+          "undecided": {
+            "title": "Undecided",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "language",
+          "track_name",
+          "undecided",
+          "pages",
+          "document_id",
+          "created_at",
+          "finalised_at"
+        ],
+        "title": "CvBuildSummaryOut",
+        "type": "object"
+      },
+      "CvDecisionIn": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "rewrite",
+              "original",
+              "drop"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "CvDecisionIn",
+        "type": "object"
+      },
+      "CvDiffPart": {
+        "properties": {
+          "op": {
+            "enum": [
+              "same",
+              "added",
+              "removed"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "text"
+        ],
+        "title": "CvDiffPart",
+        "type": "object"
+      },
+      "CvLineOut": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "diff": {
+            "items": {
+              "$ref": "#/components/schemas/CvDiffPart"
+            },
+            "title": "Diff",
+            "type": "array"
+          },
+          "dropped": {
+            "title": "Dropped",
+            "type": "boolean"
+          },
+          "evidence_level": {
+            "title": "Evidence Level",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "may_rewrite": {
+            "title": "May Rewrite",
+            "type": "boolean"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "proposed": {
+            "title": "Proposed",
+            "type": "string"
+          },
+          "requirement_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Requirement Ids",
+            "type": "array"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "role_id": {
+            "title": "Role Id",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CvSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "role_id",
+          "role",
+          "sources",
+          "evidence_level",
+          "proposed",
+          "problems",
+          "requirement_ids",
+          "decision",
+          "diff",
+          "may_rewrite",
+          "priority",
+          "dropped"
+        ],
+        "title": "CvLineOut",
+        "type": "object"
+      },
+      "CvSourceOut": {
+        "properties": {
+          "evidence_level": {
+            "title": "Evidence Level",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "evidence_level"
+        ],
+        "title": "CvSourceOut",
+        "type": "object"
+      },
+      "Decision": {
+        "enum": [
+          "pending",
+          "rewrite",
+          "original",
+          "drop"
+        ],
+        "title": "Decision",
+        "type": "string"
+      },
+      "Details": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Email",
+            "type": "string"
+          },
+          "headline": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Headline",
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Languages",
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Links",
+            "type": "array"
+          },
+          "location": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Location",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Phone",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "maxLength": 1200,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "title": "Details",
         "type": "object"
       },
       "DocumentKind": {
@@ -5842,6 +6279,344 @@
         ]
       }
     },
+    "/api/applications/{application_id}/cv-builds": {
+      "get": {
+        "operationId": "apps_cv_api_list_builds",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CvBuildSummaryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Builds",
+        "tags": [
+          "application help"
+        ]
+      },
+      "post": {
+        "description": "Choose the bank's bullets for this posting and ask for a rewrite of each.",
+        "operationId": "apps_cv_api_start_build",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvBuildIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvBuildOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Start Build",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/cv-builds/{build_id}": {
+      "delete": {
+        "description": "Remove a build. A PDF it filed stays with the application's documents.",
+        "operationId": "apps_cv_api_discard_build",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "title": "Build Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Discard Build",
+        "tags": [
+          "application help"
+        ]
+      },
+      "get": {
+        "operationId": "apps_cv_api_get_build",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "title": "Build Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvBuildOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Build",
+        "tags": [
+          "application help"
+        ]
+      },
+      "patch": {
+        "description": "Adjust what this one CV says above the experience. The person's own words.",
+        "operationId": "apps_cv_api_change_build",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "title": "Build Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvBuildPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvBuildOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Change Build",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/cv-builds/{build_id}/lines/{line_id}": {
+      "put": {
+        "operationId": "apps_cv_api_decide_line",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "title": "Build Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvBuildOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Decide Line",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/cv-builds/{build_id}/render": {
+      "post": {
+        "description": "Make the PDF, once every line is decided. The worker lays it out and checks it.",
+        "operationId": "apps_cv_api_render",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "title": "Build Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvBuildOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Render",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
     "/api/applications/{application_id}/documents": {
       "post": {
         "operationId": "apps_documents_api_upload_document",
@@ -6959,6 +7734,68 @@
         "summary": "Add Company",
         "tags": [
           "discovery"
+        ]
+      }
+    },
+    "/api/cv/details": {
+      "get": {
+        "operationId": "apps_cv_api_get_details",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Details"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Details",
+        "tags": [
+          "application help"
+        ]
+      },
+      "put": {
+        "operationId": "apps_cv_api_put_details",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Details"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Details"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Put Details",
+        "tags": [
+          "application help"
         ]
       }
     },

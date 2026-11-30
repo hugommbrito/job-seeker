@@ -19,7 +19,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.applications.models import Application, ApplicationEvent, Contact, EventKind
 from apps.companies.models import Company
-from apps.cv.models import AnalysisStatus, PostingAnalysis
+from apps.cv.models import AnalysisStatus, BuildStatus, CvBuild, CvDetails, CvLine, PostingAnalysis
 from apps.documents.models import Document, DocumentBlob
 from apps.documents.store import document_store
 from apps.experience.models import (
@@ -136,6 +136,51 @@ def _posting_analyses(user: User, canary: str) -> None:
             "seniority": "unknown",
             "seniority_quote": "",
         },
+    )
+
+
+@seeds(CvDetails)
+def _cv_details(user: User, canary: str) -> None:
+    CvDetails.objects.create(data={"name": canary, "summary": canary})
+
+
+def _cv_build(name: str, canary: str = "") -> CvBuild:
+    return CvBuild.objects.create(
+        application=_application(name),
+        status=BuildStatus.REVIEW,
+        header={"name": canary or name},
+        roles=[
+            {
+                "id": 1,
+                "kind": "work",
+                "title": canary or name,
+                "organisation": canary or name,
+                "location": "",
+                "started": "",
+                "ended": "",
+                "is_current": False,
+            }
+        ],
+        stack=[canary] if canary else [],
+    )
+
+
+@seeds(CvBuild)
+def _cv_builds(user: User, canary: str) -> None:
+    _cv_build("parent of a cv build", canary)
+
+
+@seeds(CvLine)
+def _cv_lines(user: User, canary: str) -> None:
+    CvLine.objects.create(
+        build=_cv_build("parent of a cv line"),
+        role_id=1,
+        sources=[
+            {"id": 1, "text": canary, "evidence_level": "hands_on", "skills": [], "metrics": []}
+        ],
+        evidence_level="hands_on",
+        proposed=canary,
+        problems=["name_not_in_sources"],
     )
 
 

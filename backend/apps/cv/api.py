@@ -1,13 +1,16 @@
-"""Application help's API: the analysis of an application's posting, and later its CV.
+"""Application help's API: the analysis of an application's posting, and its tailored CVs.
 
-Mounted under ``/applications``: everything here belongs to one application, and another
-person's application is simply not found (row-level security). Reads are open to the demo
-account; anything that asks the model is denied to it.
+``router`` is mounted under ``/applications``: everything on it belongs to one application, and
+another person's application is simply not found (row-level security). ``details_router`` holds
+what every CV says above the experience. Reads are open to the demo account; anything that
+writes, asks the model or makes a PDF is denied to it.
 """
 
 from __future__ import annotations
 
+import difflib
 from datetime import datetime
+from typing import Literal
 
 from django.db import transaction
 from django.http import HttpRequest
@@ -19,12 +22,22 @@ from ninja.errors import HttpError
 from apps.accounts.demo import demo_denied, demo_readable
 from apps.applications.models import Application
 from apps.cv import analysis as analysing
-from apps.cv.models import AnalysisStatus, PostingAnalysis
-from apps.cv.tasks import STALLED_AFTER, analyse_posting
+from apps.cv import building, details
+from apps.cv.details import Details
+from apps.cv.models import (
+    AnalysisStatus,
+    BuildStatus,
+    CvBuild,
+    CvLine,
+    Decision,
+    PostingAnalysis,
+)
+from apps.cv.tasks import STALLED_AFTER, analyse_posting, propose_rewrites, render_build
 from apps.experience.models import ExperienceBullet
 from apps.tenancy.context import current_user_id
 
 router = Router(tags=["application help"])
+details_router = Router(tags=["application help"])
 
 
 class EvidenceBulletOut(Schema):
@@ -156,3 +169,287 @@ def request_analysis(
     transaction.on_commit(lambda: analyse_posting.delay(user_id, analysis_id), robust=True)
     record.refresh_from_db()
     return Status(202, _out(record))
+
+
+# --- What every CV says above the experience
+
+
+@details_router.get("/details", response=Details)
+@demo_readable
+def get_details(request: HttpRequest) -> Details:
+    return details.load()
+
+
+@details_router.put("/details", response=Details)
+@demo_denied
+def put_details(request: HttpRequest, payload: Details) -> Details:
+    return details.save(payload)
+
+
+# --- Tailored CVs
+
+
+class CvDiffPart(Schema):
+    op: Literal["same", "added", "removed"]
+    text: str
+
+
+class CvSourceOut(Schema):
+    id: int
+    text: str
+    evidence_level: str
+
+
+class CvLineOut(Schema):
+    id: int
+    role_id: int
+    role: str
+    sources: list[CvSourceOut]
+    # The lowest level among the sources: what the line may claim.
+    evidence_level: str
+    proposed: str
+    # Why the rewrite may not be used (apps.cv.claims). Empty when it may.
+    problems: list[str]
+    requirement_ids: list[str]
+    decision: Decision
+    # The source words against the proposal, word by word.
+    diff: list[CvDiffPart]
+    may_rewrite: bool
+    priority: int
+    # Left out of the PDF to fit two pages.
+    dropped: bool
+
+
+class CvBuildSummaryOut(Schema):
+    id: int
+    status: BuildStatus
+    language: str
+    track_name: str
+    undecided: int
+    pages: int | None
+    document_id: int | None
+    created_at: datetime
+    finalised_at: datetime | None
+
+
+class CvBuildOut(CvBuildSummaryOut):
+    header: Details
+    rewrite_outcome: str
+    render_problems: list[str]
+    lines: list[CvLineOut]
+
+
+def _diff(before: str, after: str) -> list[CvDiffPart]:
+    if not after:
+        return []
+    old, new = before.split(), after.split()
+    parts: list[CvDiffPart] = []
+    matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
+    for op, old_start, old_end, new_start, new_end in matcher.get_opcodes():
+        if op == "equal":
+            parts.append(CvDiffPart(op="same", text=" ".join(old[old_start:old_end])))
+            continue
+        if old_end > old_start:
+            parts.append(CvDiffPart(op="removed", text=" ".join(old[old_start:old_end])))
+        if new_end > new_start:
+            parts.append(CvDiffPart(op="added", text=" ".join(new[new_start:new_end])))
+    return parts
+
+
+def _line_out(line: CvLine, roles: dict[int, str], dropped: set[int]) -> CvLineOut:
+    original = " ".join(source["text"] for source in line.sources)
+    return CvLineOut(
+        id=line.pk,
+        role_id=line.role_id,
+        role=roles.get(line.role_id, ""),
+        sources=[
+            CvSourceOut(
+                id=source["id"], text=source["text"], evidence_level=source["evidence_level"]
+            )
+            for source in line.sources
+        ],
+        evidence_level=line.evidence_level,
+        proposed=line.proposed,
+        problems=line.problems,
+        requirement_ids=line.requirement_ids,
+        decision=Decision(line.decision),
+        diff=_diff(original, line.proposed),
+        may_rewrite=bool(line.proposed) and not line.problems,
+        priority=line.priority,
+        dropped=line.pk in dropped,
+    )
+
+
+def _summary(build: CvBuild, undecided: int) -> dict[str, object]:
+    return {
+        "id": build.pk,
+        "status": BuildStatus(build.status),
+        "language": build.language,
+        "track_name": build.track.name if build.track else "",
+        "undecided": undecided,
+        "pages": build.pages,
+        "document_id": build.document_id,
+        "created_at": build.created_at,
+        "finalised_at": build.finalised_at,
+    }
+
+
+def _build_out(build: CvBuild) -> CvBuildOut:
+    lines = list(build.lines.order_by("position", "id"))
+    roles = {role["id"]: f"{role['title']}, {role['organisation']}" for role in build.roles}
+    order = {role["id"]: index for index, role in enumerate(build.roles)}
+    lines.sort(key=lambda line: (order.get(line.role_id, len(order)), line.position, line.pk))
+    dropped = set(build.dropped)
+    return CvBuildOut(
+        **_summary(build, building.undecided(lines)),  # type: ignore[arg-type]
+        header=Details.model_validate(build.header),
+        rewrite_outcome=build.rewrite_outcome,
+        render_problems=build.render_problems,
+        lines=[_line_out(line, roles, dropped) for line in lines],
+    )
+
+
+def _build(application_id: int, build_id: int) -> CvBuild:
+    """The build, after handing back one whose worker never answered."""
+    build = get_object_or_404(
+        CvBuild.objects.select_related("track"),
+        pk=build_id,
+        application=_application(application_id),
+    )
+    waiting = build.status in (BuildStatus.DRAFTING, BuildStatus.RENDERING)
+    if waiting and timezone.now() - build.updated_at > STALLED_AFTER:
+        if build.status == BuildStatus.DRAFTING:
+            build.rewrite_outcome = "stalled"
+        else:
+            build.render_problems = ["stalled"]
+        build.status = BuildStatus.REVIEW
+        build.save()
+    return build
+
+
+def _in_review(build: CvBuild) -> None:
+    if build.status != BuildStatus.REVIEW:
+        raise HttpError(409, "This CV is not waiting for your review.")
+
+
+@router.get("/{int:application_id}/cv-builds", response=list[CvBuildSummaryOut])
+@demo_readable
+def list_builds(request: HttpRequest, application_id: int) -> list[CvBuildSummaryOut]:
+    builds = CvBuild.objects.filter(application=_application(application_id)).select_related(
+        "track"
+    )
+    return [
+        CvBuildSummaryOut(
+            **_summary(  # type: ignore[arg-type]
+                build, build.lines.filter(decision=Decision.PENDING).count()
+            )
+        )
+        for build in builds.order_by("-created_at", "-id")
+    ]
+
+
+class CvBuildIn(Schema):
+    # By default the posting's own language: French (Canada) for a posting in French.
+    language: Literal["en-CA", "fr-CA"] | None = None
+
+
+@router.post("/{int:application_id}/cv-builds", response={201: CvBuildOut})
+@demo_denied
+def start_build(
+    request: HttpRequest, application_id: int, payload: CvBuildIn
+) -> Status[CvBuildOut]:
+    """Choose the bank's bullets for this posting and ask for a rewrite of each."""
+    application = _application(application_id)
+    analysis = (
+        PostingAnalysis.objects.filter(application=application).select_related("track").first()
+    )
+    if analysis is None or analysis.extraction is None:
+        raise HttpError(409, "Read the posting against your bank first.")
+    if CvBuild.objects.filter(
+        application=application,
+        status__in=[BuildStatus.DRAFTING, BuildStatus.RENDERING],
+        updated_at__gt=timezone.now() - STALLED_AFTER,
+    ).exists():
+        raise HttpError(409, "A CV for this application is already being prepared.")
+    try:
+        build = building.start(
+            application, analysis, payload.language or building.language_for(analysis)
+        )
+    except building.CannotStart as reason:
+        raise HttpError(409, str(reason)) from reason
+    user_id, build_id = current_user_id(), build.pk
+    transaction.on_commit(lambda: propose_rewrites.delay(user_id, build_id), robust=True)
+    return Status(201, _build_out(build))
+
+
+@router.get("/{int:application_id}/cv-builds/{int:build_id}", response=CvBuildOut)
+@demo_readable
+def get_build(request: HttpRequest, application_id: int, build_id: int) -> CvBuildOut:
+    return _build_out(_build(application_id, build_id))
+
+
+class CvBuildPatch(Schema):
+    header: Details
+
+
+@router.patch("/{int:application_id}/cv-builds/{int:build_id}", response=CvBuildOut)
+@demo_denied
+def change_build(
+    request: HttpRequest, application_id: int, build_id: int, payload: CvBuildPatch
+) -> CvBuildOut:
+    """Adjust what this one CV says above the experience. The person's own words."""
+    build = _build(application_id, build_id)
+    _in_review(build)
+    build.header = payload.header.model_dump()
+    build.save(update_fields=["header", "updated_at"])
+    return _build_out(build)
+
+
+class CvDecisionIn(Schema):
+    decision: Literal["rewrite", "original", "drop"]
+
+
+@router.put(
+    "/{int:application_id}/cv-builds/{int:build_id}/lines/{int:line_id}", response=CvBuildOut
+)
+@demo_denied
+def decide_line(
+    request: HttpRequest, application_id: int, build_id: int, line_id: int, payload: CvDecisionIn
+) -> CvBuildOut:
+    build = _build(application_id, build_id)
+    _in_review(build)
+    line = get_object_or_404(CvLine, pk=line_id, build=build)
+    if payload.decision == "rewrite" and (not line.proposed or line.problems):
+        raise HttpError(
+            409, "This rewrite did not pass the checks: keep your own words or leave it out."
+        )
+    line.decision = payload.decision
+    line.save(update_fields=["decision"])
+    return _build_out(build)
+
+
+@router.post("/{int:application_id}/cv-builds/{int:build_id}/render", response={202: CvBuildOut})
+@demo_denied
+def render(request: HttpRequest, application_id: int, build_id: int) -> Status[CvBuildOut]:
+    """Make the PDF, once every line is decided. The worker lays it out and checks it."""
+    build = _build(application_id, build_id)
+    _in_review(build)
+    lines = list(build.lines.all())
+    if building.undecided(lines):
+        raise HttpError(409, "Decide every line first.")
+    if not any(building.shown_texts(line) for line in lines):
+        raise HttpError(409, "Every line is left out: there would be nothing to send.")
+    build.status = BuildStatus.RENDERING
+    build.render_problems = []
+    build.save(update_fields=["status", "render_problems", "updated_at"])
+    user_id = current_user_id()
+    transaction.on_commit(lambda: render_build.delay(user_id, build_id), robust=True)
+    return Status(202, _build_out(build))
+
+
+@router.delete("/{int:application_id}/cv-builds/{int:build_id}", response={204: None})
+@demo_denied
+def discard_build(request: HttpRequest, application_id: int, build_id: int) -> Status[None]:
+    """Remove a build. A PDF it filed stays with the application's documents."""
+    _build(application_id, build_id).delete()
+    return Status(204, None)

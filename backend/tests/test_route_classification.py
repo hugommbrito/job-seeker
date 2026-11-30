@@ -132,6 +132,21 @@ def test_the_expected_decisions():
         ),
         "GET api/applications/<int:application_id>/analysis": DemoAccess.READABLE,
         "POST api/applications/<int:application_id>/analysis": DemoAccess.DENIED,
+        "GET api/applications/<int:application_id>/cv-builds": DemoAccess.READABLE,
+        "POST api/applications/<int:application_id>/cv-builds": DemoAccess.DENIED,
+        "GET api/applications/<int:application_id>/cv-builds/<int:build_id>": (DemoAccess.READABLE),
+        "PATCH api/applications/<int:application_id>/cv-builds/<int:build_id>": (DemoAccess.DENIED),
+        "DELETE api/applications/<int:application_id>/cv-builds/<int:build_id>": (
+            DemoAccess.DENIED
+        ),
+        "PUT api/applications/<int:application_id>/cv-builds/<int:build_id>/lines/<int:line_id>": (
+            DemoAccess.DENIED
+        ),
+        "POST api/applications/<int:application_id>/cv-builds/<int:build_id>/render": (
+            DemoAccess.DENIED
+        ),
+        "GET api/cv/details": DemoAccess.READABLE,
+        "PUT api/cv/details": DemoAccess.DENIED,
         "POST api/captures": DemoAccess.DENIED,
         "GET api/captures": DemoAccess.READABLE,
         "GET api/captures/<int:capture_id>": DemoAccess.READABLE,

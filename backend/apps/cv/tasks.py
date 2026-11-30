@@ -1,4 +1,5 @@
-"""Background work for application help: reading a posting against the bank."""
+"""Background work for application help: reading a posting against the bank, proposing the
+rewrites of a tailored CV, and making its PDF."""
 
 from __future__ import annotations
 
@@ -9,7 +10,15 @@ from celery import shared_task
 from django.utils import timezone
 
 from apps.cv import analysis as analysing
-from apps.cv.models import AnalysisStatus, PostingAnalysis
+from apps.cv import building, rewriting
+from apps.cv.claims import Source
+from apps.cv.document import Language
+from apps.cv.models import AnalysisStatus, BuildStatus, CvBuild, PostingAnalysis
+from apps.cv.pdf import RenderError
+from apps.cv.rewriting import Rewrite
+from apps.experience.models import ExperienceBullet
+from apps.llm.models import CallOutcome
+from apps.llm.service import TaskResult, run_task
 from apps.ranking.evidence import evidence_for
 from apps.tenancy.context import tenant_context
 
@@ -90,3 +99,106 @@ def analyse_posting(user_id: int, analysis_id: int) -> None:
         requirements_from=requirements.source,
         **facts,
     )
+
+
+# --- Tailored CVs
+
+
+def _vocabulary(build: CvBuild) -> list[str]:
+    """In a tenant context: every skill the bank or the posting names. A line may use one only
+    when its own bullets carry it (apps.cv.claims)."""
+    named = {
+        skill.casefold(): skill
+        for skills in ExperienceBullet.objects.values_list("skills", flat=True)
+        for skill in skills
+    }
+    for term in build.stack:
+        named.setdefault(term.casefold(), term)
+    return sorted(named.values(), key=str.casefold)
+
+
+@shared_task(name="cv.propose_rewrites", soft_time_limit=4 * 60, time_limit=5 * 60)
+def propose_rewrites(user_id: int, build_id: int) -> None:
+    with tenant_context(user_id):
+        build = CvBuild.objects.filter(pk=build_id, status=BuildStatus.DRAFTING).first()
+        if build is None:
+            return
+        analysis = PostingAnalysis.objects.filter(application_id=build.application_id).first()
+        extraction = (analysis.extraction if analysis else None) or {}
+        requirements = list(extraction.get("requirements", []))
+        words = building.role_words(build)
+        sources_by_role: dict[int, list[Source]] = {}
+        for line in build.lines.order_by("position", "id"):
+            sources_by_role.setdefault(line.role_id, []).extend(
+                rewriting.source_of(line, words.get(line.role_id, ""))
+            )
+        vocabulary = _vocabulary(build)
+        language: Language = "fr-CA" if build.language == "fr-CA" else "en-CA"
+        content = rewriting.model_input(language, requirements, build.roles, sources_by_role)
+
+    # The call happens outside any tenant context, which is an open transaction.
+    result: TaskResult[Rewrite] = run_task(
+        user_id=user_id, task=rewriting.REWRITE, entity=("cv_build", build_id), content=content
+    )
+
+    with tenant_context(user_id):
+        build = CvBuild.objects.filter(pk=build_id, status=BuildStatus.DRAFTING).first()
+        if build is None:
+            return
+        if result.outcome == CallOutcome.OK and result.output is not None:
+            keep, absorbed = rewriting.apply(
+                result.output,
+                list(build.lines.all()),
+                words,
+                language=language,
+                vocabulary=vocabulary,
+                requirement_ids={requirement["id"] for requirement in requirements},
+            )
+            for line in absorbed:
+                line.delete()
+            for line in keep:
+                line.save()
+            build.rewrite_outcome = ""
+        else:
+            # Nothing is lost: every line stays, in the person's own words (rule 8).
+            build.rewrite_outcome = str(result.outcome)[:32]
+        build.status = BuildStatus.REVIEW
+        build.save()
+
+
+@shared_task(name="cv.render_build")
+def render_build(user_id: int, build_id: int) -> None:
+    with tenant_context(user_id):
+        build = CvBuild.objects.filter(pk=build_id, status=BuildStatus.RENDERING).first()
+        if build is None:
+            return
+        cv = building.document_of(build, list(build.lines.all()))
+
+    # The layout is the slow part, and needs no database.
+    rendered = None
+    try:
+        rendered = building.lay_out(cv)
+        problems = building.problems_of(cv, rendered)
+    except RenderError:
+        problems = ["renderer_unavailable"]
+
+    with tenant_context(user_id):
+        build = (
+            CvBuild.objects.filter(pk=build_id, status=BuildStatus.RENDERING)
+            .select_related("application")
+            .first()
+        )
+        if build is None:
+            return
+        if problems or rendered is None:
+            build.status = BuildStatus.REVIEW
+            build.render_problems = problems
+            build.save()
+            return
+        build.document = building.file_pdf(build, rendered, timezone.localdate())
+        build.status = BuildStatus.FINAL
+        build.pages = rendered.pages
+        build.dropped = building.dropped_lines(rendered)
+        build.render_problems = []
+        build.finalised_at = timezone.now()
+        build.save()

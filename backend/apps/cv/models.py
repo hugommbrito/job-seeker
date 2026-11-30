@@ -70,3 +70,129 @@ class PostingAnalysis(TenantModel):
 
     def __str__(self) -> str:
         return f"posting analysis {self.pk}"
+
+
+class CvDetails(TenantModel):
+    """What a person's CVs say about them besides their experience: name, contact, headline.
+
+    One row per person, the JSON validated on every read by ``apps.cv.details.Details``. A build
+    takes a copy, which the person may then adjust for that one CV.
+    """
+
+    data = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["user"], name="cv_details_one_per_user"),
+        ]
+
+    def __str__(self) -> str:
+        return f"cv details {self.pk}"
+
+
+class BuildStatus(models.TextChoices):
+    # The lines are chosen; the model is proposing rewrites.
+    DRAFTING = "drafting", "Proposing rewrites"
+    # Each line waits for the person to decide.
+    REVIEW = "review", "Waiting for your review"
+    RENDERING = "rendering", "Making the PDF"
+    # The PDF is made, checked and on file with the application: the version sent.
+    FINAL = "final", "On file"
+
+
+class CvBuild(TenantModel):
+    """One tailored CV for one application, from the bank's bullets to a checked PDF."""
+
+    application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name="cv_builds")
+    track = models.ForeignKey(
+        Track, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    language = models.CharField(max_length=5, default="en-CA")
+    status = models.CharField(
+        max_length=12, choices=BuildStatus.choices, default=BuildStatus.DRAFTING
+    )
+    # Why there are no proposals to review: an outcome of apps.llm, or "stalled". The lines are
+    # still there, in the person's own words.
+    rewrite_outcome = models.CharField(max_length=32, blank=True, default="")
+    # apps.cv.details.Details, as this CV uses it.
+    header = models.JSONField(default=dict, blank=True)
+    # The roles as they were when the CV was started: [{id, kind, title, organisation,
+    # location, started, ended, is_current}]. A later edit of the bank changes no build.
+    roles = models.JSONField(default=list, blank=True)
+    # The posting's tools, for ordering the skills line; never a source of claims.
+    stack = models.JSONField(default=list, blank=True)
+    # Why the last PDF could not be made or sent: apps.cv.pdf and apps.cv.canadian reasons.
+    render_problems = models.JSONField(default=list, blank=True)
+    # Lines left out to fit two pages, in the order they were dropped.
+    dropped = models.JSONField(default=list, blank=True)
+    pages = models.PositiveSmallIntegerField(null=True, blank=True)
+    document = models.ForeignKey(
+        "documents.Document", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    finalised_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=BuildStatus.values), name="cv_build_status_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(language__in=["en-CA", "fr-CA"]),
+                name="cv_build_language_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"cv build {self.pk}"
+
+
+class Decision(models.TextChoices):
+    PENDING = "pending", "Not decided"
+    REWRITE = "rewrite", "Use the rewrite"
+    ORIGINAL = "original", "Keep my words"
+    DROP = "drop", "Leave out"
+
+
+class CvLine(TenantModel):
+    """One line of a tailored CV: the bank bullets it comes from, and what may be said of them.
+
+    ``sources`` freezes the bullets as they were, so the diff and the checks still hold after
+    the bank changes. A rewrite stands only if ``apps.cv.claims`` found no problem with it.
+    """
+
+    build = models.ForeignKey(CvBuild, on_delete=models.CASCADE, related_name="lines")
+    # The bank role the bullets belong to, by id: the build's ``roles`` holds the role itself.
+    role_id = models.BigIntegerField()
+    # [{id, text, evidence_level, skills, metrics}], in the bank's order.
+    sources = models.JSONField(default=list)
+    # The lowest level among the sources, computed in code.
+    evidence_level = models.CharField(max_length=12)
+    proposed = models.TextField(blank=True, default="")
+    # apps.cv.claims problems with the proposal; a rewrite with any cannot be used.
+    problems = models.JSONField(default=list, blank=True)
+    # The posting's requirements the model said the line speaks to. Shown, never trusted.
+    requirement_ids = models.JSONField(default=list, blank=True)
+    decision = models.CharField(max_length=10, choices=Decision.choices, default=Decision.PENDING)
+    # Lower is more important; on overflow the highest goes first (apps.cv.pdf.fit).
+    priority = models.PositiveIntegerField(default=0)
+    # Order within its role on the CV.
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(decision__in=Decision.values), name="cv_line_decision_valid"
+            ),
+            # The model's text can never be the one used while code found a problem with it.
+            models.CheckConstraint(
+                condition=~models.Q(decision="rewrite")
+                | (models.Q(problems=[]) & ~models.Q(proposed="")),
+                name="cv_line_rewrite_only_when_sound",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"cv line {self.pk}"
