@@ -960,3 +960,31 @@ docker exec $(docker ps -qf name=api-) entrypoint manage shell -c "from apps.ope
 ```
 
 An empty list means it never had.
+
+## 10. Phase 3: application help
+
+**Status on 2026-11-30: written, not deployed.** Every step below is marked **verify** until it
+has been run on the server. Phase 3 adds no service to the compose file; the worker makes the
+PDFs.
+
+| Section | What it turns on | What it needs from you |
+| --- | --- | --- |
+| 10.1 | Making a PDF in the image | Nothing: the image carries the renderer and the fonts |
+
+### 10.1 The PDF renderer
+
+The image now carries WeasyPrint's libraries (Pango, HarfBuzz) and the CV's fonts (Carlito, with
+DejaVu for any character Carlito lacks): about 21 MB of system packages, plus WeasyPrint's
+Python packages. A CV is laid out by the worker only; the api never renders.
+
+**Verify** after the first deploy of this phase, on the server:
+
+```sh
+docker exec $(docker ps -qf name=worker-) entrypoint manage check_cv_pdf
+```
+
+It lays out a made-up CV in English and in French that is too long on purpose, and ends with `OK`
+when each fits in two pages by dropping its lowest-priority bullets, uses Carlito, carries no
+image, and has a text layer that reads back exactly as printed. It touches no database and calls
+nothing outside. The same check runs locally with `make pdf-check`, against the image `make
+image` builds.

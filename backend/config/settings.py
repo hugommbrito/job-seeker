@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.profiles",
     "apps.experience",
+    "apps.cv",
     "apps.ranking",
     "apps.applications",
     "apps.companies",
@@ -442,5 +443,8 @@ LOGGING = {
         "httpx": {"level": "WARNING"},
         "anthropic": {"level": "WARNING"},
         "openai": {"level": "WARNING"},
+        # The PDF renderer logs each step of every layout at INFO, and a warning can quote the
+        # CV's own text (a character it could not draw, a style it skipped). Errors still show.
+        "weasyprint": {"level": "ERROR"},
     },
 }

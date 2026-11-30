@@ -9,7 +9,7 @@ COMPOSE := docker compose --env-file .env -f infra/docker-compose.dev.yml
 
 .DEFAULT_GOAL := help
 .PHONY: help setup db-up db-down db-bootstrap migrate user run worker beat web test lint \
-        typecheck api-types check hygiene image
+        typecheck api-types check hygiene image pdf-check
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -75,3 +75,7 @@ hygiene: ## Scan the full git history for personal data, stray documents and per
 
 image: ## Build the production image
 	docker build -f infra/Dockerfile -t job-seeker:local .
+
+pdf-check: image ## Build the image, then lay out a made-up CV in it and check the PDF
+	docker run --rm -e DJANGO_SECRET_KEY=pdf-check -e DATABASE_URL=postgres://none@localhost/none \
+		job-seeker:local manage check_cv_pdf

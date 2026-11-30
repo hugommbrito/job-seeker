@@ -25,13 +25,22 @@ WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
-# --- Runtime. Debian-based because the PDF renderer added in a later phase needs Pango.
+# --- Runtime. Debian-based because the PDF renderer needs Pango.
 FROM python:3.14-slim AS runtime
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:$PATH" \
     WEB_DIST_DIR=/app/web_dist \
     DEMO_DIR=/app/demo
+# What WeasyPrint loads to lay out a CV (Pango, and HarfBuzz to subset the fonts it embeds), and
+# the fonts a CV is set in: Carlito is the template's, DejaVu stands in for a character Carlito
+# lacks. Fonts come from here and nowhere else: the renderer fetches no file.
+# `manage.py check_cv_pdf` says whether this is enough.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
+        fonts-crosextra-carlito fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system app && useradd --system --gid app --home-dir /app --no-create-home app
 WORKDIR /app
 COPY --from=python-deps /app/.venv /app/.venv

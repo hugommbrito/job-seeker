@@ -121,3 +121,30 @@ def test_the_client_registers_the_service_worker_where_the_build_puts_it():
     # The page's own policy lets a worker load from the same origin and from nowhere else.
     assert settings.SECURE_CSP["default-src"] == ["'self'"]
     assert "worker-src" not in settings.SECURE_CSP
+
+
+def _packages(text: str, after: str) -> set[str]:
+    """The Debian packages of the first `apt-get install` after the given words."""
+    command = text.split(after, 1)[1].split("install", 2)[2]
+    command = command.split("&& rm", 1)[0].split("\n      - ", 1)[0]
+    words = re.findall(r"(?<![\w-])[a-z0-9][a-z0-9.+-]*[a-z0-9]", command)
+    return {word for word in words if word not in {"y", "qq", "no-install-recommends"}}
+
+
+def test_ci_installs_the_pdf_libraries_and_fonts_the_image_has():
+    # The tests that lay out a real PDF run in CI only because CI has what the image has. A
+    # package added to one and not the other would test a different renderer from the one
+    # that makes the CVs.
+    dockerfile = (ROOT / "infra" / "Dockerfile").read_text()
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    image = _packages(dockerfile, "FROM python:3.14-slim AS runtime")
+    ci = _packages(workflow, "The PDF renderer's libraries and the CV's fonts")
+    assert {"libpango-1.0-0", "fonts-crosextra-carlito"} <= image
+    assert image == ci
+
+
+def test_the_cv_check_is_a_command_the_runbook_runs():
+    # The runbook asks for it inside the worker after a deploy.
+    command = ROOT / "backend" / "apps" / "cv" / "management" / "commands" / "check_cv_pdf.py"
+    assert command.is_file()
+    assert "check_cv_pdf" in RUNBOOK.read_text()

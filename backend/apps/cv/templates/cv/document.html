@@ -1,0 +1,86 @@
+<!doctype html>{% comment %}
+  A CV, one column, for an applicant-tracking system first and a person second.
+
+  The rules this file keeps, each because something reads the PDF's text layer and must find
+  exactly what is printed (apps.cv.pdf checks it):
+  - No CSS generated content and no text-transform, letter-spacing or list markers: they put
+    text on the page that is not in the document, or change what the text layer says.
+  - No floats or columns: the text is drawn in the order it is read.
+  - Ligatures off and no automatic hyphenation, so a word reads back as itself.
+  - No image of any kind, and nothing fetched: the renderer refuses every URL.
+  Everything shown is auto-escaped: the CV is the person's own text and stays text.
+{% endcomment %}
+<html lang="{{ cv.language }}">
+<head>
+<meta charset="utf-8">
+<title>{{ cv.header.name }}</title>
+<meta name="author" content="{{ cv.header.name }}">
+<style>
+  @page { size: Letter; margin: 0.55in 0.65in 0.6in; }
+  html {
+    font-family: "Carlito", "DejaVu Sans", sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.22;
+    color: #111;
+    font-variant-ligatures: none;
+    hyphens: manual;
+  }
+  body { margin: 0; }
+  p { margin: 0; }
+  h1 { font-size: 19pt; line-height: 1.1; margin: 0; }
+  .headline { font-size: 11.5pt; margin-top: 2pt; }
+  .contact { font-size: 9.5pt; margin-top: 3pt; color: #333; }
+  h2 {
+    font-size: 11.5pt;
+    margin: 10pt 0 3pt;
+    padding-bottom: 1pt;
+    border-bottom: 0.6pt solid #888;
+    break-after: avoid;
+  }
+  .entry { margin-top: 5pt; }
+  .role { break-after: avoid; }
+  .when { font-size: 9.5pt; color: #444; break-after: avoid; }
+  ul { margin: 2pt 0 0; padding: 0; list-style: none; }
+  li { padding-left: 0.85em; text-indent: -0.85em; margin-top: 1.5pt; break-inside: avoid; }
+</style>
+</head>
+<body>
+<header>
+<h1>{{ cv.header.name }}</h1>
+{% if cv.header.headline %}<p class="headline">{{ cv.header.headline }}</p>{% endif %}
+{% if contact %}<p class="contact">{{ contact|join:" | " }}</p>{% endif %}
+</header>
+{% if cv.summary %}
+<section>
+<h2>{{ headings.summary }}</h2>
+<p>{{ cv.summary }}</p>
+</section>
+{% endif %}
+{% for section in sections %}
+<section>
+<h2>{{ section.heading }}</h2>
+{% for entry in section.entries %}
+<div class="entry">
+<p class="role"><strong>{{ entry.title }}</strong>{% if entry.organisation %} — {{ entry.organisation }}{% endif %}</p>
+{% if entry.when %}<p class="when">{{ entry.when }}</p>{% endif %}
+{% if entry.bullets %}<ul>
+{% for bullet in entry.bullets %}<li>• {{ bullet.text }}</li>
+{% endfor %}</ul>{% endif %}
+</div>
+{% endfor %}
+</section>
+{% endfor %}
+{% if cv.skills %}
+<section>
+<h2>{{ headings.skills }}</h2>
+<p>{{ cv.skills|join:", " }}</p>
+</section>
+{% endif %}
+{% if cv.languages %}
+<section>
+<h2>{{ headings.languages }}</h2>
+<p>{{ cv.languages|join:", " }}</p>
+</section>
+{% endif %}
+</body>
+</html>
