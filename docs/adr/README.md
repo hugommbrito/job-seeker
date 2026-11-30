@@ -37,6 +37,7 @@ added and the old one gets a line pointing to it.
 | [0027](0027-a-daily-task-runs-at-a-time-of-day.md) | A task that runs once a day runs at a time of day | Accepted |
 | [0028](0028-a-persons-lists-and-judging-hold-what-they-can-see-today.md) | A person's lists and the judging hold only what they can see today | Accepted |
 | [0029](0029-cv-pdf-rendering-and-its-checks.md) | How a CV becomes a PDF, and what every PDF is checked for | Accepted |
+| [0030](0030-consistency-audit-between-a-persons-sources.md) | The consistency audit compares the bank with every document read into it | Accepted |
 
 ## Format
 

@@ -15,7 +15,7 @@ from collections import defaultdict
 from collections.abc import Collection
 from datetime import datetime
 from pathlib import PurePosixPath
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 
 import pydantic
 from django.conf import settings
@@ -29,7 +29,7 @@ from pydantic import StringConstraints, model_validator
 
 from apps.accounts.demo import demo_denied, demo_readable
 from apps.documents.uploads import UploadRefused, inspect
-from apps.experience import bank
+from apps.experience import audit, bank
 from apps.experience.bank import (
     BulletFields,
     BulletText,
@@ -41,6 +41,7 @@ from apps.experience.bank import (
 )
 from apps.experience.importing import MAX_BULLETS_PER_ROLE, MAX_ROLES, ReviewedProposal
 from apps.experience.models import (
+    AuditMark,
     EvidenceLevel,
     ExperienceBullet,
     ExperienceImport,
@@ -423,3 +424,72 @@ def discard_import(request: HttpRequest, import_id: int) -> Status[None]:
     """Remove an import and its text. What was saved from it stays in the bank."""
     _import(import_id).delete()
     return Status(204, None)
+
+
+# --- The consistency audit
+
+
+class AuditValueOut(Schema):
+    source: str
+    value: str
+
+
+class AuditItemOut(Schema):
+    key: str
+    field: Literal["title", "started", "ended"]
+    organisation: str
+    title: str
+    values: list[AuditValueOut]
+    checked: bool
+
+
+class AuditOut(Schema):
+    # Every source compared, by its label: the bank, then each document read.
+    sources: list[str]
+    items: list[AuditItemOut]
+
+
+def _audit() -> AuditOut:
+    roles = audit.sources()
+    ticked = audit.checked_keys()
+    return AuditOut(
+        sources=list(dict.fromkeys(role.source.label for role in roles)),
+        items=[
+            AuditItemOut(
+                key=difference.key,
+                field=difference.field,
+                organisation=difference.organisation,
+                title=difference.title,
+                values=[
+                    AuditValueOut(source=source, value=value) for source, value in difference.values
+                ],
+                checked=difference.key in ticked,
+            )
+            for difference in audit.differences(roles)
+        ],
+    )
+
+
+@router.get("/audit", response=AuditOut)
+@demo_readable
+def get_audit(request: HttpRequest) -> AuditOut:
+    """Where the bank and the documents read into it disagree on a role's title or dates."""
+    return _audit()
+
+
+class AuditMarkIn(Schema):
+    key: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    checked: bool
+
+
+@router.post("/audit/marks", response=AuditOut)
+@demo_denied
+def mark_audit_item(request: HttpRequest, payload: AuditMarkIn) -> AuditOut:
+    """Tick a difference off as seen, or take the tick back."""
+    if payload.checked:
+        if payload.key not in {difference.key for difference in audit.differences()}:
+            raise HttpError(404, "That difference is no longer there.")
+        AuditMark.objects.get_or_create(key=payload.key)
+    else:
+        AuditMark.objects.filter(key=payload.key).delete()
+    return _audit()

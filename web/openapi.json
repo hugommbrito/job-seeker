@@ -617,6 +617,113 @@
         "title": "AtsType",
         "type": "string"
       },
+      "AuditItemOut": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "field": {
+            "enum": [
+              "title",
+              "started",
+              "ended"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "organisation": {
+            "title": "Organisation",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/AuditValueOut"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "field",
+          "organisation",
+          "title",
+          "values",
+          "checked"
+        ],
+        "title": "AuditItemOut",
+        "type": "object"
+      },
+      "AuditMarkIn": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "key": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "checked"
+        ],
+        "title": "AuditMarkIn",
+        "type": "object"
+      },
+      "AuditOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "items"
+        ],
+        "title": "AuditOut",
+        "type": "object"
+      },
+      "AuditValueOut": {
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "value"
+        ],
+        "title": "AuditValueOut",
+        "type": "object"
+      },
       "BankImportItem": {
         "description": "One role the person decided to keep: a new one, or bullets for one already in the bank.",
         "properties": {
@@ -6552,6 +6659,72 @@
         "summary": "Add Company",
         "tags": [
           "discovery"
+        ]
+      }
+    },
+    "/api/experience/audit": {
+      "get": {
+        "description": "Where the bank and the documents read into it disagree on a role's title or dates.",
+        "operationId": "apps_experience_api_get_audit",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Audit",
+        "tags": [
+          "experience"
+        ]
+      }
+    },
+    "/api/experience/audit/marks": {
+      "post": {
+        "description": "Tick a difference off as seen, or take the tick back.",
+        "operationId": "apps_experience_api_mark_audit_item",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditMarkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Mark Audit Item",
+        "tags": [
+          "experience"
         ]
       }
     },

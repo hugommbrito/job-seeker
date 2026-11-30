@@ -22,6 +22,7 @@ from apps.companies.models import Company
 from apps.documents.models import Document, DocumentBlob
 from apps.documents.store import document_store
 from apps.experience.models import (
+    AuditMark,
     EvidenceLevel,
     ExperienceBullet,
     ExperienceImport,
@@ -210,6 +211,11 @@ def _experience_imports(user: User, canary: str) -> None:
             ]
         },
     )
+
+
+@seeds(AuditMark)
+def _audit_marks(user: User, canary: str) -> None:
+    AuditMark.objects.create(key=canary)
 
 
 @seeds(SavedSearch)

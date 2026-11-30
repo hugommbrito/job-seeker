@@ -75,6 +75,8 @@ const TRACKS = [
   },
 ];
 
+const NO_AUDIT = { sources: ["Your bank"], items: [] };
+
 function page(user?: typeof GUEST) {
   renderPage(<ExperiencePage />, { route: "/experience", path: "/experience", user });
 }
@@ -95,6 +97,7 @@ describe("ExperiencePage", () => {
     serve({
       "GET /api/experience/roles": () => json(200, ROLES),
       "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/experience/audit": () => json(200, NO_AUDIT),
     });
     page();
     expect(await screen.findByText("Built the weekly sales dashboard")).toBeInTheDocument();
@@ -113,6 +116,7 @@ describe("ExperiencePage", () => {
     const requests = serve({
       "GET /api/experience/roles": () => json(200, [ROLES[1]]),
       "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/experience/audit": () => json(200, NO_AUDIT),
       "POST /api/experience/roles/2/bullets": () => json(201, { ...BULLETS[0], role_id: 2 }),
     });
     const user = userEvent.setup();
@@ -144,6 +148,7 @@ describe("ExperiencePage", () => {
     const requests = serve({
       "GET /api/experience/roles": () => json(200, ROLES),
       "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/experience/audit": () => json(200, NO_AUDIT),
       "PATCH /api/experience/bullets/12": () => json(200, BULLETS[1]),
       "DELETE /api/experience/roles/1": () => empty(),
     });
@@ -164,10 +169,56 @@ describe("ExperiencePage", () => {
     expect(requests.some((request) => request.method === "DELETE")).toBe(true);
   });
 
+  it("lists where the sources disagree, and ticks a difference off", async () => {
+    document.cookie = "csrftoken=token";
+    const item = {
+      key: "a".repeat(64),
+      field: "started",
+      organisation: "Example Corp",
+      title: "Data Analyst",
+      values: [
+        { source: "Your bank", value: "Sep 2022" },
+        { source: "CV · cv.pdf · 2026-11-20", value: "Oct 2022" },
+      ],
+      checked: false,
+    };
+    const audit = { sources: ["Your bank", "CV · cv.pdf · 2026-11-20"], items: [item] };
+    const requests = serve({
+      "GET /api/experience/roles": () => json(200, ROLES),
+      "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/experience/audit": () => json(200, audit),
+      "POST /api/experience/audit/marks": () =>
+        json(200, { ...audit, items: [{ ...item, checked: true }] }),
+    });
+    const user = userEvent.setup();
+    page();
+    expect(await screen.findByText("Do your sources agree?")).toBeInTheDocument();
+    expect(screen.getByText("1 of 1 to look at.")).toBeInTheDocument();
+    expect(screen.getByText("Start date · Data Analyst at Example Corp")).toBeInTheDocument();
+    expect(screen.getByText("Oct 2022")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: "Seen: Start date at Example Corp" }));
+    const sent = requests.find((request) => request.method === "POST");
+    expect(await sent?.json()).toEqual({ key: item.key, checked: true });
+    expect(await screen.findByText("Every difference is ticked off.")).toBeInTheDocument();
+  });
+
+  it("shows no audit while the bank is the only source", async () => {
+    serve({
+      "GET /api/experience/roles": () => json(200, ROLES),
+      "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/experience/audit": () => json(200, NO_AUDIT),
+    });
+    page();
+    await screen.findByText("Built the weekly sales dashboard");
+    expect(screen.queryByText("Do your sources agree?")).not.toBeInTheDocument();
+  });
+
   it("gives the guest nothing to change", async () => {
     serve({
       "GET /api/experience/roles": () => json(200, ROLES),
       "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/experience/audit": () => json(200, NO_AUDIT),
     });
     page(GUEST);
     expect(await screen.findByText("Built the weekly sales dashboard")).toBeInTheDocument();

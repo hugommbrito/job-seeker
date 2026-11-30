@@ -585,6 +585,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experience/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Audit
+         * @description Where the bank and the documents read into it disagree on a role's title or dates.
+         */
+        get: operations["apps_experience_api_get_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experience/audit/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Audit Item
+         * @description Tick a difference off as seen, or take the tick back.
+         */
+        post: operations["apps_experience_api_mark_audit_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experience/bullets/{bullet_id}": {
         parameters: {
             query?: never;
@@ -1335,6 +1375,45 @@ export interface components {
          * @enum {string}
          */
         AtsType: "greenhouse" | "lever" | "ashby" | "none";
+        /** AuditItemOut */
+        AuditItemOut: {
+            /** Checked */
+            checked: boolean;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "title" | "started" | "ended";
+            /** Key */
+            key: string;
+            /** Organisation */
+            organisation: string;
+            /** Title */
+            title: string;
+            /** Values */
+            values: components["schemas"]["AuditValueOut"][];
+        };
+        /** AuditMarkIn */
+        AuditMarkIn: {
+            /** Checked */
+            checked: boolean;
+            /** Key */
+            key: string;
+        };
+        /** AuditOut */
+        AuditOut: {
+            /** Items */
+            items: components["schemas"]["AuditItemOut"][];
+            /** Sources */
+            sources: string[];
+        };
+        /** AuditValueOut */
+        AuditValueOut: {
+            /** Source */
+            source: string;
+            /** Value */
+            value: string;
+        };
         /**
          * BankImportItem
          * @description One role the person decided to keep: a new one, or bullets for one already in the bank.
@@ -3881,6 +3960,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WatchOut"];
+                };
+            };
+        };
+    };
+    apps_experience_api_get_audit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditOut"];
+                };
+            };
+        };
+    };
+    apps_experience_api_mark_audit_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditMarkIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditOut"];
                 };
             };
         };

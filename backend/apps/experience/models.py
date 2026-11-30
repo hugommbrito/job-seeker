@@ -162,3 +162,24 @@ class ExperienceImport(TenantModel):
 
     def __str__(self) -> str:
         return f"experience import {self.pk}"
+
+
+class AuditMark(TenantModel):
+    """A difference between the person's sources that they looked at and ticked off.
+
+    The differences themselves are not stored: they are worked out from the bank and the
+    documents each time (``apps.experience.audit``), so one fixed at its source simply stops
+    appearing. What is kept is only the tick, by the difference's key, which names the values
+    that differ; a tick therefore never carries over to a new difference.
+    """
+
+    key = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["user", "key"], name="audit_mark_once"),
+        ]
+
+    def __str__(self) -> str:
+        return f"audit mark {self.pk}"

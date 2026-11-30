@@ -13,6 +13,7 @@ import {
 } from "@/api/experience";
 import { type Track, useTracks } from "@/api/profile";
 import { useCanWrite } from "@/auth/user";
+import { AuditCard } from "@/components/experience/AuditCard";
 import { BulletForm } from "@/components/experience/BulletForm";
 import { RoleDialog } from "@/components/experience/RoleDialog";
 import { Badge } from "@/components/ui/badge";
@@ -252,6 +253,7 @@ export function ExperiencePage() {
           Nothing here yet. Start with your current or latest role.
         </p>
       )}
+      <AuditCard />
       {roles.data?.map((role) => (
         <RoleCard key={role.id} role={role} tracks={tracks.data ?? []} />
       ))}

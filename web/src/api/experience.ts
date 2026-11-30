@@ -13,6 +13,7 @@ export type EvidenceLevel = components["schemas"]["EvidenceLevel"];
 export type RoleKind = components["schemas"]["RoleKind"];
 
 const ROLES_KEY = ["experience", "roles"] as const;
+const AUDIT_KEY = ["experience", "audit"] as const;
 
 function fail(response: Response, error: unknown, fallback: string): never {
   throw new ApiError(response.status, errorMessage(error, fallback));
@@ -29,12 +30,42 @@ export function useRoles() {
   });
 }
 
-/** Every change reloads the whole bank: it is one small list, and the server orders it. */
+/** Every change reloads the whole bank: it is one small list, and the server orders it. The
+ * audit is worked out from the bank, so it is reloaded too. */
 function useBankMutation<Input>(run: (input: Input) => Promise<void>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: run,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ROLES_KEY }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: AUDIT_KEY });
+      return queryClient.invalidateQueries({ queryKey: ROLES_KEY });
+    },
+  });
+}
+
+export type Audit = components["schemas"]["AuditOut"];
+export type AuditItem = components["schemas"]["AuditItemOut"];
+
+export function useAudit() {
+  return useQuery({
+    queryKey: AUDIT_KEY,
+    queryFn: async (): Promise<Audit> => {
+      const { data, error, response } = await api.GET("/api/experience/audit");
+      if (!data) fail(response, error, "Could not compare your sources.");
+      return data;
+    },
+  });
+}
+
+export function useMarkAuditItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { key: string; checked: boolean }): Promise<Audit> => {
+      const { data, error, response } = await api.POST("/api/experience/audit/marks", { body });
+      if (!data) fail(response, error, "Could not save the tick.");
+      return data;
+    },
+    onSuccess: (audit) => queryClient.setQueryData(AUDIT_KEY, audit),
   });
 }
 
@@ -153,6 +184,7 @@ export function useCreateImport() {
     onSuccess: (created) => {
       queryClient.setQueryData(importKey(created.id), created);
       void queryClient.invalidateQueries({ queryKey: IMPORTS_KEY });
+      void queryClient.invalidateQueries({ queryKey: AUDIT_KEY });
     },
   });
 }
@@ -186,6 +218,7 @@ export function useSaveImport(id: number) {
     onSuccess: (record) => {
       queryClient.setQueryData(importKey(id), record);
       void queryClient.invalidateQueries({ queryKey: IMPORTS_KEY });
+      void queryClient.invalidateQueries({ queryKey: AUDIT_KEY });
       void queryClient.invalidateQueries({ queryKey: ROLES_KEY });
     },
   });
@@ -200,6 +233,9 @@ export function useDiscardImport() {
       });
       if (!response.ok) fail(response, error, "Could not discard the document.");
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: IMPORTS_KEY }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: IMPORTS_KEY });
+      void queryClient.invalidateQueries({ queryKey: AUDIT_KEY });
+    },
   });
 }

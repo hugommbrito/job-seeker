@@ -106,6 +106,8 @@ def test_the_expected_decisions():
         "POST api/experience/imports/<int:import_id>/read": DemoAccess.DENIED,
         "POST api/experience/imports/<int:import_id>/save": DemoAccess.DENIED,
         "DELETE api/experience/imports/<int:import_id>": DemoAccess.DENIED,
+        "GET api/experience/audit": DemoAccess.READABLE,
+        "POST api/experience/audit/marks": DemoAccess.DENIED,
         "GET api/applications": DemoAccess.READABLE,
         "POST api/applications": DemoAccess.DENIED,
         "POST api/applications/import": DemoAccess.DENIED,

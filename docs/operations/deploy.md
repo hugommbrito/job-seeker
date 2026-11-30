@@ -970,6 +970,10 @@ PDFs.
 | Section | What it turns on | What it needs from you |
 | --- | --- | --- |
 | 10.1 | Making a PDF in the image | Nothing: the image carries the renderer and the fonts |
+| 10.2 | The consistency audit | Two documents read into the bank (9.2), or one and the bank |
+
+Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
+9.1. Each Phase 3 migration only adds a table, and its commit message says so.
 
 ### 10.1 The PDF renderer
 
@@ -988,3 +992,14 @@ when each fits in two pages by dropping its lowest-priority bullets, uses Carlit
 image, and has a text layer that reads back exactly as printed. It touches no database and calls
 nothing outside. The same check runs locally with `make pdf-check`, against the image `make
 image` builds.
+
+### 10.2 The consistency audit
+
+Migration: one new per-user table (`experience_auditmark`). No server step, and no model call:
+the audit is worked out in code from the bank and the readings already stored.
+
+**Verify** on the server, as a member who has read at least one document into the bank
+(**Experience → Read a document**, 9.2): the **Experience** page opens with **Do your sources
+agree?**, naming each source compared. Every role whose title, start or end differs between two
+sources is listed with each source's value. Correct one in the bank: it disappears. Tick another:
+it stays ticked after a reload. With only the bank as a source, the card is not shown.
