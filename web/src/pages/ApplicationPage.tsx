@@ -12,6 +12,7 @@ import {
   useUpdateApplication,
 } from "@/api/applications";
 import { AnalysisSection } from "@/components/applications/AnalysisSection";
+import { CvSection } from "@/components/applications/CvSection";
 import { ApplicationFields } from "@/components/applications/ApplicationFields";
 import { ContactsSection } from "@/components/applications/ContactsSection";
 import { DocumentsSection } from "@/components/applications/DocumentsSection";
@@ -401,6 +402,14 @@ export function ApplicationPage() {
         </CardHeader>
         <CardContent>
           <AnalysisSection application={data} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Tailored CV</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CvSection application={data} />
         </CardContent>
       </Card>
       <div className="grid gap-4 md:grid-cols-2">

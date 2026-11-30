@@ -74,6 +74,7 @@ describe("the posting against the bank", () => {
       "GET /api/applications/5": () => json(200, DETAIL),
       "GET /api/applications/5/analysis": () => json(200, READY),
       "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/applications/5/cv-builds": () => json(200, []),
     });
     page();
     expect(await screen.findByText("50%")).toBeInTheDocument();
@@ -91,6 +92,7 @@ describe("the posting against the bank", () => {
       "GET /api/applications/5": () => json(200, DETAIL),
       "GET /api/applications/5/analysis": () => empty(404),
       "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/applications/5/cv-builds": () => json(200, []),
       "POST /api/applications/5/analysis": () =>
         json(202, { ...READY, status: "pending", requirements: [], gaps: [], keywords_matched: [], keywords_missing: [] }),
     });
@@ -102,12 +104,45 @@ describe("the posting against the bank", () => {
     expect(await screen.findByText("Reading the posting…")).toBeInTheDocument();
   });
 
+  it("starts a tailored CV from an analysed posting and lists the ones made", async () => {
+    document.cookie = "csrftoken=token";
+    const summary = {
+      id: 9,
+      status: "final",
+      language: "fr-CA",
+      track_name: "Data analysis",
+      undecided: 0,
+      pages: 2,
+      document_id: 31,
+      created_at: "2026-11-20T15:00:00Z",
+      finalised_at: "2026-11-20T15:10:00Z",
+    };
+    const requests = serve({
+      "GET /api/applications/5": () => json(200, DETAIL),
+      "GET /api/applications/5/analysis": () => json(200, READY),
+      "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/applications/5/cv-builds": () => json(200, [summary]),
+      "POST /api/applications/5/cv-builds": () =>
+        json(201, { ...summary, id: 10, status: "drafting", header: {}, rewrite_outcome: "", render_problems: [], lines: [] }),
+      "GET /api/applications/5/cv-builds/10": () =>
+        json(200, { ...summary, id: 10, status: "drafting", header: { name: "Sam" }, rewrite_outcome: "", render_problems: [], lines: [] }),
+    });
+    const user = userEvent.setup();
+    page();
+    expect(await screen.findByText(/French \(Canada\) · On file/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Language of the CV"), "en-CA");
+    await user.click(screen.getByRole("button", { name: "Start a tailored CV" }));
+    const sent = requests.find((request) => request.method === "POST" && request.url.endsWith("/cv-builds"));
+    expect(await sent?.json()).toEqual({ language: "en-CA" });
+  });
+
   it("says why there is no analysis when the model could not be asked", async () => {
     serve({
       "GET /api/applications/5": () => json(200, DETAIL),
       "GET /api/applications/5/analysis": () =>
         json(200, { ...READY, status: "not_evaluated", error: "unavailable", requirements: [] }),
       "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/applications/5/cv-builds": () => json(200, []),
     });
     page();
     expect(

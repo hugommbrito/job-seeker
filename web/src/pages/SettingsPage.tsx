@@ -9,6 +9,7 @@ import {
   TimezoneSection,
   TracksSection,
 } from "@/components/settings/Sections";
+import { CvDetailsSection } from "@/components/settings/CvDetailsSection";
 import { EmailSection } from "@/components/settings/EmailSection";
 import { PushSection } from "@/components/settings/PushSection";
 import { RankingSection } from "@/components/settings/RankingSection";
@@ -47,6 +48,9 @@ export function SettingsPage() {
       <h1 className="font-heading text-lg font-semibold">Settings</h1>
       <Section title="Tracks">
         <TracksSection />
+      </Section>
+      <Section title="CV details">
+        <CvDetailsSection />
       </Section>
       <Section title="Saved searches">
         <SearchesSection />

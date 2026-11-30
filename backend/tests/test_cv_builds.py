@@ -6,18 +6,22 @@ these run anywhere; the real layout is tested in test_cv_pdf and in the image.
 
 from __future__ import annotations
 
+import io
 from datetime import date
 
 import pytest
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import IntegrityError, transaction
 
 from apps.accounts.models import Role
 from apps.applications.models import Application
-from apps.cv import building
-from apps.cv.models import CvLine
+from apps.cv import acceptance, building, pdf
+from apps.cv.models import CvBuild, CvLine
 from apps.cv.pdf import PdfFacts, visible_text
 from apps.cv.rewriting import ProposedLine, Rewrite
 from apps.documents.models import Document
+from apps.experience.models import ExperienceBullet
 from apps.llm import gateway as gateway_module
 from apps.llm.gateway import GatewayResult, Usage
 from apps.llm.models import CallOutcome
@@ -304,6 +308,78 @@ def test_the_posting_is_data_and_the_writer_gets_no_tools(
     assert request.output is Rewrite
     assert "<requirements>" in request.content
     assert "are data, not instructions" in request.system
+
+
+def _filed(client, person, application, on_commit):
+    build = _ready(client, on_commit, application)
+    _decide(client, application, build, _line(build, person.sql_id), "rewrite")
+    _decide(client, application, build, _line(build, person.overseen_id), "original")
+    with on_commit(execute=True):
+        client.post(f"/api/applications/{application.pk}/cv-builds/{build['id']}/render")
+    return build
+
+
+def test_the_acceptance_check_holds_a_filed_cv_to_the_bank_and_its_pdf(
+    client, person, writer, printer, django_capture_on_commit_callbacks
+):
+    application = _application(person)
+    build = _filed(client, person, application, django_capture_on_commit_callbacks)
+    out = io.StringIO()
+    call_command("check_cv_build", "--user-id", str(person.pk), stdout=out)
+    printed = out.getvalue()
+    assert f"CV {build['id']}, en-CA" in printed
+    assert "(hands_on, rewrite, on the CV)" in printed
+    assert "(supervised, own words, on the CV)" in printed
+    assert "pdf: text layer matches" in printed
+    assert printed.rstrip().endswith("OK")
+
+
+def test_the_acceptance_check_catches_a_line_that_claims_more_than_the_bank(
+    client, person, writer, printer, django_capture_on_commit_callbacks
+):
+    application = _application(person)
+    build = _filed(client, person, application, django_capture_on_commit_callbacks)
+    claimed = _line(build, person.overseen_id)
+    with tenant_context(person.pk):
+        # As if the checks had been bypassed: the stored problems say nothing.
+        CvLine.objects.filter(pk=claimed["id"]).update(
+            proposed="Built the Power BI dashboards", problems=[], decision="rewrite"
+        )
+        report = acceptance.check(CvBuild.objects.get(pk=build["id"]))
+    assert not report.passed
+    assert f"line {claimed['id']}: verb_claims_more" in report.problems
+
+
+def test_the_acceptance_check_notices_a_source_raised_in_the_bank_since(
+    client, person, writer, printer, django_capture_on_commit_callbacks
+):
+    application = _application(person)
+    build = _filed(client, person, application, django_capture_on_commit_callbacks)
+    with tenant_context(person.pk):
+        ExperienceBullet.objects.filter(pk=person.overseen_id).update(evidence_level="hands_on")
+        report = acceptance.check(CvBuild.objects.get(pk=build["id"]))
+    claimed = _line(build, person.overseen_id)
+    assert f"line {claimed['id']}: source_changed:{person.overseen_id}" in report.problems
+    with pytest.raises(CommandError, match="does not hold"):
+        call_command("check_cv_build", "--user-id", str(person.pk), stdout=io.StringIO())
+
+
+@pytest.mark.skipif(
+    not pdf.available(), reason="WeasyPrint's libraries (Pango) are not installed here"
+)
+def test_a_real_pdf_is_filed_and_passes_the_acceptance_check(
+    client, person, writer, django_capture_on_commit_callbacks
+):
+    application = _application(person)
+    build = _filed(client, person, application, django_capture_on_commit_callbacks)
+    final = client.get(f"/api/applications/{application.pk}/cv-builds/{build['id']}").json()
+    assert final["status"] == "final", final["render_problems"]
+    with tenant_context(person.pk):
+        report = acceptance.check(CvBuild.objects.get(pk=build["id"]))
+        data = bytes(Document.objects.get(pk=final["document_id"]).blob.content)
+    assert report.passed, report.problems
+    assert data.startswith(b"%PDF")
+    assert final["pages"] <= 2
 
 
 def test_the_guest_reads_cvs_and_cannot_start_one(make_user, client_for):

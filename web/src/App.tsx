@@ -5,6 +5,7 @@ import { UserContext } from "@/auth/user";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { ApplicationPage } from "@/pages/ApplicationPage";
+import { CvBuildPage } from "@/pages/CvBuildPage";
 import { ApplicationsPage } from "@/pages/ApplicationsPage";
 import { BoardPage } from "@/pages/BoardPage";
 import { CapturePage } from "@/pages/CapturePage";
@@ -65,6 +66,7 @@ export function App() {
           <Route path="board" element={<BoardPage />} />
           <Route path="applications" element={<ApplicationsPage />} />
           <Route path="applications/:id" element={<ApplicationPage />} />
+          <Route path="applications/:id/cv/:buildId" element={<CvBuildPage />} />
           <Route path="capture" element={<CapturePage />} />
           <Route path="capture/:id" element={<ReviewCapturePage />} />
           <Route path="feed" element={<FeedPage />} />

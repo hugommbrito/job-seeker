@@ -972,6 +972,8 @@ PDFs.
 | 10.1 | Making a PDF in the image | Nothing: the image carries the renderer and the fonts |
 | 10.2 | The consistency audit | Two documents read into the bank (9.2), or one and the bank |
 | 10.3 | The analysis of an application's posting | The gateway of 7.3; an active track |
+| 10.4 | Tailored CVs | Your details in **Settings → CV details**; the gateway of 7.3 |
+| 10.5 | The phase's acceptance: a CV for a real posting | A real posting on the board |
 
 Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
 9.1. Each Phase 3 migration only adds a table, and its commit message says so.
@@ -1020,3 +1022,49 @@ worker task that makes the calls (`cv.analyse_posting`) runs under a seven-minut
 2. Open an application captured by pasting a posting, and ask the same. It takes up to a few
    minutes (two calls) and then shows the same parts, "read for this application".
 3. Without the gateway, the card says the model is not set up, and the application is unchanged.
+
+### 10.4 Tailored CVs
+
+Migration: three new per-user tables (`cv_cvdetails`, `cv_cvbuild`, `cv_cvline`). The rewrites
+use the `writer` alias, which the worker's key already allows (7.3): no key change. The worker
+proposes the rewrites (`cv.propose_rewrites`, up to five minutes) and makes the PDF
+(`cv.render_build`). How a line is checked is in
+[ADR 0032](../adr/0032-a-tailored-cv-is-held-to-its-sources-in-code.md).
+
+**Verify** on the server, as a member:
+
+1. **Settings → CV details**: your name, city, email, phone, links and languages. Nothing else
+   about you: a CV that mentions a birth date, an age or a marital status is not made.
+2. On an application whose posting was read (10.3), **Tailored CV → Start a tailored CV**. The
+   review page opens and, within a minute or two, shows each chosen bullet with the proposed
+   rewrite as a diff. A rewrite that claims more than its bullets is marked with the reason, and
+   its **Use the rewrite** is disabled.
+3. Decide every line, then **Make the PDF**. Within seconds the page says **On file** with the
+   page count and a link to the PDF, and the PDF is listed under the application's **Documents
+   sent**.
+4. Without the gateway, step 2 still opens the review, with every line in your own words and the
+   reason shown.
+
+### 10.5 The phase's acceptance: a CV for a real posting
+
+The plan's acceptance: a CV built for a real posting in which every bullet traces to the bank,
+no evidence level rises, the PDF is two pages and its text layer matches.
+
+1. 10.1 ended with `OK` on this deploy.
+2. Save a real posting to the board from the feed, or capture one (Phase 1). On its application,
+   read the posting against your bank (10.3).
+3. Build the CV (10.4), keeping or using whatever you would really send, and make the PDF.
+4. **Verify**, on the server, replacing the address with the one you sign in with:
+
+   ```sh
+   docker exec $(docker ps -qf name=worker-) entrypoint manage check_cv_build --email <your sign-in address>
+   ```
+
+   It reads your latest CV on file and prints one line per line of the CV: its evidence level,
+   whether it is a rewrite or your own words, the bank bullets it comes from, and `OK`, or the
+   problem. A rewrite is checked again with every rule; a line in your own words must be the
+   bullets' words exactly; each bullet must still be in the bank with the same words and level.
+   Then it reads the PDF: `pdf: 2 page(s)` (or 1) and `pdf: text layer matches`. It ends with
+   `OK`, or with each problem and an error. It reads only.
+5. Open the PDF and read it as an employer would. The skills line lists only skills tagged on the
+   bullets shown.
