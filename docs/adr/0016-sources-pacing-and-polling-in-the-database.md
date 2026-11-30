@@ -43,3 +43,4 @@ container.
   The runbook, section 9.3, has the record.)
 - The same reasoning applies to every other daily job. `operations.housekeeping` is still on an
   interval; whether it has ever run on the server is an open question for the operator.
+  (Settled by [ADR 0027](0027-a-daily-task-runs-at-a-time-of-day.md).)

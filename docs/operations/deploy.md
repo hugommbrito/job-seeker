@@ -403,8 +403,8 @@ It prints one address.
 
 ## 9. Phase 2: evidence, discovery and ranking
 
-**Status on 2026-11-29: written with the code; the probes of 9.3 and the tunnel of 9.5 have been
-run on the server.** Every step below that has not been run there is marked **verify**. Phase 2
+**Status on 2026-11-29: deployed; the probes of 9.3, the tunnel and the catalog of 9.5 and the
+first readings of 9.4 have been seen on the server.** Every step below that has not been run there is marked **verify**. Phase 2
 adds no service to the compose file.
 
 Nothing below has to be done at once. Every part is off until what it needs is there, and the
@@ -505,9 +505,10 @@ two variables below nothing is asked and the page says the server is not set up.
 5. **Verify** that the key is in no log, since it travels in the address of every request:
    `docker logs --since 1h $(docker ps -qf name=worker-) 2>&1 | grep -c 'app_key'` prints `0`.
 
-Adzuna's format comes from its documentation and was not checked against the live API. If the
-first run fails with "no results list", the answer had another shape: the run is in
-`source_runs` with the outcome `changed`.
+Adzuna's format comes from its documentation. Seen on 2026-11-29: **Operations** listed Adzuna
+with its first two readings and none failed, so the live answer has the documented outer shape;
+how many postings they brought was not recorded. A reading that fails with "no results list"
+had another shape: the run is in `source_runs` with the outcome `changed`.
 
 ### 9.5 The admin, and filling the catalog of companies
 
@@ -562,8 +563,12 @@ named in `DJANGO_ADMIN_HOSTS`, which the public proxy never forwards
 
   The file is validated whole before anything is written, and loading it twice changes nothing.
 
-**Verify** after the first companies exist: within 15 minutes **Operations** shows the sources
-being read, and each company on the **Companies** page says how many postings its board has.
+After the first companies exist, within 15 minutes **Operations** shows the sources being read,
+and each company on the **Companies** page says how many postings its board has. Seen on
+2026-11-29 with one company on each system: every source "Being read", no reading failed.
+
+The number beside a company counts its board's own postings. A search result with the same
+employer's name is attached to the company as well, and is not counted there.
 
 ### 9.6 Capture from an address
 
@@ -891,8 +896,12 @@ score is set there ([ADR 0026](../adr/0026-the-daily-digest-and-the-instant-aler
 and the scheduler starts again at every deploy. It now runs at 09:15 UTC each day, whenever the
 scheduler was last started ([ADR 0027](../adr/0027-a-daily-task-runs-at-a-time-of-day.md)).
 
+Found on 2026-11-29, hours after this was deployed and before its first 09:15: **Operations**
+showed the task as overdue, with no success ever. It had not completed once since Phase 1 went
+live. It stays overdue until the first run.
+
 **Verify** the morning after the deploy: **Operations** shows `operations.housekeeping` with a
-successful run from that morning. Whether it ever ran before can be read on the server:
+successful run from that morning. Its earlier runs, if any, can be read on the server:
 
 ```sh
 docker exec $(docker ps -qf name=api-) entrypoint manage shell -c "from apps.operations.models import TaskRun; print(list(TaskRun.objects.filter(name='operations.housekeeping').order_by('-started_at').values_list('started_at', 'outcome')[:5]))"

@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.accounts.demo import DemoAccess
 from apps.accounts.models import LoginThrottle, Role, User
 from apps.companies.models import Company
+from apps.postings.models import JobPosting
 from apps.sources.models import SourceState
 from apps.tenancy.models import TenantModel
 from config.admin import site
@@ -189,6 +190,20 @@ def test_the_owner_edits_the_catalog_and_reads_the_records(owner):
     # Records the app writes are read here, not made or changed.
     assert on_admin(owner, "/admin/sources/sourcerun/add/").status_code == 403
     assert on_admin(owner, "/admin/postings/jobposting/add/").status_code == 403
+
+
+def test_a_companys_count_is_of_its_own_board(owner):
+    # As on the Companies page: a search result attached to the company is not the board's.
+    company = Company.objects.create(name="Example Corp", ats_type="ashby", ats_slug="examplecorp")
+    now = timezone.now()
+    for source, source_id in [("ashby", "1"), ("ashby", "2"), ("adzuna", "1")]:
+        JobPosting.objects.create(
+            source=source, source_id=source_id, company=company, title="A job",
+            first_seen_at=now, last_seen_at=now,
+        )  # fmt: skip
+
+    listing = on_admin(owner, "/admin/companies/company/")
+    assert b'<td class="field-open_postings">2</td>' in listing.content
 
 
 def test_the_two_actions(owner):

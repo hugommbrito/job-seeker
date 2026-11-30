@@ -13,7 +13,9 @@ deploy. While the app is being worked on, that can be never: expired sessions, o
 windows and old run records are then never cleared.
 
 Whether it had in fact run on the deployed instance was not known when this was decided. A
-time of day is right in both cases, so the answer was not waited for.
+time of day is right in both cases, so the answer was not waited for. (It had not: on
+2026-11-29 the instance showed that the task had never succeeded. The runbook, section 9.14,
+has the record.)
 
 ## Decision
 

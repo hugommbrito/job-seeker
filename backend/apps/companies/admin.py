@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.contrib import admin
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, F, Q, QuerySet
 from django.http import HttpRequest
 
 from apps.companies.models import Company, CompanyOffice
@@ -36,11 +36,16 @@ class CompanyAdmin(OwnerPermissions, admin.ModelAdmin):  # type: ignore[type-arg
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[Company]:
         companies: QuerySet[Company] = super().get_queryset(request)
+        # The board's own postings, as on the Companies page: a search result with this
+        # employer's name is attached to the company too, and is often the same job again.
         return companies.annotate(
-            open_count=Count("postings", filter=Q(postings__closed_at__isnull=True))
+            open_count=Count(
+                "postings",
+                filter=Q(postings__closed_at__isnull=True, postings__source=F("ats_type")),
+            )
         )
 
-    @admin.display(description="Open postings", ordering="open_count")
+    @admin.display(description="Open on its board", ordering="open_count")
     def open_postings(self, company: Any) -> int:
         return int(company.open_count)
 

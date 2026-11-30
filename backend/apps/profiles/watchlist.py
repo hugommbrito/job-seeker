@@ -95,7 +95,11 @@ def _watch_out(watch: Watch) -> WatchOut:
         id=watch.pk,
         company=_company_out(company, True),
         note=watch.note,
-        open_postings=company.postings.filter(closed_at__isnull=True).count(),
+        # The board's own. A search result with this employer's name is attached to the company
+        # too, and counting it here would show the same job twice beside "read at".
+        open_postings=company.postings.filter(
+            closed_at__isnull=True, source=company.ats_type
+        ).count(),
         last_read_at=last.started_at if last else None,
         last_read_outcome=RunOutcome(last.outcome) if last else None,
         created_at=watch.created_at,

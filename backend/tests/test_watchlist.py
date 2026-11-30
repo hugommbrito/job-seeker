@@ -147,6 +147,22 @@ def test_a_watch_says_how_its_board_is_doing(client):
     assert watch["last_read_at"] is not None
 
 
+def test_a_copy_a_search_found_is_not_counted_as_the_boards(client):
+    # A search result whose employer is in the catalog is attached to that company. The number
+    # on a watch stands beside when the board was read, so it counts the board's own postings:
+    # the same job found twice would otherwise be two.
+    company = Company.objects.create(name="Example Corp", ats_type="lever", ats_slug="examplecorp")
+    now = timezone.now()
+    for source, source_id in [("lever", "1"), ("lever", "2"), ("adzuna", "1"), ("adzuna", "9")]:
+        JobPosting.objects.create(
+            source=source, source_id=source_id, company=company, title="A job",
+            first_seen_at=now, last_seen_at=now,
+        )  # fmt: skip
+    _post(client, "/api/watchlist", {"company_id": company.pk})
+
+    assert client.get("/api/watchlist").json()[0]["open_postings"] == 2
+
+
 def test_a_company_is_added_from_its_boards_address(client, make_user, client_for):
     added = _post(
         client,
