@@ -38,6 +38,7 @@ from apps.ranking.models import (
     PostingScore,
     ScoreStage,
 )
+from apps.ranking.pipeline import within_reach
 from apps.sources.linking import name_key
 
 router = Router(tags=["feed"])
@@ -177,9 +178,12 @@ def _item(score: PostingScore, extraction: dict[str, Any] | None) -> dict[str, A
 
 
 def _scores() -> QuerySet[PostingScore]:
-    # Open postings only: one that closed has nothing left to apply to.
-    return PostingScore.objects.filter(posting__closed_at__isnull=True).select_related(
-        "posting", "posting__company", "track"
+    # Open postings only: one that closed has nothing left to apply to. And only those the
+    # person can still see: unfollowing a company takes its postings out of the lists.
+    return (
+        PostingScore.objects.filter(posting__closed_at__isnull=True)
+        .filter(within_reach())
+        .select_related("posting", "posting__company", "track")
     )
 
 

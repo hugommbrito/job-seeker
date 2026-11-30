@@ -463,6 +463,41 @@ def test_what_cannot_be_judged_says_why_and_takes_nobodys_turn(company, person, 
     assert len(gateway.requests) == 2, "and it is not tried again at this version"
 
 
+def test_a_posting_the_person_can_no_longer_see_is_not_judged(company, person, gateway):
+    # A score outlives the follow that brought its posting. Judging it would be paying for a
+    # verdict on something the person asked not to see.
+    posting = make_posting(company)
+    pipeline.rank(person.pk, None)
+    with tenant_context(person.pk):
+        Watch.objects.all().delete()
+
+    counts = judging.judge(person.pk, nowhere())
+    assert (counts["judged"], counts["waiting"], gateway.requests) == (0, 0, [])
+    assert score_of(person, posting).stage == "filtered", "the row is kept"
+
+    with tenant_context(person.pk):
+        Watch.objects.create(company=company)
+    assert judging.judge(person.pk, nowhere())["judged"] == 1
+
+
+def test_a_posting_set_aside_for_want_of_a_track_stops_saying_so_once_there_is_one(
+    company, person, gateway
+):
+    with tenant_context(person.pk):
+        Profile.objects.create(soft={"judged_per_day": 1})
+        Track.objects.update(active=False)
+    first, second = make_posting(company), make_posting(company, text=TEXT + "\nTwo.")
+    assert rank_and_judge(person)["not_evaluated"] == 2
+    assert {score_of(person, p).not_evaluated for p in (first, second)} == {"no_tracks"}
+
+    with tenant_context(person.pk):
+        Track.objects.update(active=True)
+    assert rank_and_judge(person)["judged"] == 1
+    # The one still waiting for its turn waits for that, and no longer for a track.
+    assert sorted(score_of(person, p).not_evaluated for p in (first, second)) == ["", ""]
+    assert sorted(score_of(person, p).stage for p in (first, second)) == ["filtered", "judged"]
+
+
 def test_the_filters_run_again_once_the_posting_has_been_read(company, person, gateway):
     with tenant_context(person.pk):
         Profile.objects.create(hard={"seniority": ["senior"]})

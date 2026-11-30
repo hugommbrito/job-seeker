@@ -27,6 +27,7 @@ from apps.profiles.clock import user_zone
 from apps.profiles.models import Profile
 from apps.profiles.settings import NotifySettings, read
 from apps.ranking.models import PostingScore, ScoreStage
+from apps.ranking.pipeline import within_reach
 from apps.tenancy.context import tenant_context
 
 KIND = "digest"
@@ -67,6 +68,7 @@ def build(today: date, since: datetime, preferences: NotifySettings) -> Digest |
             judged_at__gt=since,
             posting__closed_at__isnull=True,
         )
+        .filter(within_reach())
         .select_related("posting", "posting__company")
         .order_by("-score", "id")[:BEST]
     )

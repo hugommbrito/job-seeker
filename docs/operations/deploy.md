@@ -725,6 +725,37 @@ person's daily number and stops; `not_evaluated` counts postings set aside with 
 aggregator's snippet is never judged; a model failure is retried at the next run, a refusal is
 not).
 
+A person with no active track has nothing judged: each posting that comes up is set aside as
+`no_tracks` and judged once a track exists. Seen on 2026-11-29: two runs set forty postings
+aside each, and the run after the member's tracks were saved judged the first six, every
+call ending `ok`.
+
+When `judged` stays at zero, this says why, in counts and reason codes and nothing of a
+posting's text or a person's evidence:
+
+```sh
+docker exec $(docker ps -qf name=worker-) entrypoint manage shell --no-imports -c "from collections import Counter
+from apps.accounts.models import User
+from apps.experience.models import ExperienceBullet
+from apps.llm.models import LlmCall
+from apps.operations.models import TaskRun
+from apps.profiles.models import Track
+from apps.ranking.models import PostingScore
+from apps.tenancy.context import tenant_context
+for run in TaskRun.objects.filter(name='ranking.rank').order_by('-started_at')[:3]: print(run.started_at.strftime('%m-%d %H:%M'), run.outcome, run.counts)
+for u in User.objects.exclude(role='demo').order_by('pk'):
+    with tenant_context(u.pk):
+        s = PostingScore.objects.all()
+        print('user', u.pk, '| active tracks', Track.objects.filter(active=True).count(), '| bullets', ExperienceBullet.objects.count(), '| postings', s.count(), '| ruled out', s.filter(eliminated=True).count(), '| stages', dict(Counter(s.filter(eliminated=False).values_list('stage', flat=True))), '| set aside', dict(Counter(s.exclude(not_evaluated='').values_list('not_evaluated', flat=True))))
+        print('   why ruled out', dict(Counter(e.get('reason') for row in s.filter(eliminated=True).values_list('eliminations', flat=True) for e in row)))
+        print('   model calls', dict(Counter(LlmCall.objects.values_list('task', 'outcome'))))
+"
+```
+
+Unfollowing a company, or deleting a search, takes its postings out of the feed and out of
+the queue at once; the rows are kept and come back with the follow
+([ADR 0028](../adr/0028-a-persons-lists-and-judging-hold-what-they-can-see-today.md)).
+
 **Verify** after the first day with companies followed and an experience bank filled in:
 
 1. `ranking.rank` shows `judged` above zero.
@@ -746,8 +777,10 @@ not).
    docker exec $(docker ps -qf name=worker-) entrypoint manage rank_stored | sha256sum
    ```
 
-   The two lines are the same. After changing a weight in Settings, `rank_stored` is also how
-   the new scores appear at once instead of at the next judging.
+   The two lines are the same. Run it once something is judged: with nothing judged the
+   output is the one line `0 score(s) recomputed`, and two equal hashes of that show nothing
+   (seen on 2026-11-29). After changing a weight in Settings, `rank_stored` is also how the
+   new scores appear at once instead of at the next judging.
 
 ### 9.10 The feed
 

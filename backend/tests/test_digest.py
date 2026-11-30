@@ -11,7 +11,7 @@ from apps.notifications import digest, tasks
 from apps.notifications.models import ChannelKind, Notification, NotificationChannel
 from apps.notifications.service import Senders
 from apps.postings.models import JobPosting
-from apps.profiles.models import Profile
+from apps.profiles.models import Profile, Watch
 from apps.ranking import judging
 from apps.ranking.models import PostingScore
 from apps.tenancy.context import tenant_context
@@ -155,6 +155,15 @@ def test_a_day_with_nothing_to_say_sends_nothing_and_the_digest_can_be_switched_
     _notify_settings(person, daily_digest=False)
     assert digest.send_due(person.pk, senders, EIGHT) == "off"
     assert mailer.sent == []
+
+
+def test_a_posting_of_a_company_no_longer_followed_is_not_news(person, company, gateway, mailer):
+    make_posting(company)
+    rank_and_judge(person)
+    _judged_at(person, EIGHT - timedelta(hours=1))
+    with tenant_context(person.pk):
+        Watch.objects.all().delete()
+    assert digest.send_due(person.pk, Senders(mailer=mailer), EIGHT) == "nothing"
 
 
 def test_a_digest_inside_quiet_hours_is_in_the_app_at_once_and_pushed_when_they_end(

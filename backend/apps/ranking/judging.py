@@ -37,7 +37,7 @@ from apps.ranking.evidence import RoleEvidence, as_text, evidence_for
 from apps.ranking.extraction import Extracted, quoted_in
 from apps.ranking.facts import PostingFacts, Salary, facts_of
 from apps.ranking.models import NeedsReview, PostingScore, ScoreStage
-from apps.ranking.pipeline import Person, filter_for, load_person, with_office
+from apps.ranking.pipeline import Person, filter_for, load_person, with_office, within_reach
 from apps.sources.breaker import Breaker, SourcePaused
 from apps.sources.connectors import BOARD_SOURCES
 from apps.sources.connectors.base import FormatChanged
@@ -356,6 +356,7 @@ def _pool(limit: int) -> list[PostingScore]:
     """In a tenant context: what is waiting to be judged, closest to a track first."""
     waiting = (
         PostingScore.objects.filter(eliminated=False, posting__closed_at__isnull=True)
+        .filter(within_reach())
         .exclude(stage=ScoreStage.JUDGED, prompt_version=PROMPT_VERSION)
         .exclude(not_evaluated__in=FINAL, prompt_version=PROMPT_VERSION)
         .select_related("posting", "posting__company", "track")
@@ -422,6 +423,7 @@ def judge(user_id: int, http: PoliteClient, default_currency: str = "CAD") -> di
         pool = _pool(left + 20) if left > 0 else []
         counts["waiting"] = (
             PostingScore.objects.filter(eliminated=False, posting__closed_at__isnull=True)
+            .filter(within_reach())
             .exclude(stage=ScoreStage.JUDGED, prompt_version=PROMPT_VERSION)
             .count()
         )
@@ -429,6 +431,10 @@ def judge(user_id: int, http: PoliteClient, default_currency: str = "CAD") -> di
             track.pk: (track.name, evidence_for(track))
             for track in Track.objects.filter(active=True)
         }
+        if evidence:
+            # Set aside while the person had no track. They have one now, and a posting that
+            # waits days for its turn would go on saying they do not.
+            PostingScore.objects.filter(not_evaluated="no_tracks").update(not_evaluated="")
 
     for score in pool:
         if counts["judged"] >= left:

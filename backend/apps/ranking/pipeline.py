@@ -128,6 +128,21 @@ def visible_postings(person: Person) -> QuerySet[JobPosting]:
     )
 
 
+def within_reach() -> Q:
+    """In a tenant context: a filter on scores, for the postings this person can see today.
+
+    A score outlives what brought its posting: the company can be unfollowed, the search
+    deleted, the posting found to repeat another. The row is kept, with whatever the person
+    said about the posting, and counts again if they follow the company again. Meanwhile it is
+    not shown, not announced, and above all not judged: that would be paying for a verdict on
+    something the person asked not to see.
+    """
+    brought = Q(posting__company_id__in=Watch.objects.values("company_id")) | Q(
+        posting_id__in=SearchMatch.objects.values("posting_id")
+    )
+    return brought & Q(posting__canonical_posting__isnull=True)
+
+
 def with_office(facts: PostingFacts, posting: JobPosting) -> PostingFacts:
     """Add the office, when it is the company's one located office in the posting's city."""
     if posting.company is not None and facts.workplace_type != "remote":

@@ -87,6 +87,31 @@ def test_a_closed_posting_leaves_the_feed(client, person, company, gateway):
     assert _feed(client) == {"ranked": 0, "waiting": 0, "ruled_out": 0, "items": []}
 
 
+def test_unfollowing_takes_a_companys_postings_out_of_the_lists_and_keeps_what_was_said(
+    client, person, company, gateway
+):
+    make_posting(company)
+    make_posting(company, text=TEXT + "\nTwo.", location_text="Lisbon", workplace_type="onsite")
+    with tenant_context(person.pk):
+        Profile.objects.create(hard={"locations": ["Toronto"]})
+    rank_and_judge(person)
+    counts = _feed(client)
+    assert (counts["ranked"], counts["ruled_out"]) == (1, 1)
+    (item,) = counts["items"]
+    client.put(f"/api/feed/{item['id']}/feedback", data={"feedback": "up"}, content_type=JSON)
+
+    with tenant_context(person.pk):
+        Watch.objects.all().delete()
+    assert _feed(client) == {"ranked": 0, "waiting": 0, "ruled_out": 0, "items": []}
+    assert _feed(client, "ruled_out")["items"] == []
+
+    # Following again brings them back as they were, the thumb included.
+    with tenant_context(person.pk):
+        Watch.objects.create(company=company)
+    (back,) = _feed(client)["items"]
+    assert (back["id"], back["feedback"], back["score"]) == (item["id"], "up", item["score"])
+
+
 def test_saving_to_the_board_makes_an_application_with_its_own_copy(
     client,
     person,

@@ -35,6 +35,7 @@ added and the old one gets a line pointing to it.
 | [0025](0025-email-and-browser-notifications.md) | Email and browser notifications: two more channels, and web push without a library | Accepted |
 | [0026](0026-the-daily-digest-and-the-instant-alert.md) | The daily digest and the instant alert: once a day by a row, at once by a threshold | Accepted |
 | [0027](0027-a-daily-task-runs-at-a-time-of-day.md) | A task that runs once a day runs at a time of day | Accepted |
+| [0028](0028-a-persons-lists-and-judging-hold-what-they-can-see-today.md) | A person's lists and the judging hold only what they can see today | Accepted |
 
 ## Format
 
