@@ -657,7 +657,14 @@ an answer of 401 or 403 for this alias, so `EMBEDDINGS_ENABLED` is set last.
    | --- | --- |
    | `OPENAI_API_KEY` | An OpenAI key. Used by the `embedder` alias only |
 
-   Redeploy the gateway.
+   Redeploy the gateway: a variable reaches a container only when it is deployed. Then see
+   that the key arrived, by its length and never its value:
+
+   ```sh
+   docker exec $(docker ps -qf name=litellm-) printenv | awk -F= '/^(OPENAI|ANTHROPIC)_API_KEY=/ {print $1 ": " length($0)-length($1)-1 " characters"}'
+   ```
+
+   Zero characters, or no line for it, means the gateway has no such key.
 3. **The worker's key must be allowed to call the alias.** The key from 7.3 lists the models it
    may call, and `embedder` is not among them. Update it with the master key:
 
@@ -665,12 +672,14 @@ an answer of 401 or 403 for this alias, so `EMBEDDINGS_ENABLED` is set last.
    read -rs LITELLM_MASTER_KEY && read -rs WORKER_KEY
    docker run --rm --network coolify curlimages/curl -sS http://litellm:4000/key/update \
      -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
-     -d "{\"key\": \"$WORKER_KEY\", \"models\": [\"extractor\", \"fit-judge\", \"email-classifier\", \"writer\", \"embedder\"]}"
+     -d "{\"key\": \"$WORKER_KEY\", \"models\": [\"extractor\", \"fit-judge\", \"email-classifier\", \"writer\", \"embedder\"]}" \
+     | sed -E 's/"key":"[^"]*"/"key":"(hidden)"/' | head -c 400
    ```
 
-   `WORKER_KEY` is the value of `LLM_GATEWAY_KEY` in the app. **Verify** that the endpoint and
-   its body are as LiteLLM's documentation for the deployed version gives them; this was
-   written from it and not run.
+   `WORKER_KEY` is the value of `LLM_GATEWAY_KEY` in the app. The answer names the models the
+   key may now call. Run on 2026-11-29 against LiteLLM 1.108.5: the endpoint and its body are
+   right. The answer also repeats the key in full, which is why the command hides it: without
+   that, the key is on the screen and in whatever the screen is copied to.
 4. **Verify** the alias answers, from the worker's own key, before switching anything on:
 
    ```sh
@@ -680,7 +689,9 @@ an answer of 401 or 403 for this alias, so `EMBEDDINGS_ENABLED` is set last.
    ```
 
    The answer starts with `{"object":"list"` or `{"model":` and holds a list of numbers. An
-   error naming the key means step 3 did not take; one naming OpenAI means step 2.
+   error naming the key means step 3 did not take; one naming OpenAI means step 2. Found on
+   2026-11-29: OpenAI's 401, "You didn't provide an API key", is what comes back when the
+   gateway's container has no key, and the check in step 2 shows it.
 5. Set the variable in the app and redeploy:
 
    | Variable | Value |
