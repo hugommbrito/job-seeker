@@ -16,7 +16,6 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from decimal import Decimal
 from typing import Any, Literal
 
 import pydantic
@@ -35,9 +34,15 @@ from apps.ranking import extraction as extracting
 from apps.ranking import scoring
 from apps.ranking.evidence import RoleEvidence, as_text, evidence_for
 from apps.ranking.extraction import Extracted, quoted_in
-from apps.ranking.facts import PostingFacts, Salary, facts_of
+from apps.ranking.facts import PostingFacts
 from apps.ranking.models import NeedsReview, PostingScore, ScoreStage
-from apps.ranking.pipeline import Person, filter_for, load_person, with_office, within_reach
+from apps.ranking.pipeline import (
+    Person,
+    facts_with,
+    filter_for,
+    load_person,
+    within_reach,
+)
 from apps.sources.breaker import Breaker, SourcePaused
 from apps.sources.connectors import BOARD_SOURCES
 from apps.sources.connectors.base import FormatChanged
@@ -192,26 +197,6 @@ def check(
 
 
 # --- Facts, once the posting has been read
-
-
-def facts_with(
-    posting: JobPosting, extraction: dict[str, Any], default_currency: str
-) -> PostingFacts:
-    """The posting's facts with what the extraction adds. Structured fields stay in front."""
-    facts = with_office(facts_of(posting, default_currency), posting)
-    if facts.seniority is None and extraction["seniority"] != "unknown":
-        facts.seniority = extraction["seniority"]
-    facts.days_on_site = extraction["onsite_days_per_week"]
-    low, high = extraction["salary_min"], extraction["salary_max"]
-    if posting.salary_origin != SalaryOrigin.STRUCTURED and (low is not None or high is not None):
-        facts.salary = Salary(
-            Decimal(str(low)) if low is not None else None,
-            Decimal(str(high)) if high is not None else None,
-            extraction["salary_currency"] or default_currency,
-            extraction["salary_period"],
-            "text",
-        )
-    return facts
 
 
 def reposts_of(posting: JobPosting) -> int:

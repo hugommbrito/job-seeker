@@ -19,6 +19,7 @@ from apps.llm import gateway as gateway_module
 from apps.llm.gateway import GatewayResult, Usage
 from apps.llm.models import CallOutcome, LlmCall
 from apps.operations.models import TaskRun
+from apps.postings.services import content_hash
 from apps.profiles.models import Profile, Track, Watch
 from apps.profiles.settings import COMPONENTS, HardFilters, SoftSettings
 from apps.ranking import extraction as extracting
@@ -104,7 +105,7 @@ def test_a_disagreement_with_the_sources_own_fields_is_named(company):
     )
     assert extracting.verify(said, posting)["conflicts"] == ["salary", "ai_screening"]
     # The structured value is the one the facts use.
-    facts = judging.facts_with(posting, extracting.verify(said, posting), "CAD")
+    facts = pipeline.facts_with(posting, extracting.verify(said, posting), "CAD")
     assert facts.salary == Salary(Decimal("90000"), Decimal("110000"), "CAD", "year", "structured")
 
 
@@ -536,6 +537,46 @@ def test_the_filters_run_again_once_the_posting_has_been_read(company, person, g
     assert [request.model for request in gateway.requests] == ["extractor"], (
         "no verdict was paid for"
     )
+
+
+def test_what_a_reading_ruled_out_stays_out_and_leaves_the_queue(company, person, gateway):
+    # The first pass used to know only the posting's own fields, so it let back in, every run,
+    # what the reading had ruled out. Each came back to the front of the queue and was ruled
+    # out again for nothing, and enough of them kept everything behind from ever being judged.
+    with tenant_context(person.pk):
+        Profile.objects.create(hard={"seniority": ["senior"]}, soft={"judged_per_day": 1})
+    juniors = [make_posting(company, text=TEXT + "\nThis is a junior position.") for _ in range(21)]
+    # Its text says no level, so the same answer leaves this one's level unknown.
+    whole = make_posting(company)
+    gateway.extraction = extracted(seniority="junior", seniority_quote="This is a junior position.")
+    pipeline.rank(person.pk, None)
+    with tenant_context(person.pk):
+        PostingScore.objects.exclude(posting=whole).update(similarity=0.9)
+        PostingScore.objects.filter(posting=whole).update(similarity=0.1)
+
+    first = judging.judge(person.pk, nowhere())
+    assert (first["eliminated"], first["judged"]) == (21, 0)
+
+    assert pipeline.rank(person.pk, None)["eliminated"] == 21, "the first pass now knows"
+    assert all(score_of(person, junior).eliminated for junior in juniors)
+    second = judging.judge(person.pk, nowhere())
+    assert (second["eliminated"], second["judged"]) == (0, 1)
+    assert score_of(person, whole).stage == "judged"
+
+
+def test_a_reading_of_a_text_since_rewritten_rules_nothing_out(company, person, gateway):
+    with tenant_context(person.pk):
+        Profile.objects.create(hard={"seniority": ["senior"]})
+    posting = make_posting(company, text=TEXT + "\nThis is a junior position.")
+    gateway.extraction = extracted(seniority="junior", seniority_quote="This is a junior position.")
+    assert rank_and_judge(person)["eliminated"] == 1
+
+    # The company rewrote it. What was read of the old text says nothing about the new one.
+    posting.description_text = TEXT
+    posting.content_hash = content_hash(TEXT)
+    posting.save()
+    pipeline.rank(person.pk, None)
+    assert score_of(person, posting).eliminated is False
 
 
 def test_a_model_failure_never_drops_amake_posting(company, person, gateway, monkeypatch):

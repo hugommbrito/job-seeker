@@ -403,9 +403,11 @@ It prints one address.
 
 ## 9. Phase 2: evidence, discovery and ranking
 
-**Status on 2026-11-29: deployed; the probes of 9.3, the tunnel and the catalog of 9.5 and the
-first readings of 9.4 have been seen on the server.** Every step below that has not been run there is marked **verify**. Phase 2
-adds no service to the compose file.
+**Status on 2026-11-30: deployed. Seen on the server: the probes of 9.3, the tunnel and the
+catalog of 9.5, the first readings of 9.4, `verify` with the commute ladders (9.1, 9.7), the
+transit seed (9.7), embeddings (9.8), reproducible scores (9.9) and the first daily upkeep
+(9.14).** Every step below that has not been run there is marked **verify**. Phase 2 adds no
+service to the compose file.
 
 Nothing below has to be done at once. Every part is off until what it needs is there, and the
 app runs as before without it:
@@ -432,9 +434,10 @@ commit message, and each only adds tables or columns: no existing row is rewritt
 
 1. Run a backup by hand from Coolify (section 6.2) and see it in the bucket.
 2. Deploy. `migrate` runs first, as always.
-3. **Verify**: `docker exec $(docker ps -qf name=api-) entrypoint manage verify` passes. It reads
+3. `docker exec $(docker ps -qf name=api-) entrypoint manage verify` passes. It reads
    every table's class and policy from the database, so a new per-user table that lost its policy
-   on the way would fail here.
+   on the way would fail here. Seen on 2026-11-30 with every Phase 2 table in place:
+   `verify: all checks passed`.
 
 ### 9.2 The experience bank
 
@@ -502,8 +505,9 @@ two variables below nothing is asked and the page says the server is not set up.
    pages per search; lower it if the plan allows less.
 4. **Verify**: save a search, wait for the next run (up to 30 minutes), and see "N posting(s) so
    far" under it. As the owner, **Operations** lists Adzuna among the sources.
-5. **Verify** that the key is in no log, since it travels in the address of every request:
-   `docker logs --since 1h $(docker ps -qf name=worker-) 2>&1 | grep -c 'app_key'` prints `0`.
+5. The key is in no log, though it travels in the address of every request:
+   `docker logs --since 1h $(docker ps -qf name=worker-) 2>&1 | grep -c 'app_key'` prints `0`
+   (seen on 2026-11-30, with ten searches being read).
 
 Adzuna's format comes from its documentation. Seen on 2026-11-29: **Operations** listed Adzuna
 with its first two readings and none failed, so the live answer has the documented outer shape;
@@ -606,8 +610,9 @@ docker exec $(docker ps -qf name=worker-) entrypoint manage seed_transit --dry-r
 docker exec $(docker ps -qf name=worker-) entrypoint manage seed_transit
 ```
 
-**Verify**: it prints a count per mode and per rapid-transit line and ends with "Wrote N
-stops". If an answer came back thinned out (a line missing, or far fewer stops of a mode than
+It prints a count per mode and per rapid-transit line and ends with "Wrote N stops". Seen on
+2026-11-30, after the seed: 70 subway, 39 light-rail, 619 streetcar and 20,315 bus stops
+stored, so the floors below let a real answer through. If an answer came back thinned out (a line missing, or far fewer stops of a mode than
 exist), it refuses, says which, and keeps the stops already stored. The floors it checks
 against were written from what Toronto's network should have, not from a real answer: if a
 sound-looking seed is refused, the floor is what to look at
@@ -633,8 +638,8 @@ or taken from the browser's own location, and goes nowhere
 source, or `not_found` when the geocoder only knew the city. One marked `not_found` is placed by
 hand; clearing the mark has it asked about again.
 
-**Verify** on the deployed database: `entrypoint manage verify` now also prints
-`commute ladders: 0 problem(s)`.
+On the deployed database, `entrypoint manage verify` now also prints
+`commute ladders: 0 problem(s)` (seen on 2026-11-30, with the stops seeded).
 
 ### 9.8 Ranking, and the `embedder` alias (needs an OpenAI key)
 
@@ -700,9 +705,10 @@ an answer of 401 or 403 for this alias, so `EMBEDDINGS_ENABLED` is set last.
    | --- | --- |
    | `EMBEDDINGS_ENABLED` | `1` once step 4 has answered. `0`, the default, leaves what passed the filters in the order it was found |
 
-6. **Verify**: within 30 minutes **Operations** shows `ranking.rank` with `embedded` above zero
-   in its counts on the first run and near zero afterwards: a posting is embedded once, for
-   everyone, and again only when its text changes.
+6. Within 30 minutes **Operations** shows `ranking.rank` with `embedded` above zero in its
+   counts on the first run and near zero afterwards: a posting is embedded once, for everyone,
+   and again only when its text changes. Seen on 2026-11-30: the first run after the flag
+   compared the board postings with the tracks, and that evening's runs showed `embedded: 0`.
 
 The migration of this deploy adds columns to `profiles_profile` and `profiles_track`, each empty
 or with a constant default, and checks that the `vector` extension is installed. If it stops
@@ -752,13 +758,23 @@ for u in User.objects.exclude(role='demo').order_by('pk'):
 "
 ```
 
+A second way to `judged: 0`, found on 2026-11-30: two runs in a row judged nothing and
+reported the same `eliminated` count, with postings waiting and allowance left. The code had a
+fault that does exactly this. A posting that only its reading could rule out was let back in
+by the first pass of every run and ruled out again by judging, for nothing; once the day's
+allowance plus twenty of them were at the front of the queue, nothing behind was reached. The
+first pass now filters on the reading too
+([ADR 0035](../adr/0035-the-first-pass-filters-on-a-postings-reading-once-there-is-one.md)).
+**Verify** after deploying that commit: `judged` is above zero again on a run with allowance
+left, which is what shows the fault was the cause there.
+
 Unfollowing a company, or deleting a search, takes its postings out of the feed and out of
 the queue at once; the rows are kept and come back with the follow
 ([ADR 0028](../adr/0028-a-persons-lists-and-judging-hold-what-they-can-see-today.md)).
 
 **Verify** after the first day with companies followed and an experience bank filled in:
 
-1. `ranking.rank` shows `judged` above zero.
+1. `ranking.rank` shows `judged` above zero. (Seen: thirteen postings judged by 2026-11-30.)
 2. The gateway's budget moved by roughly what the `llm_calls` of the day add up to, and the
    second and later judging calls of a run read their prompt from the cache: on the worker,
 
@@ -779,7 +795,7 @@ the queue at once; the rows are kept and come back with the follow
 
    The two lines are the same. Run it once something is judged: with nothing judged the
    output is the one line `0 score(s) recomputed`, and two equal hashes of that show nothing
-   (seen on 2026-11-29). After changing a weight in Settings, `rank_stored` is also how the
+   (seen on 2026-11-29). Seen on 2026-11-30 with thirteen scores: the two hashes were equal. After changing a weight in Settings, `rank_stored` is also how the
    new scores appear at once instead of at the next judging.
 
 ### 9.10 The feed
@@ -952,8 +968,9 @@ Found on 2026-11-29, hours after this was deployed and before its first 09:15: *
 showed the task as overdue, with no success ever. It had not completed once since Phase 1 went
 live. It stays overdue until the first run.
 
-**Verify** the morning after the deploy: **Operations** shows `operations.housekeeping` with a
-successful run from that morning. Its earlier runs, if any, can be read on the server:
+The morning after the deploy, **Operations** shows `operations.housekeeping` with a
+successful run from that morning. Seen on 2026-11-30: the 09:15 run ended `ok`, the first one
+ever. Its earlier runs, if any, can be read on the server:
 
 ```sh
 docker exec $(docker ps -qf name=api-) entrypoint manage shell -c "from apps.operations.models import TaskRun; print(list(TaskRun.objects.filter(name='operations.housekeeping').order_by('-started_at').values_list('started_at', 'outcome')[:5]))"

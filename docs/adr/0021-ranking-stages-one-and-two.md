@@ -57,3 +57,5 @@ is no embedder.
   recognised by their size and replaced as postings are next ranked.
 - The first deploy carries a migration that adds columns to two live tables and needs the
   `vector` extension, which the bootstrap script installs.
+- Since [ADR 0035](0035-the-first-pass-filters-on-a-postings-reading-once-there-is-one.md),
+  the first stage also filters on a posting's reading once judging has had it read.

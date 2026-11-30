@@ -48,7 +48,14 @@ from apps.ranking import judging, scoring
 from apps.ranking.evidence import EvidenceBullet, RoleEvidence, evidence_for
 from apps.ranking.facts import PostingFacts, facts_of
 from apps.ranking.models import GoldenLabel, PostingScore, Stratum
-from apps.ranking.pipeline import Person, TrackView, filter_for, load_person, with_office
+from apps.ranking.pipeline import (
+    Person,
+    TrackView,
+    facts_with,
+    filter_for,
+    load_person,
+    with_office,
+)
 from apps.tenancy.context import tenant_context
 
 # A label of 4 or 5 is a posting the person would want to see near the top.
@@ -414,7 +421,7 @@ def run_case(world: World, case: FrozenCase, variant: Variant) -> CaseRun:
         return CaseRun(posting.pk, str(read.outcome), calls=tuple(calls))
     reading = extracting.verify(read.output, posting)
 
-    facts = located(judging.facts_with(posting, reading, currency))
+    facts = located(facts_with(posting, reading, currency))
     second, _passing = filter_for(world.person, facts)
     if second.rejections:
         return CaseRun(posting.pk, "ruled_out", calls=tuple(calls))

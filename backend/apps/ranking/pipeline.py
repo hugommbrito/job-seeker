@@ -1,8 +1,9 @@
 """Ranking one person's postings: the stages, in order, each writing down what it decided.
 
-1. **Hard filters**, on what the source and the rules give. A posting is ruled out only on a
-   known fact, and the reason is stored. A posting is ruled out only when every active track
-   rules it out: a track may have filters of its own.
+1. **Hard filters**, on what the source and the rules give, and on what the posting's reading
+   adds once somebody's judging has had it read. A posting is ruled out only on a known fact,
+   and the reason is stored. A posting is ruled out only when every active track rules it out:
+   a track may have filters of its own.
 2. **Similarity** between each posting and each active track. The closest track wins. It only
    orders the queue for the next stage; nothing is ruled out here.
 
@@ -21,6 +22,8 @@ import hashlib
 import logging
 from dataclasses import dataclass, field
 from datetime import timedelta
+from decimal import Decimal
+from typing import Any
 
 from django.conf import settings
 from django.db.models import Q, QuerySet
@@ -32,12 +35,13 @@ from apps.geo.offices import office_in, point_of
 from apps.llm.embeddings import Embedded, Embedder, EmbeddingFailed
 from apps.llm.models import CallOutcome, LlmCall
 from apps.llm.pricing import estimate_embedding
-from apps.postings.models import JobPosting
+from apps.postings.models import JobPosting, SalaryOrigin
 from apps.profiles.models import Profile, SavedSearch, SearchMatch, Track, Watch
 from apps.profiles.settings import HardFilters, SoftSettings, TrackFilters, read
+from apps.ranking import extraction as extracting
 from apps.ranking import filters
 from apps.ranking.evidence import evidence_for, track_text
-from apps.ranking.facts import PostingFacts, facts_of
+from apps.ranking.facts import PostingFacts, Salary, facts_of
 from apps.ranking.models import HiddenCompany, PostingEmbedding, PostingScore, ScoreStage
 from apps.sources.linking import name_key
 from apps.tenancy.context import tenant_context
@@ -148,6 +152,26 @@ def with_office(facts: PostingFacts, posting: JobPosting) -> PostingFacts:
     if posting.company is not None and facts.workplace_type != "remote":
         office = office_in(posting.company, facts.places)
         facts.office = point_of(office) if office is not None else None
+    return facts
+
+
+def facts_with(
+    posting: JobPosting, extraction: dict[str, Any], default_currency: str
+) -> PostingFacts:
+    """The posting's facts with what the extraction adds. Structured fields stay in front."""
+    facts = with_office(facts_of(posting, default_currency), posting)
+    if facts.seniority is None and extraction["seniority"] != "unknown":
+        facts.seniority = extraction["seniority"]
+    facts.days_on_site = extraction["onsite_days_per_week"]
+    low, high = extraction["salary_min"], extraction["salary_max"]
+    if posting.salary_origin != SalaryOrigin.STRUCTURED and (low is not None or high is not None):
+        facts.salary = Salary(
+            Decimal(str(low)) if low is not None else None,
+            Decimal(str(high)) if high is not None else None,
+            extraction["salary_currency"] or default_currency,
+            extraction["salary_period"],
+            "text",
+        )
     return facts
 
 
@@ -318,9 +342,19 @@ def rank(user_id: int, embedder: Embedder | None) -> dict[str, int]:
         person = load_person(user_id)
         budget = _texts_left(user_id)
 
+    postings = list(visible_postings(person))
+    # A posting that judging had read is filtered on what the reading said, as judging did.
+    # On its own fields alone it would pass again here on every run, come back to the front of
+    # the queue and be ruled out again there, in the place of one still waiting to be judged.
+    readings = extracting.stored_for(postings)
+    currency = settings.DEFAULT_CURRENCY
     decisions: dict[int, tuple[filters.FilterResult, list[int]]] = {}
-    for posting in visible_postings(person):
-        facts = with_office(facts_of(posting, default_currency=settings.DEFAULT_CURRENCY), posting)
+    for posting in postings:
+        reading = readings.get(posting.pk)
+        if reading is None:
+            facts = with_office(facts_of(posting, default_currency=currency), posting)
+        else:
+            facts = facts_with(posting, reading, currency)
         decisions[posting.pk] = filter_for(person, facts)
     counts["postings"] = len(decisions)
     passed = [

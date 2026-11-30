@@ -11,6 +11,7 @@ the field is listed under "conflicts": flagged, not resolved.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from typing import Any, Literal
 
 import pydantic
@@ -220,6 +221,19 @@ def stored(posting: JobPosting) -> PostingExtraction | None:
     return PostingExtraction.objects.filter(
         posting=posting, prompt_version=PROMPT_VERSION, content_hash=posting.content_hash
     ).first()
+
+
+def stored_for(postings: Iterable[JobPosting]) -> dict[int, dict[str, Any]]:
+    """What has been read of each of these postings' present text, by posting, in one query."""
+    hashes = {posting.pk: posting.content_hash for posting in postings}
+    readings = PostingExtraction.objects.filter(
+        posting_id__in=list(hashes), prompt_version=PROMPT_VERSION
+    )
+    return {
+        reading.posting_id: reading.data
+        for reading in readings
+        if reading.content_hash == hashes[reading.posting_id]
+    }
 
 
 def store(posting: JobPosting, data: dict[str, Any]) -> PostingExtraction:
