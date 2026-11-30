@@ -39,6 +39,7 @@ container.
 - One more scheduled task writes a run record every fifteen minutes.
 - Lever's European instance has another host; a company there answers 404 and its run says so.
 - Lever's format is from its documentation only. `manage.py probe lever <site>` is the check,
-  and is a runbook step.
+  and is a runbook step. (Run on 2026-11-29 against a live board: every entry was understood.
+  The runbook, section 9.3, has the record.)
 - The same reasoning applies to every other daily job. `operations.housekeeping` is still on an
   interval; whether it has ever run on the server is an open question for the operator.

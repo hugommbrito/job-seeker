@@ -403,8 +403,9 @@ It prints one address.
 
 ## 9. Phase 2: evidence, discovery and ranking
 
-**Status: written with the code, not yet run on the server.** Every step below that has not been
-run there is marked **verify**. Phase 2 adds no service to the compose file.
+**Status on 2026-11-29: written with the code; the probes of 9.3 and the tunnel of 9.5 have been
+run on the server.** Every step below that has not been run there is marked **verify**. Phase 2
+adds no service to the compose file.
 
 Nothing below has to be done at once. Every part is off until what it needs is there, and the
 app runs as before without it:
@@ -458,9 +459,9 @@ timer in the scheduler, so a deploy does not reset it.
 | --- | --- |
 | `HTTP_USER_AGENT` | The default names the app. Add a contact address, so a source that minds can say so: `job-seeker/0.1 (self-hosted job-search assistant; contact: you@example.org)` |
 
-**Verify**: probe two live boards. The probe makes one request to the source, in its turn, and
+Probe a live board of each system. The probe makes one request to the source, in its turn, and
 writes nothing to the catalog; each run is recorded in `source_runs`. Replace the board names
-with two companies' own (the last part of their board's address):
+with companies' own (the last part of their board's address):
 
 ```sh
 docker exec $(docker ps -qf name=worker-) entrypoint manage probe greenhouse <board>
@@ -470,9 +471,11 @@ docker exec $(docker ps -qf name=worker-) entrypoint manage probe lever <board>
 
 Each prints how many postings it read, how many entries it did not understand and why, and
 ends with `OK`. `CHANGED` means the source answered in another shape than the one documented;
-`PAUSED` means it answered 429 or 403 and will not be asked again for six hours. Lever's format
-comes from its documentation and was not checked against a live board before this: its probe is
-the check.
+`PAUSED` means it answered 429 or 403 and will not be asked again for six hours.
+
+Run on 2026-11-29 against one live board of each system: every entry was understood and each
+probe ended `OK`. That was the first time Lever's format, written from its documentation, met a
+live board, and it held. Run a system's probe again when its runs start ending `changed`.
 
 A source that refuses (429 or 403) is paused at once for six hours, and one that fails three
 times in a row for one hour. The owner gets one notification per pause. As the owner,
@@ -521,11 +524,19 @@ named in `DJANGO_ADMIN_HOSTS`, which the public proxy never forwards
    | `DJANGO_ADMIN_HOSTS` | `localhost:8001`. Empty, the default, serves the admin nowhere |
 
 2. From your own machine, open a tunnel to the api container. The container's address is found
-   on the server by the command inside; replace only the server's name:
+   on the server by the second line; replace only the server's name:
 
    ```sh
-   ssh -N -L 8001:$(ssh <server> "docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' \$(docker ps -qf name=api-) | cut -d' ' -f1"):8000 <server>
+   SERVER=<server>
+   IP=$(ssh $SERVER 'D=docker; docker ps >/dev/null 2>&1 || D="sudo -n docker"; $D inspect -f "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}" $($D ps -qf name=api- | head -1) | cut -d" " -f1')
+   if [ -n "$IP" ]; then ssh -N -L 8001:$IP:8000 $SERVER; else echo "no api container found: the line above says why"; fi
    ```
+
+   The tunnel stays open, printing nothing, until Ctrl-C. The lookup uses `sudo` when the SSH
+   user may not talk to Docker, and no tunnel is opened when it finds nothing. Found on
+   2026-11-29: ssh accepts a forward to an empty address, and the browser then says only that
+   the connection was reset. A container's address changes with every deploy, which looks the
+   same: open the tunnel again after one.
 
 3. **Verify**: open `http://localhost:8001/admin/` in Chrome or Firefox (Safari does not send a
    secure cookie to `http://localhost`) and sign in as the owner. The page is styled, which shows
