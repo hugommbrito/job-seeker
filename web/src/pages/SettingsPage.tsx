@@ -9,6 +9,7 @@ import {
   TimezoneSection,
   TracksSection,
 } from "@/components/settings/Sections";
+import { AnswersSection } from "@/components/settings/AnswersSection";
 import { CvDetailsSection } from "@/components/settings/CvDetailsSection";
 import { EmailSection } from "@/components/settings/EmailSection";
 import { PushSection } from "@/components/settings/PushSection";
@@ -51,6 +52,9 @@ export function SettingsPage() {
       </Section>
       <Section title="CV details">
         <CvDetailsSection />
+      </Section>
+      <Section title="Screening answers">
+        <AnswersSection />
       </Section>
       <Section title="Saved searches">
         <SearchesSection />

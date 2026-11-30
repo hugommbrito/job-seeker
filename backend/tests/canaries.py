@@ -19,7 +19,15 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.applications.models import Application, ApplicationEvent, Contact, EventKind
 from apps.companies.models import Company
-from apps.cv.models import AnalysisStatus, BuildStatus, CvBuild, CvDetails, CvLine, PostingAnalysis
+from apps.cv.models import (
+    AnalysisStatus,
+    Answer,
+    BuildStatus,
+    CvBuild,
+    CvDetails,
+    CvLine,
+    PostingAnalysis,
+)
 from apps.documents.models import Document, DocumentBlob
 from apps.documents.store import document_store
 from apps.experience.models import (
@@ -137,6 +145,11 @@ def _posting_analyses(user: User, canary: str) -> None:
             "seniority_quote": "",
         },
     )
+
+
+@seeds(Answer)
+def _answers(user: User, canary: str) -> None:
+    Answer.objects.create(question=canary, text=canary)
 
 
 @seeds(CvDetails)

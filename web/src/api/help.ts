@@ -202,3 +202,56 @@ export function useDiscardBuild(applicationId: number) {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: buildsKey(applicationId), exact: true }),
   });
 }
+
+// --- Screening answers
+
+export type Answer = components["schemas"]["AnswerOut"];
+export type AnswerInput = components["schemas"]["AnswerIn"];
+export type AnswerKind = components["schemas"]["AnswerKind"];
+
+const ANSWERS_KEY = ["cv", "answers"] as const;
+
+export function useAnswers() {
+  return useQuery({
+    queryKey: ANSWERS_KEY,
+    queryFn: async (): Promise<Answer[]> => {
+      const { data, error, response } = await api.GET("/api/cv/answers");
+      if (!data) throw new ApiError(response.status, errorMessage(error, "Could not load your answers."));
+      return data;
+    },
+  });
+}
+
+function useAnswersChange<Input>(run: (input: Input) => Promise<void>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ANSWERS_KEY }),
+  });
+}
+
+export function useAddAnswer() {
+  return useAnswersChange(async (body: AnswerInput) => {
+    const { error, response } = await api.POST("/api/cv/answers", { body });
+    if (!response.ok) throw new ApiError(response.status, errorMessage(error, "Could not add the answer."));
+  });
+}
+
+export function useChangeAnswer() {
+  return useAnswersChange(async ({ id, body }: { id: number; body: AnswerInput }) => {
+    const { error, response } = await api.PUT("/api/cv/answers/{answer_id}", {
+      params: { path: { answer_id: id } },
+      body,
+    });
+    if (!response.ok) throw new ApiError(response.status, errorMessage(error, "Could not save the answer."));
+  });
+}
+
+export function useDeleteAnswer() {
+  return useAnswersChange(async (id: number) => {
+    const { error, response } = await api.DELETE("/api/cv/answers/{answer_id}", {
+      params: { path: { answer_id: id } },
+    });
+    if (!response.ok) throw new ApiError(response.status, errorMessage(error, "Could not remove the answer."));
+  });
+}

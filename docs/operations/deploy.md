@@ -974,6 +974,7 @@ PDFs.
 | 10.3 | The analysis of an application's posting | The gateway of 7.3; an active track |
 | 10.4 | Tailored CVs | Your details in **Settings → CV details**; the gateway of 7.3 |
 | 10.5 | The phase's acceptance: a CV for a real posting | A real posting on the board |
+| 10.6 | Screening answers | Nothing new |
 
 Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
 9.1. Each Phase 3 migration only adds a table, and its commit message says so.
@@ -1068,3 +1069,12 @@ no evidence level rises, the PDF is two pages and its text layer matches.
    `OK`, or with each problem and an error. It reads only.
 5. Open the PDF and read it as an employer would. The skills line lists only skills tagged on the
    bullets shown.
+
+### 10.6 Screening answers
+
+Migration: one new per-user table (`cv_answer`). No server step and no model call: the answers
+are the person's own words.
+
+**Verify** on the server: **Settings → Screening answers**, add an answer of each kind you use;
+each application then lists them under **Screening answers**, the posting's language first, with
+a **Copy** button.

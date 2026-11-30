@@ -689,6 +689,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cv/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Answers */
+        get: operations["apps_cv_api_list_answers"];
+        put?: never;
+        /** Add Answer */
+        post: operations["apps_cv_api_add_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cv/answers/{answer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Answer */
+        put: operations["apps_cv_api_change_answer"];
+        post?: never;
+        /** Delete Answer */
+        delete: operations["apps_cv_api_delete_answer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cv/details": {
         parameters: {
             query?: never;
@@ -1366,6 +1402,46 @@ export interface components {
          * @enum {string}
          */
         AnalysisStatus: "pending" | "ready" | "not_evaluated";
+        /** AnswerIn */
+        AnswerIn: {
+            /** @default other */
+            kind: components["schemas"]["AnswerKind"];
+            /**
+             * Language
+             * @default en
+             * @enum {string}
+             */
+            language: "en" | "fr";
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * AnswerKind
+         * @enum {string}
+         */
+        AnswerKind: "salary" | "why_us" | "availability" | "authorisation" | "other";
+        /** AnswerOut */
+        AnswerOut: {
+            /** Id */
+            id: number;
+            kind: components["schemas"]["AnswerKind"];
+            /** Language */
+            language: string;
+            /** Question */
+            question: string;
+            /** Text */
+            text: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** ApplicationDetailOut */
         ApplicationDetailOut: {
             /** Applied At */
@@ -4536,6 +4612,96 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WatchOut"];
                 };
+            };
+        };
+    };
+    apps_cv_api_list_answers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerOut"][];
+                };
+            };
+        };
+    };
+    apps_cv_api_add_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_change_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                answer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_delete_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                answer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

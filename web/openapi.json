@@ -195,6 +195,93 @@
         "title": "AnalysisStatus",
         "type": "string"
       },
+      "AnswerIn": {
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerKind"
+              }
+            ],
+            "default": "other"
+          },
+          "language": {
+            "default": "en",
+            "enum": [
+              "en",
+              "fr"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "question": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Question",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AnswerIn",
+        "type": "object"
+      },
+      "AnswerKind": {
+        "enum": [
+          "salary",
+          "why_us",
+          "availability",
+          "authorisation",
+          "other"
+        ],
+        "title": "AnswerKind",
+        "type": "string"
+      },
+      "AnswerOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AnswerKind"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "question",
+          "text",
+          "language",
+          "updated_at"
+        ],
+        "title": "AnswerOut",
+        "type": "object"
+      },
       "ApplicationDetailOut": {
         "properties": {
           "applied_at": {
@@ -7734,6 +7821,147 @@
         "summary": "Add Company",
         "tags": [
           "discovery"
+        ]
+      }
+    },
+    "/api/cv/answers": {
+      "get": {
+        "operationId": "apps_cv_api_list_answers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AnswerOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Answers",
+        "tags": [
+          "application help"
+        ]
+      },
+      "post": {
+        "operationId": "apps_cv_api_add_answer",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Add Answer",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/cv/answers/{answer_id}": {
+      "delete": {
+        "operationId": "apps_cv_api_delete_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "title": "Answer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Delete Answer",
+        "tags": [
+          "application help"
+        ]
+      },
+      "put": {
+        "operationId": "apps_cv_api_change_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "title": "Answer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Change Answer",
+        "tags": [
+          "application help"
         ]
       }
     },

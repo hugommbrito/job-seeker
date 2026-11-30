@@ -50,6 +50,14 @@ export const BUILD_STATUS: Record<string, string> = {
   final: "On file",
 };
 
+export const ANSWER_KINDS: Record<string, string> = {
+  salary: "Salary expectation",
+  why_us: "Why this company",
+  availability: "Availability",
+  authorisation: "Work authorisation",
+  other: "Other",
+};
+
 export const LANGUAGE_LABELS: Record<string, string> = {
   "en-CA": "English (Canada)",
   "fr-CA": "French (Canada)",

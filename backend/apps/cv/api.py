@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import difflib
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from django.db import transaction
 from django.http import HttpRequest
@@ -18,6 +18,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router, Schema, Status
 from ninja.errors import HttpError
+from pydantic import StringConstraints
 
 from apps.accounts.demo import demo_denied, demo_readable
 from apps.applications.models import Application
@@ -26,6 +27,8 @@ from apps.cv import building, details
 from apps.cv.details import Details
 from apps.cv.models import (
     AnalysisStatus,
+    Answer,
+    AnswerKind,
     BuildStatus,
     CvBuild,
     CvLine,
@@ -38,6 +41,9 @@ from apps.tenancy.context import current_user_id
 
 router = Router(tags=["application help"])
 details_router = Router(tags=["application help"])
+
+# A form asks a handful of questions; a few dozen answers cover them in two languages.
+MAX_ANSWERS = 60
 
 
 class EvidenceBulletOut(Schema):
@@ -452,4 +458,54 @@ def render(request: HttpRequest, application_id: int, build_id: int) -> Status[C
 def discard_build(request: HttpRequest, application_id: int, build_id: int) -> Status[None]:
     """Remove a build. A PDF it filed stays with the application's documents."""
     _build(application_id, build_id).delete()
+    return Status(204, None)
+
+
+# --- Screening answers: the person's own replies to the questions application forms ask
+
+
+class AnswerIn(Schema):
+    kind: AnswerKind = AnswerKind.OTHER
+    question: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    language: Literal["en", "fr"] = "en"
+
+
+class AnswerOut(Schema):
+    id: int
+    kind: AnswerKind
+    question: str
+    text: str
+    language: str
+    updated_at: datetime
+
+
+@details_router.get("/answers", response=list[AnswerOut])
+@demo_readable
+def list_answers(request: HttpRequest) -> list[Answer]:
+    return list(Answer.objects.order_by("kind", "language", "id"))
+
+
+@details_router.post("/answers", response={201: AnswerOut})
+@demo_denied
+def add_answer(request: HttpRequest, payload: AnswerIn) -> Status[Answer]:
+    if Answer.objects.count() >= MAX_ANSWERS:
+        raise HttpError(409, f"Keep at most {MAX_ANSWERS} answers.")
+    return Status(201, Answer.objects.create(**payload.model_dump()))
+
+
+@details_router.put("/answers/{int:answer_id}", response=AnswerOut)
+@demo_denied
+def change_answer(request: HttpRequest, answer_id: int, payload: AnswerIn) -> Answer:
+    answer = get_object_or_404(Answer, pk=answer_id)
+    for name, value in payload.model_dump().items():
+        setattr(answer, name, value)
+    answer.save()
+    return answer
+
+
+@details_router.delete("/answers/{int:answer_id}", response={204: None})
+@demo_denied
+def delete_answer(request: HttpRequest, answer_id: int) -> Status[None]:
+    get_object_or_404(Answer, pk=answer_id).delete()
     return Status(204, None)

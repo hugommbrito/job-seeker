@@ -12,6 +12,7 @@ import {
   useUpdateApplication,
 } from "@/api/applications";
 import { AnalysisSection } from "@/components/applications/AnalysisSection";
+import { AnswersCard } from "@/components/applications/AnswersCard";
 import { CvSection } from "@/components/applications/CvSection";
 import { ApplicationFields } from "@/components/applications/ApplicationFields";
 import { ContactsSection } from "@/components/applications/ContactsSection";
@@ -410,6 +411,14 @@ export function ApplicationPage() {
         </CardHeader>
         <CardContent>
           <CvSection application={data} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Screening answers</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <AnswersCard language={String((data.posting_snapshot as Record<string, unknown>).language ?? "en").slice(0, 2)} />
         </CardContent>
       </Card>
       <div className="grid gap-4 md:grid-cols-2">

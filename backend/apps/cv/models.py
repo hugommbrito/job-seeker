@@ -196,3 +196,40 @@ class CvLine(TenantModel):
 
     def __str__(self) -> str:
         return f"cv line {self.pk}"
+
+
+class AnswerKind(models.TextChoices):
+    SALARY = "salary", "Salary expectation"
+    WHY_US = "why_us", "Why this company"
+    AVAILABILITY = "availability", "Availability"
+    AUTHORISATION = "authorisation", "Work authorisation"
+    OTHER = "other", "Other"
+
+
+class Answer(TenantModel):
+    """A reply the person reuses on application forms, in their own words.
+
+    Never generated: the bank of answers is what the person is prepared to say, like the
+    experience bank. A cover letter may quote from it.
+    """
+
+    kind = models.CharField(max_length=16, choices=AnswerKind.choices, default=AnswerKind.OTHER)
+    # The question as forms ask it, for "other" especially.
+    question = models.CharField(max_length=300, blank=True, default="")
+    text = models.TextField()
+    language = models.CharField(max_length=2, default="en")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=AnswerKind.values), name="answer_kind_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(language__in=["en", "fr"]), name="answer_language_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"answer {self.pk}"
