@@ -498,6 +498,27 @@ def test_a_posting_set_aside_for_want_of_a_track_stops_saying_so_once_there_is_o
     assert sorted(score_of(person, p).stage for p in (first, second)) == ["filtered", "judged"]
 
 
+def test_search_snippets_ahead_in_the_queue_do_not_use_up_the_run(company, person, gateway):
+    # A search brings first lines by the hundred, and they can all be closer to a track than
+    # the one whole posting. They are set aside together, and the whole one is judged now.
+    with tenant_context(person.pk):
+        Profile.objects.create(soft={"judged_per_day": 1})
+    snippets = [
+        make_posting(company, source="adzuna", description_is_snippet=True) for _ in range(25)
+    ]
+    whole = make_posting(company)
+    pipeline.rank(person.pk, None)
+    with tenant_context(person.pk):
+        PostingScore.objects.exclude(posting=whole).update(similarity=0.9)
+        PostingScore.objects.filter(posting=whole).update(similarity=0.1)
+
+    counts = judging.judge(person.pk, nowhere())
+    assert (counts["judged"], counts["not_evaluated"]) == (1, 25)
+    assert score_of(person, whole).stage == "judged"
+    assert {score_of(person, snippet).not_evaluated for snippet in snippets} == {"snippet"}
+    assert judging.judge(person.pk, nowhere())["not_evaluated"] == 0, "and said once"
+
+
 def test_the_filters_run_again_once_the_posting_has_been_read(company, person, gateway):
     with tenant_context(person.pk):
         Profile.objects.create(hard={"seniority": ["senior"]})

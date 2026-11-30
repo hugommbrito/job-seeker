@@ -419,8 +419,6 @@ def judge(user_id: int, http: PoliteClient, default_currency: str = "CAD") -> di
         left = _left_today(person)
         skills = person_skills(person)
         alert_at = _alert_threshold(user_id)
-        # A few more than can be judged: some will be set aside without using a turn.
-        pool = _pool(left + 20) if left > 0 else []
         counts["waiting"] = (
             PostingScore.objects.filter(eliminated=False, posting__closed_at__isnull=True)
             .filter(within_reach())
@@ -435,6 +433,22 @@ def judge(user_id: int, http: PoliteClient, default_currency: str = "CAD") -> di
             # Set aside while the person had no track. They have one now, and a posting that
             # waits days for its turn would go on saying they do not.
             PostingScore.objects.filter(not_evaluated="no_tracks").update(not_evaluated="")
+        # An aggregator's first lines are never judged. Said for all of them at once: left in
+        # the queue, a few hundred ahead of one whole posting would use up run after run.
+        counts["not_evaluated"] += (
+            PostingScore.objects.filter(
+                eliminated=False,
+                posting__description_is_snippet=True,
+                posting__closed_at__isnull=True,
+            )
+            .filter(within_reach())
+            .exclude(not_evaluated="snippet", prompt_version=PROMPT_VERSION)
+            .update(
+                not_evaluated="snippet", prompt_version=PROMPT_VERSION, updated_at=timezone.now()
+            )
+        )
+        # A few more than can be judged: some will be set aside without using a turn.
+        pool = _pool(left + 20) if left > 0 else []
 
     for score in pool:
         if counts["judged"] >= left:
