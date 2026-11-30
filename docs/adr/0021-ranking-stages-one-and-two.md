@@ -44,6 +44,8 @@ is no embedder.
   model calls, and every request is recorded in `llm_calls` with its tokens and cost.
 - **Off until configured.** With `EMBEDDINGS_ENABLED` unset, or after a failed request, the
   ranking stops after the filters. Nothing is lost and nothing is ruled out by similarity.
+  (Since [ADR 0022](0022-judging-and-the-score.md) what passed the filters is judged all the
+  same, in the order it was found; only the ordering by closeness is skipped.)
 
 ## Consequences
 

@@ -640,7 +640,8 @@ hand; clearing the mark has it asked about again.
 
 `ranking.rank` runs every 30 minutes for every member. It filters each posting a person can see
 and stores why any was ruled out; with embeddings on, it then orders the rest by how close they
-are to the person's tracks. Without embeddings it stops after the filters, and nothing fails.
+are to the person's tracks. Without embeddings that ordering is skipped and nothing fails: what
+passed the filters is still judged (9.9), in the order it was found, newest first.
 
 Each person sets their weights and preferences in **Settings → Ranking**. A profile from before
 this deploy reads as the defaults; nothing about it has to be edited.
@@ -673,30 +674,31 @@ an answer of 401 or 403 for this alias, so `EMBEDDINGS_ENABLED` is set last.
    docker run --rm --network coolify curlimages/curl -sS http://litellm:4000/key/update \
      -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
      -d "{\"key\": \"$WORKER_KEY\", \"models\": [\"extractor\", \"fit-judge\", \"email-classifier\", \"writer\", \"embedder\"]}" \
-     | sed -E 's/"key":"[^"]*"/"key":"(hidden)"/' | head -c 400
+     | sed -E 's/"key":"[^"]*"/"key":"(hidden)"/' | cut -c1-400
    ```
 
    `WORKER_KEY` is the value of `LLM_GATEWAY_KEY` in the app. The answer names the models the
    key may now call. Run on 2026-11-29 against LiteLLM 1.108.5: the endpoint and its body are
    right. The answer also repeats the key in full, which is why the command hides it: without
    that, the key is on the screen and in whatever the screen is copied to.
-4. **Verify** the alias answers, from the worker's own key, before switching anything on:
+4. See that the alias answers, from the worker's own key, before switching anything on:
 
    ```sh
    docker run --rm --network coolify curlimages/curl -sS http://litellm:4000/v1/embeddings \
      -H "Authorization: Bearer $WORKER_KEY" -H 'Content-Type: application/json' \
-     -d '{"model": "embedder", "input": ["hello"], "dimensions": 1536}' | head -c 300
+     -d '{"model": "embedder", "input": ["hello"], "dimensions": 1536}' | cut -c1-300
    ```
 
    The answer starts with `{"object":"list"` or `{"model":` and holds a list of numbers. An
    error naming the key means step 3 did not take; one naming OpenAI means step 2. Found on
    2026-11-29: OpenAI's 401, "You didn't provide an API key", is what comes back when the
-   gateway's container has no key, and the check in step 2 shows it.
+   gateway's container has no key, and the check in step 2 shows it. With the key in the
+   container the same call answered with the numbers.
 5. Set the variable in the app and redeploy:
 
    | Variable | Value |
    | --- | --- |
-   | `EMBEDDINGS_ENABLED` | `1` once step 4 has answered. `0`, the default, stops the ranking after the filters |
+   | `EMBEDDINGS_ENABLED` | `1` once step 4 has answered. `0`, the default, leaves what passed the filters in the order it was found |
 
 6. **Verify**: within 30 minutes **Operations** shows `ranking.rank` with `embedded` above zero
    in its counts on the first run and near zero afterwards: a posting is embedded once, for
@@ -710,7 +712,10 @@ extension in the `jobseeker` database without touching any data.
 ### 9.9 Judging and the score
 
 No variable and no new alias: judging uses `extractor` and `fit-judge`, which the worker's key
-has allowed since 7.3. `ranking.rank` judges, for each member, the postings closest to their
+has allowed since 7.3. It therefore starts with the deploy, for every member who has an active
+track, and does not wait for the embeddings of 9.8: without them the same postings are judged
+newest first instead of closest first. These are paid calls, bounded by each person's daily
+number and by the budget of the worker's key. `ranking.rank` judges, for each member, the postings closest to their
 tracks, up to the number set in **Settings → Ranking** (20 a day by default). Each posting is
 read once for everyone (one call) and judged once per person (one call); the rest wait their
 turn and are judged on later days.
