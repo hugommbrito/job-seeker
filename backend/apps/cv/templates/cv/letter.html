@@ -1,0 +1,43 @@
+<!doctype html>{% comment %}
+  A cover letter, one page. The same rules as cv/document.html, for the same reason: the text
+  layer must read back exactly as printed (apps.cv.letters checks it). No generated content, no
+  floats, no text-transform or letter-spacing, ligatures off, no image, nothing fetched.
+  Everything shown is auto-escaped: the letter is the person's text and stays text.
+{% endcomment %}
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8">
+<title>{{ header.name }}</title>
+<meta name="author" content="{{ header.name }}">
+<style>
+  @page { size: Letter; margin: 0.8in 0.9in; }
+  html {
+    font-family: "Carlito", "DejaVu Sans", sans-serif;
+    font-size: 11pt;
+    line-height: 1.35;
+    color: #111;
+    font-variant-ligatures: none;
+    hyphens: manual;
+  }
+  body { margin: 0; }
+  p { margin: 0 0 9pt; }
+  h1 { font-size: 17pt; line-height: 1.1; margin: 0 0 2pt; }
+  .contact { font-size: 9.5pt; color: #333; margin-bottom: 18pt; }
+  .date, .to { margin-bottom: 4pt; }
+  .greeting { margin-top: 14pt; }
+  .closing { margin-top: 14pt; margin-bottom: 2pt; }
+</style>
+</head>
+<body>
+<header>
+<h1>{{ header.name }}</h1>
+{% if contact %}<p class="contact">{{ contact|join:" | " }}</p>{% endif %}
+</header>
+<p class="date">{{ date }}</p>
+{% if company %}<p class="to">{{ company }}</p>{% endif %}
+<p class="greeting">{{ words.greeting }}</p>
+{% for paragraph in paragraphs %}<p>{{ paragraph }}</p>
+{% endfor %}<p class="closing">{{ words.closing }}</p>
+<p>{{ header.name }}</p>
+</body>
+</html>

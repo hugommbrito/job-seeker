@@ -14,6 +14,7 @@ import {
 import { AnalysisSection } from "@/components/applications/AnalysisSection";
 import { AnswersCard } from "@/components/applications/AnswersCard";
 import { CvSection } from "@/components/applications/CvSection";
+import { LetterSection } from "@/components/applications/LetterSection";
 import { ApplicationFields } from "@/components/applications/ApplicationFields";
 import { ContactsSection } from "@/components/applications/ContactsSection";
 import { DocumentsSection } from "@/components/applications/DocumentsSection";
@@ -411,6 +412,14 @@ export function ApplicationPage() {
         </CardHeader>
         <CardContent>
           <CvSection application={data} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Cover letter</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <LetterSection application={data} />
         </CardContent>
       </Card>
       <Card>

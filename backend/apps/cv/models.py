@@ -233,3 +233,58 @@ class Answer(TenantModel):
 
     def __str__(self) -> str:
         return f"answer {self.pk}"
+
+
+class CoverLetter(TenantModel):
+    """A cover letter for one application: drafted by the model, edited and filed by the person.
+
+    The draft rests on bank bullets frozen in ``sources`` and on the person's own words in
+    ``context`` (their details and answers, the company and the role). Every sentence that says
+    more than those is flagged (``apps.cv.claims.check_prose``), again after each edit; a PDF
+    is made only once the person has acknowledged what is still flagged.
+    """
+
+    application = models.ForeignKey(
+        Application, on_delete=models.CASCADE, related_name="cover_letters"
+    )
+    language = models.CharField(max_length=5, default="en-CA")
+    status = models.CharField(
+        max_length=12, choices=BuildStatus.choices, default=BuildStatus.DRAFTING
+    )
+    # Why there is no draft: an outcome of apps.llm, or "stalled". The person writes it instead.
+    outcome = models.CharField(max_length=32, blank=True, default="")
+    # The bank bullets the draft may rest on: [{id, text, evidence_level, skills, metrics,
+    # role_words}].
+    sources = models.JSONField(default=list, blank=True)
+    # Words the letter may use without a bullet behind them: {"company", "role", "answers",
+    # "posting_stack"}.
+    context = models.JSONField(default=dict, blank=True)
+    # apps.cv.details.Details, as this letter uses it.
+    header = models.JSONField(default=dict, blank=True)
+    # The letter, the model's draft at first and the person's words once edited.
+    body = models.TextField(blank=True, default="")
+    # [{sentence, problems}] for the body as it stands.
+    flags = models.JSONField(default=list, blank=True)
+    render_problems = models.JSONField(default=list, blank=True)
+    pages = models.PositiveSmallIntegerField(null=True, blank=True)
+    document = models.ForeignKey(
+        "documents.Document", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    finalised_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=BuildStatus.values),
+                name="cover_letter_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(language__in=["en-CA", "fr-CA"]),
+                name="cover_letter_language_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"cover letter {self.pk}"

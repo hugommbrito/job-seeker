@@ -1978,6 +1978,212 @@
         "title": "ContactPatch",
         "type": "object"
       },
+      "CoverLetterOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "finalised_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalised At"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/LetterFlagOut"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "header": {
+            "$ref": "#/components/schemas/Details"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "render_problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Render Problems",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CvSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BuildStatus"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "language",
+          "flagged",
+          "pages",
+          "document_id",
+          "created_at",
+          "finalised_at",
+          "header",
+          "body",
+          "flags",
+          "outcome",
+          "render_problems",
+          "sources"
+        ],
+        "title": "CoverLetterOut",
+        "type": "object"
+      },
+      "CoverLetterPatch": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 6000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Details"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "CoverLetterPatch",
+        "type": "object"
+      },
+      "CoverLetterSummaryOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "finalised_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalised At"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BuildStatus"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "language",
+          "flagged",
+          "pages",
+          "document_id",
+          "created_at",
+          "finalised_at"
+        ],
+        "title": "CoverLetterSummaryOut",
+        "type": "object"
+      },
       "CvBuildIn": {
         "properties": {
           "language": {
@@ -3353,6 +3559,38 @@
           "verdict"
         ],
         "title": "LabelledRequirement",
+        "type": "object"
+      },
+      "LetterFlagOut": {
+        "properties": {
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sentence",
+          "problems"
+        ],
+        "title": "LetterFlagOut",
+        "type": "object"
+      },
+      "LetterRenderIn": {
+        "properties": {
+          "acknowledged": {
+            "default": false,
+            "title": "Acknowledged",
+            "type": "boolean"
+          }
+        },
+        "title": "LetterRenderIn",
         "type": "object"
       },
       "LinkOut": {
@@ -6363,6 +6601,288 @@
         "summary": "Update Contact",
         "tags": [
           "applications"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/cover-letters": {
+      "get": {
+        "operationId": "apps_cv_api_list_letters",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CoverLetterSummaryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Letters",
+        "tags": [
+          "application help"
+        ]
+      },
+      "post": {
+        "description": "Draft a cover letter from the bullets the CV would start from and the person's words.",
+        "operationId": "apps_cv_api_start_letter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvBuildIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverLetterOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Start Letter",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/cover-letters/{letter_id}": {
+      "delete": {
+        "description": "Remove a letter. A PDF it filed stays with the application's documents.",
+        "operationId": "apps_cv_api_discard_letter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "title": "Letter Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Discard Letter",
+        "tags": [
+          "application help"
+        ]
+      },
+      "get": {
+        "operationId": "apps_cv_api_get_letter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "title": "Letter Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverLetterOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Letter",
+        "tags": [
+          "application help"
+        ]
+      },
+      "patch": {
+        "description": "Save the person's edit. Every sentence is checked again against the letter's sources.",
+        "operationId": "apps_cv_api_change_letter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "title": "Letter Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverLetterPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverLetterOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Change Letter",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/cover-letters/{letter_id}/render": {
+      "post": {
+        "operationId": "apps_cv_api_render_cover_letter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "title": "Letter Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterRenderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverLetterOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Render Cover Letter",
+        "tags": [
+          "application help"
         ]
       }
     },

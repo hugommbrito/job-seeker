@@ -203,6 +203,104 @@ export function useDiscardBuild(applicationId: number) {
   });
 }
 
+// --- Cover letters
+
+export type CoverLetter = components["schemas"]["CoverLetterOut"];
+export type CoverLetterSummary = components["schemas"]["CoverLetterSummaryOut"];
+
+const lettersKey = (applicationId: number) => ["applications", applicationId, "cover-letters"] as const;
+const letterKey = (applicationId: number, letterId: number) =>
+  ["applications", applicationId, "cover-letters", letterId] as const;
+
+export function useCoverLetters(applicationId: number) {
+  return useQuery({
+    queryKey: lettersKey(applicationId),
+    queryFn: async (): Promise<CoverLetterSummary[]> => {
+      const { data, error, response } = await api.GET("/api/applications/{application_id}/cover-letters", {
+        params: { path: { application_id: applicationId } },
+      });
+      if (!data) throw new ApiError(response.status, errorMessage(error, "Could not load the letters."));
+      return data;
+    },
+  });
+}
+
+/** One letter. Polls while the model drafts it or the worker makes the PDF. */
+export function useCoverLetter(applicationId: number, letterId: number) {
+  return useQuery({
+    queryKey: letterKey(applicationId, letterId),
+    queryFn: async (): Promise<CoverLetter> => {
+      const { data, error, response } = await api.GET(
+        "/api/applications/{application_id}/cover-letters/{letter_id}",
+        { params: { path: { application_id: applicationId, letter_id: letterId } } },
+      );
+      if (!data) throw new ApiError(response.status, errorMessage(error, "Could not load the letter."));
+      return data;
+    },
+    refetchInterval: (query) =>
+      query.state.data?.status === "drafting" || query.state.data?.status === "rendering" ? 2500 : false,
+  });
+}
+
+function useLetterChange<Input>(
+  applicationId: number,
+  letterId: number,
+  run: (input: Input) => Promise<CoverLetter>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (letter) => {
+      queryClient.setQueryData(letterKey(applicationId, letterId), letter);
+      void queryClient.invalidateQueries({ queryKey: lettersKey(applicationId), exact: true });
+      void queryClient.invalidateQueries({ queryKey: ["application", applicationId] });
+    },
+  });
+}
+
+export function useStartCoverLetter(applicationId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (language: CvLanguage | null): Promise<CoverLetter> => {
+      const { data, error, response } = await api.POST("/api/applications/{application_id}/cover-letters", {
+        params: { path: { application_id: applicationId } },
+        body: { language },
+      });
+      if (!data) throw new ApiError(response.status, errorMessage(error, "Could not start the letter."));
+      return data;
+    },
+    onSuccess: (letter) => {
+      queryClient.setQueryData(letterKey(applicationId, letter.id), letter);
+      void queryClient.invalidateQueries({ queryKey: lettersKey(applicationId), exact: true });
+    },
+  });
+}
+
+export function useEditCoverLetter(applicationId: number, letterId: number) {
+  return useLetterChange(applicationId, letterId, async (body: string) => {
+    const { data, error, response } = await api.PATCH(
+      "/api/applications/{application_id}/cover-letters/{letter_id}",
+      { params: { path: { application_id: applicationId, letter_id: letterId } }, body: { body } },
+    );
+    if (!data) throw new ApiError(response.status, errorMessage(error, "Could not save the letter."));
+    return data;
+  });
+}
+
+export function useRenderCoverLetter(applicationId: number, letterId: number) {
+  return useLetterChange(applicationId, letterId, async (acknowledged: boolean) => {
+    const { data, error, response } = await api.POST(
+      "/api/applications/{application_id}/cover-letters/{letter_id}/render",
+      {
+        params: { path: { application_id: applicationId, letter_id: letterId } },
+        body: { acknowledged },
+      },
+    );
+    if (!data) throw new ApiError(response.status, errorMessage(error, "Could not make the PDF."));
+    return data;
+  });
+}
+
 // --- Screening answers
 
 export type Answer = components["schemas"]["AnswerOut"];

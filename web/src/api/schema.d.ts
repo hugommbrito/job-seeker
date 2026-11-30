@@ -134,6 +134,69 @@ export interface paths {
         patch: operations["apps_applications_api_update_contact"];
         trace?: never;
     };
+    "/api/applications/{application_id}/cover-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Letters */
+        get: operations["apps_cv_api_list_letters"];
+        put?: never;
+        /**
+         * Start Letter
+         * @description Draft a cover letter from the bullets the CV would start from and the person's words.
+         */
+        post: operations["apps_cv_api_start_letter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application_id}/cover-letters/{letter_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Letter */
+        get: operations["apps_cv_api_get_letter"];
+        put?: never;
+        post?: never;
+        /**
+         * Discard Letter
+         * @description Remove a letter. A PDF it filed stays with the application's documents.
+         */
+        delete: operations["apps_cv_api_discard_letter"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Letter
+         * @description Save the person's edit. Every sentence is checked again against the letter's sources.
+         */
+        patch: operations["apps_cv_api_change_letter"];
+        trace?: never;
+    };
+    "/api/applications/{application_id}/cover-letters/{letter_id}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Render Cover Letter */
+        post: operations["apps_cv_api_render_cover_letter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications/{application_id}/cv-builds": {
         parameters: {
             query?: never;
@@ -2017,6 +2080,65 @@ export interface components {
             /** Role */
             role?: string | null;
         };
+        /** CoverLetterOut */
+        CoverLetterOut: {
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Document Id */
+            document_id: number | null;
+            /** Finalised At */
+            finalised_at: string | null;
+            /** Flagged */
+            flagged: number;
+            /** Flags */
+            flags: components["schemas"]["LetterFlagOut"][];
+            header: components["schemas"]["Details"];
+            /** Id */
+            id: number;
+            /** Language */
+            language: string;
+            /** Outcome */
+            outcome: string;
+            /** Pages */
+            pages: number | null;
+            /** Render Problems */
+            render_problems: string[];
+            /** Sources */
+            sources: components["schemas"]["CvSourceOut"][];
+            status: components["schemas"]["BuildStatus"];
+        };
+        /** CoverLetterPatch */
+        CoverLetterPatch: {
+            /** Body */
+            body?: string | null;
+            header?: components["schemas"]["Details"] | null;
+        };
+        /** CoverLetterSummaryOut */
+        CoverLetterSummaryOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Document Id */
+            document_id: number | null;
+            /** Finalised At */
+            finalised_at: string | null;
+            /** Flagged */
+            flagged: number;
+            /** Id */
+            id: number;
+            /** Language */
+            language: string;
+            /** Pages */
+            pages: number | null;
+            status: components["schemas"]["BuildStatus"];
+        };
         /** CvBuildIn */
         CvBuildIn: {
             /** Language */
@@ -2514,6 +2636,21 @@ export interface components {
              * @enum {string}
              */
             verdict: "met" | "partial" | "missing";
+        };
+        /** LetterFlagOut */
+        LetterFlagOut: {
+            /** Problems */
+            problems: string[];
+            /** Sentence */
+            sentence: string;
+        };
+        /** LetterRenderIn */
+        LetterRenderIn: {
+            /**
+             * Acknowledged
+             * @default false
+             */
+            acknowledged: boolean;
         };
         /** LinkOut */
         LinkOut: {
@@ -3698,6 +3835,152 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContactOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_list_letters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverLetterSummaryOut"][];
+                };
+            };
+        };
+    };
+    apps_cv_api_start_letter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvBuildIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverLetterOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_get_letter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                letter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverLetterOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_discard_letter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                letter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_cv_api_change_letter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                letter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverLetterPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverLetterOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_render_cover_letter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                letter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterRenderIn"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverLetterOut"];
                 };
             };
         };

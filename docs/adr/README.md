@@ -40,6 +40,7 @@ added and the old one gets a line pointing to it.
 | [0030](0030-consistency-audit-between-a-persons-sources.md) | The consistency audit compares the bank with every document read into it | Accepted |
 | [0031](0031-posting-analysis-belongs-to-the-application.md) | A posting analysis belongs to the application and reuses the feed's readings | Accepted |
 | [0032](0032-a-tailored-cv-is-held-to-its-sources-in-code.md) | A tailored CV is chosen in code, rewritten by the model and held to its sources in code | Accepted |
+| [0033](0033-cover-letters-are-flagged-not-refused.md) | Screening answers are the person's own; a cover letter is flagged, not refused | Accepted |
 
 ## Format
 

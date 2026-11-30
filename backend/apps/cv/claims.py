@@ -339,3 +339,69 @@ def check_line(
             break
 
     return Verdict(level, tuple(dict.fromkeys(problems)))
+
+
+# --- Prose: a cover letter is checked sentence by sentence
+
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+# Capitalised for grammar, not because they name anything.
+_GRAMMAR_CAPITALS = frozenset({"i", "i'm", "i’m", "i've", "i’ve", "i'd", "i’d", "i'll", "i’ll"})
+
+
+@dataclass(frozen=True)
+class Flag:
+    sentence: str
+    problems: tuple[str, ...]
+
+
+def check_prose(
+    text: str,
+    sources: Sequence[Source],
+    *,
+    language: Language,
+    vocabulary: Iterable[str],
+    context: str = "",
+    level: str | None = None,
+) -> list[Flag]:
+    """Flag each sentence of a letter that says more than its sources.
+
+    Unlike a CV line, a letter is the person's to edit, so nothing here refuses: it names what to
+    look at. ``context`` holds words a letter may use without a bullet behind them (the company,
+    the role, the person's own details and answers). Numbers and names must come from the
+    sources or that context; a skill must be on the sources, never only in the posting; and,
+    when ``level`` is given, no verb may claim more than it.
+    """
+    corpus = " ".join(
+        [
+            *(source.text for source in sources),
+            *(skill for source in sources for skill in source.skills),
+            *(metric for source in sources for metric in source.metrics),
+            *(source.role_words for source in sources),
+        ]
+    )
+    known = f"{corpus} {context}"
+    tagged = {skill.casefold() for source in sources for skill in source.skills}
+    stronger = stronger_verbs(level, language) if level else frozenset()
+    terms = {term.strip() for term in vocabulary if term.strip()}
+    flags = []
+    for sentence in _SENTENCE.split(" ".join(text.split())):
+        if not sentence:
+            continue
+        problems = []
+        if not numbers_in(sentence) <= numbers_in(known):
+            problems.append("number_not_in_sources")
+        names = [name for name in names_in(sentence) if name.casefold() not in _GRAMMAR_CAPITALS]
+        if any(not _contains_name(known, name) for name in names):
+            problems.append("name_not_in_sources")
+        if any(
+            term.casefold() not in tagged
+            and _contains_term(sentence, term)
+            and not _contains_term(corpus, term)
+            for term in terms
+        ):
+            problems.append("skill_not_on_sources")
+        if any(_fold(word.strip(".,;:!?")) in stronger for word in sentence.split()):
+            problems.append("verb_claims_more")
+        if problems:
+            flags.append(Flag(sentence, tuple(problems)))
+    return flags

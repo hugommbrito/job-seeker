@@ -23,19 +23,28 @@ from pydantic import StringConstraints
 from apps.accounts.demo import demo_denied, demo_readable
 from apps.applications.models import Application
 from apps.cv import analysis as analysing
-from apps.cv import building, details
+from apps.cv import building, details, letters
 from apps.cv.details import Details
 from apps.cv.models import (
     AnalysisStatus,
     Answer,
     AnswerKind,
     BuildStatus,
+    CoverLetter,
     CvBuild,
     CvLine,
     Decision,
     PostingAnalysis,
 )
-from apps.cv.tasks import STALLED_AFTER, analyse_posting, propose_rewrites, render_build
+from apps.cv.tasks import (
+    STALLED_AFTER,
+    analyse_posting,
+    bank_skills,
+    draft_letter,
+    propose_rewrites,
+    render_build,
+    render_letter,
+)
 from apps.experience.models import ExperienceBullet
 from apps.tenancy.context import current_user_id
 
@@ -508,4 +517,181 @@ def change_answer(request: HttpRequest, answer_id: int, payload: AnswerIn) -> An
 @demo_denied
 def delete_answer(request: HttpRequest, answer_id: int) -> Status[None]:
     get_object_or_404(Answer, pk=answer_id).delete()
+    return Status(204, None)
+
+
+# --- Cover letters
+
+
+class LetterFlagOut(Schema):
+    sentence: str
+    problems: list[str]
+
+
+class CoverLetterSummaryOut(Schema):
+    id: int
+    status: BuildStatus
+    language: str
+    flagged: int
+    pages: int | None
+    document_id: int | None
+    created_at: datetime
+    finalised_at: datetime | None
+
+
+class CoverLetterOut(CoverLetterSummaryOut):
+    header: Details
+    body: str
+    flags: list[LetterFlagOut]
+    outcome: str
+    render_problems: list[str]
+    # The bullets the letter may rest on, as they were when it was started.
+    sources: list[CvSourceOut]
+
+
+def _letter_summary(letter: CoverLetter) -> dict[str, object]:
+    return {
+        "id": letter.pk,
+        "status": BuildStatus(letter.status),
+        "language": letter.language,
+        "flagged": len(letter.flags),
+        "pages": letter.pages,
+        "document_id": letter.document_id,
+        "created_at": letter.created_at,
+        "finalised_at": letter.finalised_at,
+    }
+
+
+def _letter_out(letter: CoverLetter) -> CoverLetterOut:
+    return CoverLetterOut(
+        **_letter_summary(letter),  # type: ignore[arg-type]
+        header=Details.model_validate(letter.header),
+        body=letter.body,
+        flags=[LetterFlagOut(**flag) for flag in letter.flags],
+        outcome=letter.outcome,
+        render_problems=letter.render_problems,
+        sources=[
+            CvSourceOut(
+                id=source["id"], text=source["text"], evidence_level=source["evidence_level"]
+            )
+            for source in letter.sources
+        ],
+    )
+
+
+def _letter(application_id: int, letter_id: int) -> CoverLetter:
+    """The letter, after handing back one whose worker never answered."""
+    letter = get_object_or_404(CoverLetter, pk=letter_id, application=_application(application_id))
+    waiting = letter.status in (BuildStatus.DRAFTING, BuildStatus.RENDERING)
+    if waiting and timezone.now() - letter.updated_at > STALLED_AFTER:
+        if letter.status == BuildStatus.DRAFTING:
+            letter.outcome = "stalled"
+        else:
+            letter.render_problems = ["stalled"]
+        letter.status = BuildStatus.REVIEW
+        letter.save()
+    return letter
+
+
+@router.get("/{int:application_id}/cover-letters", response=list[CoverLetterSummaryOut])
+@demo_readable
+def list_letters(request: HttpRequest, application_id: int) -> list[CoverLetterSummaryOut]:
+    letters_ = CoverLetter.objects.filter(application=_application(application_id))
+    return [
+        CoverLetterSummaryOut(**_letter_summary(letter))  # type: ignore[arg-type]
+        for letter in letters_.order_by("-created_at", "-id")
+    ]
+
+
+@router.post("/{int:application_id}/cover-letters", response={201: CoverLetterOut})
+@demo_denied
+def start_letter(
+    request: HttpRequest, application_id: int, payload: CvBuildIn
+) -> Status[CoverLetterOut]:
+    """Draft a cover letter from the bullets the CV would start from and the person's words."""
+    application = _application(application_id)
+    analysis = (
+        PostingAnalysis.objects.filter(application=application).select_related("track").first()
+    )
+    if analysis is None or analysis.extraction is None:
+        raise HttpError(409, "Read the posting against your bank first.")
+    if CoverLetter.objects.filter(
+        application=application,
+        status__in=[BuildStatus.DRAFTING, BuildStatus.RENDERING],
+        updated_at__gt=timezone.now() - STALLED_AFTER,
+    ).exists():
+        raise HttpError(409, "A letter for this application is already being prepared.")
+    try:
+        letter = letters.start(
+            application, analysis, payload.language or building.language_for(analysis)
+        )
+    except letters.CannotStart as reason:
+        raise HttpError(409, str(reason)) from reason
+    user_id, letter_id = current_user_id(), letter.pk
+    transaction.on_commit(lambda: draft_letter.delay(user_id, letter_id), robust=True)
+    return Status(201, _letter_out(letter))
+
+
+@router.get("/{int:application_id}/cover-letters/{int:letter_id}", response=CoverLetterOut)
+@demo_readable
+def get_letter(request: HttpRequest, application_id: int, letter_id: int) -> CoverLetterOut:
+    return _letter_out(_letter(application_id, letter_id))
+
+
+class CoverLetterPatch(Schema):
+    body: Annotated[str, StringConstraints(strip_whitespace=True, max_length=6000)] | None = None
+    header: Details | None = None
+
+
+@router.patch("/{int:application_id}/cover-letters/{int:letter_id}", response=CoverLetterOut)
+@demo_denied
+def change_letter(
+    request: HttpRequest, application_id: int, letter_id: int, payload: CoverLetterPatch
+) -> CoverLetterOut:
+    """Save the person's edit. Every sentence is checked again against the letter's sources."""
+    letter = _letter(application_id, letter_id)
+    if letter.status != BuildStatus.REVIEW:
+        raise HttpError(409, "This letter is not waiting for your review.")
+    if payload.body is not None:
+        letter.body = payload.body
+    if payload.header is not None:
+        letter.header = payload.header.model_dump()
+    letter.flags = letters.flags_for_body(letter, bank_skills())
+    letter.render_problems = []
+    letter.save()
+    return _letter_out(letter)
+
+
+class LetterRenderIn(Schema):
+    # That the person read every flagged sentence and stands by it as written.
+    acknowledged: bool = False
+
+
+@router.post(
+    "/{int:application_id}/cover-letters/{int:letter_id}/render", response={202: CoverLetterOut}
+)
+@demo_denied
+def render_cover_letter(
+    request: HttpRequest, application_id: int, letter_id: int, payload: LetterRenderIn
+) -> Status[CoverLetterOut]:
+    letter = _letter(application_id, letter_id)
+    if letter.status != BuildStatus.REVIEW:
+        raise HttpError(409, "This letter is not waiting for your review.")
+    if not letter.body.strip():
+        raise HttpError(409, "The letter is empty.")
+    if letter.flags and not payload.acknowledged:
+        raise HttpError(409, "Read each flagged sentence first, and say you stand by it.")
+    letter.status = BuildStatus.RENDERING
+    letter.render_problems = []
+    letter.save(update_fields=["status", "render_problems", "updated_at"])
+    user_id = current_user_id()
+    transaction.on_commit(lambda: render_letter.delay(user_id, letter_id), robust=True)
+    return Status(202, _letter_out(letter))
+
+
+@router.delete("/{int:application_id}/cover-letters/{int:letter_id}", response={204: None})
+@demo_denied
+def discard_letter(request: HttpRequest, application_id: int, letter_id: int) -> Status[None]:
+    """Remove a letter. A PDF it filed stays with the application's documents."""
+    _letter(application_id, letter_id).delete()
     return Status(204, None)

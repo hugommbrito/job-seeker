@@ -23,6 +23,7 @@ from apps.cv.models import (
     AnalysisStatus,
     Answer,
     BuildStatus,
+    CoverLetter,
     CvBuild,
     CvDetails,
     CvLine,
@@ -144,6 +145,19 @@ def _posting_analyses(user: User, canary: str) -> None:
             "seniority": "unknown",
             "seniority_quote": "",
         },
+    )
+
+
+@seeds(CoverLetter)
+def _cover_letters(user: User, canary: str) -> None:
+    CoverLetter.objects.create(
+        application=_application("parent of a cover letter"),
+        status=BuildStatus.REVIEW,
+        header={"name": canary},
+        body=canary,
+        flags=[{"sentence": canary, "problems": ["name_not_in_sources"]}],
+        sources=[{"id": 1, "text": canary, "evidence_level": "led", "skills": [], "metrics": []}],
+        context={"company": canary, "role": canary, "answers": [canary]},
     )
 
 

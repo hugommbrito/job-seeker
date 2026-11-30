@@ -10,10 +10,11 @@ from celery import shared_task
 from django.utils import timezone
 
 from apps.cv import analysis as analysing
-from apps.cv import building, rewriting
+from apps.cv import building, letters, rewriting
 from apps.cv.claims import Source
 from apps.cv.document import Language
-from apps.cv.models import AnalysisStatus, BuildStatus, CvBuild, PostingAnalysis
+from apps.cv.letters import Letter
+from apps.cv.models import AnalysisStatus, BuildStatus, CoverLetter, CvBuild, PostingAnalysis
 from apps.cv.pdf import RenderError
 from apps.cv.rewriting import Rewrite
 from apps.experience.models import ExperienceBullet
@@ -202,3 +203,88 @@ def render_build(user_id: int, build_id: int) -> None:
         build.render_problems = []
         build.finalised_at = timezone.now()
         build.save()
+
+
+# --- Cover letters
+
+
+def bank_skills() -> list[str]:
+    """In a tenant context: every skill named on a bullet of the bank, once each."""
+    named = {
+        skill.casefold(): skill
+        for skills in ExperienceBullet.objects.values_list("skills", flat=True)
+        for skill in skills
+    }
+    return sorted(named.values(), key=str.casefold)
+
+
+@shared_task(name="cv.draft_letter", soft_time_limit=4 * 60, time_limit=5 * 60)
+def draft_letter(user_id: int, letter_id: int) -> None:
+    with tenant_context(user_id):
+        letter = CoverLetter.objects.filter(pk=letter_id, status=BuildStatus.DRAFTING).first()
+        if letter is None:
+            return
+        language: Language = "fr-CA" if letter.language == "fr-CA" else "en-CA"
+        content = letters.model_input(letter, language)
+        skills = bank_skills()
+
+    result: TaskResult[Letter] = run_task(
+        user_id=user_id, task=letters.LETTER, entity=("cover_letter", letter_id), content=content
+    )
+
+    with tenant_context(user_id):
+        letter = CoverLetter.objects.filter(pk=letter_id, status=BuildStatus.DRAFTING).first()
+        if letter is None:
+            return
+        if result.outcome == CallOutcome.OK and result.output is not None:
+            letter.body = "\n\n".join(
+                " ".join(paragraph.text.split())
+                for paragraph in result.output.paragraphs
+                if paragraph.text.strip()
+            )[:6000]
+            letter.flags = letters.flags_for_draft(result.output, letter, language, skills)
+            letter.outcome = ""
+        else:
+            # Nothing is lost: the person writes the letter, and it is checked the same way.
+            letter.outcome = str(result.outcome)[:32]
+        letter.status = BuildStatus.REVIEW
+        letter.save()
+
+
+@shared_task(name="cv.render_letter")
+def render_letter(user_id: int, letter_id: int) -> None:
+    today = timezone.localdate()
+    with tenant_context(user_id):
+        letter = (
+            CoverLetter.objects.filter(pk=letter_id, status=BuildStatus.RENDERING)
+            .select_related("application")
+            .first()
+        )
+        if letter is None:
+            return
+
+    try:
+        printed = letters.print_letter(letter, today, building.make_renderer(), building.read_back)
+        problems = printed.problems
+    except RenderError:
+        printed, problems = None, ["renderer_unavailable"]
+
+    with tenant_context(user_id):
+        letter = (
+            CoverLetter.objects.filter(pk=letter_id, status=BuildStatus.RENDERING)
+            .select_related("application")
+            .first()
+        )
+        if letter is None:
+            return
+        if problems or printed is None:
+            letter.status = BuildStatus.REVIEW
+            letter.render_problems = problems
+            letter.save()
+            return
+        letter.document = letters.file_pdf(letter, printed, today)
+        letter.status = BuildStatus.FINAL
+        letter.pages = printed.pages
+        letter.render_problems = []
+        letter.finalised_at = timezone.now()
+        letter.save()

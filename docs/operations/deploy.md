@@ -975,6 +975,7 @@ PDFs.
 | 10.4 | Tailored CVs | Your details in **Settings → CV details**; the gateway of 7.3 |
 | 10.5 | The phase's acceptance: a CV for a real posting | A real posting on the board |
 | 10.6 | Screening answers | Nothing new |
+| 10.7 | Cover letters | The gateway of 7.3; an analysed posting |
 
 Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
 9.1. Each Phase 3 migration only adds a table, and its commit message says so.
@@ -1078,3 +1079,19 @@ are the person's own words.
 **Verify** on the server: **Settings → Screening answers**, add an answer of each kind you use;
 each application then lists them under **Screening answers**, the posting's language first, with
 a **Copy** button.
+
+### 10.7 Cover letters
+
+Migration: one new per-user table (`cv_coverletter`). The draft uses the `writer` alias (no key
+change); the worker drafts it (`cv.draft_letter`) and makes its PDF (`cv.render_letter`). How
+sentences are flagged is in [ADR 0033](../adr/0033-cover-letters-are-flagged-not-refused.md).
+
+**Verify** on the server, on an application whose posting was read (10.3):
+
+1. **Cover letter → Draft a cover letter**. Within a minute or two the letter page shows the
+   draft, the bullets it may rest on, and any sentence that says more than they do, with why.
+2. Edit the letter and **Save and check again**: the flags follow the new text.
+3. **Make the PDF** is enabled once nothing is flagged, or once you tick that you stand by each
+   flagged sentence. The PDF is one page, and is listed under the application's documents.
+4. Without the gateway, the page says so and the letter is yours to write; it is checked the same
+   way.
