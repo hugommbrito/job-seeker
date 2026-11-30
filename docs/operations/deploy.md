@@ -976,6 +976,7 @@ PDFs.
 | 10.5 | The phase's acceptance: a CV for a real posting | A real posting on the board |
 | 10.6 | Screening answers | Nothing new |
 | 10.7 | Cover letters | The gateway of 7.3; an analysed posting |
+| 10.8 | Measuring the CV writer | Paid model calls, only with `--run` |
 
 Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
 9.1. Each Phase 3 migration only adds a table, and its commit message says so.
@@ -1095,3 +1096,18 @@ sentences are flagged is in [ADR 0033](../adr/0033-cover-letters-are-flagged-not
    flagged sentence. The PDF is one page, and is listed under the application's documents.
 4. Without the gateway, the page says so and the letter is yours to write; it is checked the same
    way.
+
+### 10.8 Measuring the CV writer
+
+`manage.py eval_rewriting` asks the writer to rewrite the bullets of a made-up set and grades
+every line with the app's own checks ([ADR 0034](../adr/0034-the-cv-writer-is-measured-with-the-apps-own-checks.md)).
+Without `--run` it prints what it would send and sends nothing:
+
+```sh
+docker exec $(docker ps -qf name=worker-) entrypoint manage eval_rewriting --set evals/rewriting/synthetic-v1.json
+```
+
+**Verify** that it ends with `Nothing was sent.` With `--run` it makes twelve paid calls (four
+cases, three repeats) and prints the share of lines that may stand, the share that claim more
+than their sources, the bullets left without a proposal, and each problem with its count. That
+run is yours to decide; nothing in the deploy needs it.

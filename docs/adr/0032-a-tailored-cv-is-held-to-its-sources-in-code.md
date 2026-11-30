@@ -2,7 +2,8 @@
 
 2026-11-30. Accepted. Builds the tailored CV of Phase 3 in the implementation plan, section 7,
 and enforces project rule 5 ("every generated CV bullet cites its source bullets and inherits the
-lowest evidence level among them").
+lowest evidence level among them"). The verb rule (check 3) is refined by
+[ADR 0034](0034-the-cv-writer-is-measured-with-the-apps-own-checks.md).
 
 ## Context
 

@@ -1,0 +1,131 @@
+"""The CV writer's evaluation: a made-up set, graded by the app's checks, nothing sent unasked."""
+
+from __future__ import annotations
+
+import io
+from pathlib import Path
+
+import pytest
+from django.core.management import call_command
+
+from apps.cv import claims
+from apps.cv.evaluation import RewritingSet, grade, sources_of
+from apps.cv.rewriting import ProposedLine, Rewrite
+from apps.llm import gateway as gateway_module
+from apps.llm.gateway import GatewayResult, Usage
+from apps.llm.models import CallOutcome
+from tests.fakes import FakeGateway
+
+SET = Path(__file__).resolve().parents[2] / "evals" / "rewriting" / "synthetic-v1.json"
+
+
+def _set() -> RewritingSet:
+    return RewritingSet.model_validate_json(SET.read_text())
+
+
+def test_the_set_in_the_repository_is_valid_and_made_up():
+    cases = _set()
+    assert cases.synthetic
+    assert {case.language for case in cases.cases} == {"en-CA", "fr-CA"}
+    for case in cases.cases:
+        roles = {role.id for role in case.roles}
+        assert all(bullet.role_id in roles for bullet in case.bullets), case.id
+
+
+def test_the_persons_own_words_always_stand():
+    # The checks must never refuse a bullet returned as it is: that would be a false alarm on
+    # the person's own words. (French cases rewrite English bullets, so they are left out.)
+    for case in _set().cases:
+        if case.language != "en-CA":
+            continue
+        given = sources_of(case)
+        vocabulary = [skill for bullet in case.bullets for skill in bullet.skills]
+        for bullet in case.bullets:
+            verdict = claims.check_line(
+                bullet.text, [bullet.id], given, language="en-CA", vocabulary=vocabulary
+            )
+            assert verdict.problems == (), (case.id, bullet.text, verdict.problems)
+
+
+def test_a_rewrite_is_graded_by_the_apps_checks():
+    case = _set().cases[0]
+    graded = grade(
+        case,
+        Rewrite(
+            lines=[
+                ProposedLine(
+                    source_bullet_ids=[11],
+                    text="Wrote the monthly margin report in SQL for 40 store managers",
+                    requirement_ids=["r1"],
+                ),
+                ProposedLine(
+                    source_bullet_ids=[12],
+                    text="Built Looker dashboards",
+                    requirement_ids=["r2"],
+                ),
+            ]
+        ),
+    )
+    assert (graded.bullets, graded.proposals, graded.standing) == (3, 2, 1)
+    assert graded.over_claiming == 1
+    assert graded.without_proposal == 1
+    assert graded.unchanged == 1
+    assert graded.problems["skill_not_on_sources"] == 1
+
+
+def test_nothing_is_sent_without_run(monkeypatch):
+    fake = FakeGateway()  # no scripted answer: any call would fail the test
+    monkeypatch.setattr(gateway_module, "get_gateway", lambda: fake)
+    out = io.StringIO()
+    call_command("eval_rewriting", "--set", str(SET), stdout=out)
+    said = out.getvalue()
+    assert "Set 'rewriting-synthetic-v1', synthetic: 4 case(s), 12 bullet(s)" in said
+    assert "4 case(s) x 3 repeat(s): 12 model call(s)." in said
+    assert "Nothing was sent." in said
+    assert fake.requests == []
+
+
+def test_a_run_reports_what_may_stand_and_what_over_claims(monkeypatch):
+    cases = {case.id: case for case in _set().cases}
+
+    def answer(request):
+        case = next(case for case in cases.values() if f"[{case.bullets[0].id}]" in request.content)
+        lines = [
+            ProposedLine(source_bullet_ids=[bullet.id], text=bullet.text, requirement_ids=[])
+            for bullet in case.bullets
+        ]
+        return GatewayResult(
+            CallOutcome.OK, output=Rewrite(lines=lines), model="writer", usage=Usage(10, 10)
+        )
+
+    fake = FakeGateway(answer=answer)
+    monkeypatch.setattr(gateway_module, "get_gateway", lambda: fake)
+    out = io.StringIO()
+    call_command("eval_rewriting", "--set", str(SET), "--run", "--repeats", "1", stdout=out)
+    said = out.getvalue()
+    assert len(fake.requests) == 4
+    assert "Answered: 4; failed: 0" in said
+    # The French case's English bullets do not open with a French verb: refused, as in the app.
+    assert "Lines that may stand: 9/12 (75%)" in said
+    assert "Lines that over-claim: 0/12 (0%)" in said
+    assert "verb_not_allowed: 3" in said
+
+
+def test_a_failed_call_is_counted_and_never_scored(monkeypatch):
+    fake = FakeGateway(answer=lambda request: GatewayResult(CallOutcome.ERROR, error="http_500"))
+    monkeypatch.setattr(gateway_module, "get_gateway", lambda: fake)
+    out = io.StringIO()
+    call_command("eval_rewriting", "--set", str(SET), "--run", "--repeats", "1", stdout=out)
+    said = out.getvalue()
+    assert "Answered: 0; failed: 4" in said
+    assert "failed error: 4" in said
+    assert "Lines that may stand: 0/0" in said
+
+
+@pytest.mark.parametrize("flag", ["--run", ""])
+def test_an_unreadable_set_is_refused(flag, tmp_path):
+    bad = tmp_path / "set.json"
+    bad.write_text('{"name": "x"}')
+    args = ["eval_rewriting", "--set", str(bad), *([flag] if flag else [])]
+    with pytest.raises(Exception, match="Not a rewriting set"):
+        call_command(*args, stdout=io.StringIO())

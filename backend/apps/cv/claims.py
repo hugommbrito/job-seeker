@@ -311,7 +311,9 @@ def check_line(
     first = _fold(line.split()[0].strip(".,;:"))
     if first not in allowed_verbs(level, language):
         problems.append("verb_claims_more" if first in every_verb(language) else "verb_not_allowed")
-    stronger = stronger_verbs(level, language)
+    # Further in, a strong verb the sources do not use is a new claim. One they use describes
+    # what someone else did ("supervised the contractor who built…") and may be kept.
+    stronger = stronger_verbs(level, language) - _words(" ".join(s.text for s in sources))
     if any(_fold(word.strip(".,;:")) in stronger for word in line.split()[1:]):
         problems.append("verb_claims_more")
 
@@ -346,6 +348,24 @@ def check_line(
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 # Capitalised for grammar, not because they name anything.
 _GRAMMAR_CAPITALS = frozenset({"i", "i'm", "i’m", "i've", "i’ve", "i'd", "i’d", "i'll", "i’ll"})
+# Words right before a verb that make the person its subject.
+_FIRST_PERSON = frozenset(
+    _fold(word)
+    for word in [
+        "i",
+        "we",
+        "i've",
+        "i’ve",
+        "we've",
+        "we’ve",
+        "have",
+        "had",
+        "j'ai",
+        "j’ai",
+        "ai",
+        "avons",
+    ]
+)
 
 
 @dataclass(frozen=True)
@@ -382,6 +402,9 @@ def check_prose(
     known = f"{corpus} {context}"
     tagged = {skill.casefold() for source in sources for skill in source.skills}
     stronger = stronger_verbs(level, language) if level else frozenset()
+    # A strong verb the sources use may describe someone else ("the contractor who built"),
+    # unless the person is its subject ("I built", "j'ai conçu").
+    said = _words(" ".join(source.text for source in sources))
     terms = {term.strip() for term in vocabulary if term.strip()}
     flags = []
     for sentence in _SENTENCE.split(" ".join(text.split())):
@@ -400,7 +423,11 @@ def check_prose(
             for term in terms
         ):
             problems.append("skill_not_on_sources")
-        if any(_fold(word.strip(".,;:!?")) in stronger for word in sentence.split()):
+        words = [_fold(word.strip(".,;:!?")) for word in sentence.split()]
+        if any(
+            word in stronger and (word not in said or (index and words[index - 1] in _FIRST_PERSON))
+            for index, word in enumerate(words)
+        ):
             problems.append("verb_claims_more")
         if problems:
             flags.append(Flag(sentence, tuple(problems)))

@@ -124,6 +124,24 @@ def test_supervised_work_cannot_claim_more_further_in_the_line_either():
     assert "verb_claims_more" in verdict.problems
 
 
+def test_a_strong_verb_the_sources_use_for_someone_else_may_stay():
+    # Found by the evaluation: refusing this would refuse the person's own words.
+    source = Source(
+        7, 10, "Supervised the contractor who built the Power BI dashboards", "supervised",
+        skills=("Power BI",),
+    )  # fmt: skip
+    given = {7: source}
+
+    def verdict(text):
+        return check_line(text, [7], given, language="en-CA", vocabulary=["Power BI"])
+
+    assert verdict("Supervised the contractor who built our Power BI dashboards").problems == ()
+    assert verdict("Built the Power BI dashboards").problems == ("verb_claims_more",)
+    assert verdict("Oversaw the Power BI dashboards and designed them").problems == (
+        "verb_claims_more",
+    )
+
+
 def test_led_work_may_say_led_but_not_built():
     assert check("Led a team of five through the onboarding rewrite", 3).problems == ()
     assert "verb_claims_more" in check("Built the onboarding flow with a team of five", 3).problems

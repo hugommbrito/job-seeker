@@ -52,6 +52,19 @@ def test_a_sentence_claiming_more_than_its_source_is_flagged():
     ]
 
 
+def test_a_verb_the_source_uses_for_someone_else_is_flagged_only_with_the_person_as_subject():
+    flags = check_prose(
+        "I supervised the contractor who built the Power BI dashboards. I built them too.",
+        [SUPERVISED],
+        language="en-CA",
+        vocabulary=["Power BI"],
+        level="supervised",
+    )
+    assert [(flag.sentence, flag.problems) for flag in flags] == [
+        ("I built them too.", ("verb_claims_more",))
+    ]
+
+
 def test_the_company_the_role_and_the_persons_own_answers_may_be_named():
     flags = check_prose(
         "I would like to join Example Corp as its Data Analyst, because its tools help "
