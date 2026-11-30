@@ -971,6 +971,7 @@ PDFs.
 | --- | --- | --- |
 | 10.1 | Making a PDF in the image | Nothing: the image carries the renderer and the fonts |
 | 10.2 | The consistency audit | Two documents read into the bank (9.2), or one and the bank |
+| 10.3 | The analysis of an application's posting | The gateway of 7.3; an active track |
 
 Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
 9.1. Each Phase 3 migration only adds a table, and its commit message says so.
@@ -1003,3 +1004,19 @@ the audit is worked out in code from the bank and the readings already stored.
 agree?**, naming each source compared. Every role whose title, start or end differs between two
 sources is listed with each source's value. Correct one in the bank: it disappears. Tick another:
 it stays ticked after a reload. With only the bank as a source, the card is not shown.
+
+### 10.3 The analysis of an application's posting
+
+Migration: one new per-user table (`cv_postinganalysis`). It uses the gateway of 7.3 through the
+`extractor` and `fit-judge` aliases, which the worker's key already allows: no key change. The
+worker task that makes the calls (`cv.analyse_posting`) runs under a seven-minute limit.
+
+**Verify** on the server, as a member with an active track and a bank:
+
+1. Open an application saved from the feed whose posting was judged, and press **Read the posting
+   against my bank** on **The posting against your bank**. Within seconds it shows coverage,
+   each requirement with its verdict and the bullets it rests on, the gaps, and the tools in and
+   not in the bank, marked "from the feed's reading": no model call was made for it.
+2. Open an application captured by pasting a posting, and ask the same. It takes up to a few
+   minutes (two calls) and then shows the same parts, "read for this application".
+3. Without the gateway, the card says the model is not set up, and the application is unchanged.

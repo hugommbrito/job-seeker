@@ -1,0 +1,188 @@
+import { useState } from "react";
+
+import type { ApplicationDetail } from "@/api/applications";
+import { type AnalysedRequirement, type Analysis, useAnalysis, useRequestAnalysis } from "@/api/help";
+import { useTracks } from "@/api/profile";
+import { useCanWrite } from "@/auth/user";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { EVIDENCE_LABELS } from "@/lib/experience";
+
+const VERDICT_LABELS: Record<string, string> = {
+  met: "Met",
+  partial: "Partly met",
+  missing: "Missing",
+  unknown: "Can't tell",
+};
+
+const REASONS: Record<string, string> = {
+  unavailable: "The model is not set up on this instance yet.",
+  over_budget: "Today's model calls are used up. Try again tomorrow.",
+  denied: "The guest account cannot ask the model.",
+  refused: "The model declined to judge this posting.",
+  invalid: "The model's answer could not be used.",
+  truncated: "The model's answer was cut off.",
+  error: "The model could not be reached. Try again later.",
+  no_text: "This application keeps no text of the posting, so there is nothing to read.",
+  no_tracks: "Add a track first: requirements are judged against its evidence.",
+};
+
+function percent(value: number | null): string {
+  return value === null ? "nothing to judge" : `${Math.round(value * 100)}%`;
+}
+
+function Requirement({ requirement }: { requirement: AnalysedRequirement }) {
+  return (
+    <li className="flex flex-col gap-1">
+      <p>
+        <Badge
+          variant={requirement.verdict === "missing" ? "destructive" : "secondary"}
+          className="mr-2 align-middle"
+        >
+          {VERDICT_LABELS[requirement.verdict] ?? requirement.verdict}
+        </Badge>
+        {/* The posting's own words: untrusted, rendered as text. */}
+        {requirement.quote}
+        {requirement.hands_on && <span className="text-xs text-muted-foreground"> · hands-on</span>}
+      </p>
+      {requirement.flags.includes("evidence_level") && (
+        <p className="text-xs text-muted-foreground">
+          It asks for doing the work yourself; your evidence for it is of leading or overseeing.
+        </p>
+      )}
+      {requirement.bullets.length > 0 && (
+        <ul className="ml-4 flex flex-col gap-0.5 text-xs text-muted-foreground">
+          {requirement.bullets.map((bullet) => (
+            <li key={bullet.id}>
+              {EVIDENCE_LABELS[bullet.evidence_level as keyof typeof EVIDENCE_LABELS] ?? bullet.evidence_level}: {bullet.text}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function Result({ analysis }: { analysis: Analysis }) {
+  const must = analysis.requirements.filter((requirement) => requirement.importance === "must");
+  const nice = analysis.requirements.filter((requirement) => requirement.importance === "nice");
+  return (
+    <div className="flex flex-col gap-3">
+      <p>
+        Must-haves covered: <strong>{percent(analysis.coverage_must)}</strong> · Nice-to-haves:{" "}
+        <strong>{percent(analysis.coverage_nice)}</strong>
+        <span className="text-muted-foreground">
+          {" "}
+          · judged against {analysis.track_name || "a removed track"}
+          {analysis.requirements_from === "catalog" && ", from the feed's reading"}
+        </span>
+      </p>
+      {analysis.gaps.length > 0 && (
+        <p className="text-destructive">
+          {analysis.gaps.length} must-have(s) your bank shows nothing for.
+        </p>
+      )}
+      {(analysis.keywords_matched.length > 0 || analysis.keywords_missing.length > 0) && (
+        <div className="flex flex-col gap-1 text-xs">
+          {analysis.keywords_matched.length > 0 && (
+            <p>
+              <span className="text-muted-foreground">In your bank:</span>{" "}
+              {analysis.keywords_matched.join(", ")}
+            </p>
+          )}
+          {analysis.keywords_missing.length > 0 && (
+            <p>
+              <span className="text-muted-foreground">Not in your bank:</span>{" "}
+              {analysis.keywords_missing.join(", ")}
+            </p>
+          )}
+        </div>
+      )}
+      {[
+        ["Must-haves", must],
+        ["Nice-to-haves", nice],
+      ].map(([title, list]) =>
+        (list as AnalysedRequirement[]).length > 0 ? (
+          <section key={title as string} className="flex flex-col gap-2">
+            <h3 className="font-medium">{title as string}</h3>
+            <ul className="flex flex-col gap-2">
+              {(list as AnalysedRequirement[]).map((requirement) => (
+                <Requirement key={requirement.id} requirement={requirement} />
+              ))}
+            </ul>
+          </section>
+        ) : null,
+      )}
+    </div>
+  );
+}
+
+/** The posting read against the bank: coverage, gaps, keywords. Asking for it uses the model. */
+export function AnalysisSection({ application }: { application: ApplicationDetail }) {
+  const analysis = useAnalysis(application.id);
+  const request = useRequestAnalysis(application.id);
+  const tracks = useTracks();
+  const canWrite = useCanWrite();
+  const [trackId, setTrackId] = useState<string>("");
+
+  if (analysis.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (analysis.isError) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {analysis.error.message}
+      </p>
+    );
+  }
+  const data = analysis.data;
+  const active = (tracks.data ?? []).filter((track) => track.active);
+
+  const ask = canWrite && data?.status !== "pending" && (
+    <div className="flex flex-wrap items-center gap-2">
+      {active.length > 1 && (
+        <NativeSelect
+          aria-label="Track to judge against"
+          value={trackId}
+          onChange={(event) => setTrackId(event.target.value)}
+        >
+          <NativeSelectOption value="">The feed's track, or the first</NativeSelectOption>
+          {active.map((track) => (
+            <NativeSelectOption key={track.id} value={String(track.id)}>
+              {track.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      )}
+      <Button
+        size="sm"
+        variant={data ? "outline" : "default"}
+        disabled={request.isPending}
+        onClick={() => request.mutate(trackId ? Number(trackId) : null)}
+      >
+        {data ? "Read it again" : "Read the posting against my bank"}
+      </Button>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      {data === null && (
+        <p className="text-muted-foreground">
+          Which of the posting&apos;s requirements your bank meets, which it does not, and the
+          tools it names that your bank does not. Uses up to two model calls.
+        </p>
+      )}
+      {data?.status === "pending" && <p className="text-muted-foreground">Reading the posting…</p>}
+      {data?.status === "not_evaluated" && (
+        <p role="status">{REASONS[data.error] ?? "The posting could not be read."}</p>
+      )}
+      {data && data.requirements.length > 0 && <Result analysis={data} />}
+      {request.isError && (
+        <p role="alert" className="text-destructive">
+          {request.error.message}
+        </p>
+      )}
+      {ask}
+    </div>
+  );
+}

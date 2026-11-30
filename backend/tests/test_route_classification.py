@@ -130,6 +130,8 @@ def test_the_expected_decisions():
         "DELETE api/applications/<int:application_id>/documents/<int:document_id>": (
             DemoAccess.DENIED
         ),
+        "GET api/applications/<int:application_id>/analysis": DemoAccess.READABLE,
+        "POST api/applications/<int:application_id>/analysis": DemoAccess.DENIED,
         "POST api/captures": DemoAccess.DENIED,
         "GET api/captures": DemoAccess.READABLE,
         "GET api/captures/<int:capture_id>": DemoAccess.READABLE,

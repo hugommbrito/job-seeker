@@ -11,6 +11,7 @@ import {
   useDeleteEvent,
   useUpdateApplication,
 } from "@/api/applications";
+import { AnalysisSection } from "@/components/applications/AnalysisSection";
 import { ApplicationFields } from "@/components/applications/ApplicationFields";
 import { ContactsSection } from "@/components/applications/ContactsSection";
 import { DocumentsSection } from "@/components/applications/DocumentsSection";
@@ -394,6 +395,14 @@ export function ApplicationPage() {
         </CardContent>
       </Card>
       <PostingSnapshot application={data} />
+      <Card>
+        <CardHeader>
+          <CardTitle>The posting against your bank</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <AnalysisSection application={data} />
+        </CardContent>
+      </Card>
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>

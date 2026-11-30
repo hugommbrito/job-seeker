@@ -19,6 +19,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.applications.models import Application, ApplicationEvent, Contact, EventKind
 from apps.companies.models import Company
+from apps.cv.models import AnalysisStatus, PostingAnalysis
 from apps.documents.models import Document, DocumentBlob
 from apps.documents.store import document_store
 from apps.experience.models import (
@@ -107,6 +108,35 @@ def _document(name: str, content: str) -> Document:
     )
     document_store().save(document, content.encode())
     return document
+
+
+@seeds(PostingAnalysis)
+def _posting_analyses(user: User, canary: str) -> None:
+    PostingAnalysis.objects.create(
+        application=_application("parent of an analysis"),
+        status=AnalysisStatus.READY,
+        language="en",
+        extraction={
+            "requirements": [
+                {
+                    "id": "r1",
+                    "quote": canary,
+                    "importance": "must",
+                    "category": "skill",
+                    "hands_on": True,
+                }
+            ],
+            "stack": [canary],
+        },
+        verdicts={
+            "requirements": [
+                {"requirement_id": "r1", "verdict": "missing", "bullet_ids": [], "quote": canary}
+                | {"flags": []}
+            ],
+            "seniority": "unknown",
+            "seniority_quote": "",
+        },
+    )
 
 
 @seeds(Document)

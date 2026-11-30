@@ -61,6 +61,27 @@ export interface paths {
         patch: operations["apps_applications_api_update_application"];
         trace?: never;
     };
+    "/api/applications/{application_id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analysis */
+        get: operations["apps_cv_api_get_analysis"];
+        put?: never;
+        /**
+         * Request Analysis
+         * @description Read the application's posting against the bank, in the background.
+         */
+        post: operations["apps_cv_api_request_analysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications/{application_id}/close": {
         parameters: {
             query?: never;
@@ -1182,6 +1203,68 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnalysedRequirementOut */
+        AnalysedRequirementOut: {
+            /** Bullets */
+            bullets: components["schemas"]["EvidenceBulletOut"][];
+            /** Category */
+            category: string;
+            /** Flags */
+            flags: string[];
+            /** Hands On */
+            hands_on: boolean;
+            /** Id */
+            id: string;
+            /** Importance */
+            importance: string;
+            /** Quote */
+            quote: string;
+            /** Verdict */
+            verdict: string;
+        };
+        /** AnalysisIn */
+        AnalysisIn: {
+            /** Track Id */
+            track_id?: number | null;
+        };
+        /** AnalysisOut */
+        AnalysisOut: {
+            /** Coverage Must */
+            coverage_must: number | null;
+            /** Coverage Nice */
+            coverage_nice: number | null;
+            /** Error */
+            error: string;
+            /** Gaps */
+            gaps: string[];
+            /** Keywords Matched */
+            keywords_matched: string[];
+            /** Keywords Missing */
+            keywords_missing: string[];
+            /** Language */
+            language: string;
+            /** Requirements */
+            requirements: components["schemas"]["AnalysedRequirementOut"][];
+            /** Requirements From */
+            requirements_from: string;
+            status: components["schemas"]["AnalysisStatus"];
+            /** Track Id */
+            track_id: number | null;
+            /** Track Name */
+            track_name: string;
+            /** Unclear */
+            unclear: string[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * AnalysisStatus
+         * @enum {string}
+         */
+        AnalysisStatus: "pending" | "ready" | "not_evaluated";
         /** ApplicationDetailOut */
         ApplicationDetailOut: {
             /** Applied At */
@@ -1846,6 +1929,15 @@ export interface components {
             occurred_on?: string | null;
             /** Text */
             text?: string | null;
+        };
+        /** EvidenceBulletOut */
+        EvidenceBulletOut: {
+            /** Evidence Level */
+            evidence_level: string;
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
         };
         /**
          * EvidenceLevel
@@ -3117,6 +3209,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApplicationDetailOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_get_analysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_request_analysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisIn"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisOut"];
                 };
             };
         };

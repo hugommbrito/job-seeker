@@ -1,6 +1,200 @@
 {
   "components": {
     "schemas": {
+      "AnalysedRequirementOut": {
+        "properties": {
+          "bullets": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceBulletOut"
+            },
+            "title": "Bullets",
+            "type": "array"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "hands_on": {
+            "title": "Hands On",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "importance": {
+            "title": "Importance",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "quote",
+          "importance",
+          "category",
+          "hands_on",
+          "verdict",
+          "flags",
+          "bullets"
+        ],
+        "title": "AnalysedRequirementOut",
+        "type": "object"
+      },
+      "AnalysisIn": {
+        "properties": {
+          "track_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          }
+        },
+        "title": "AnalysisIn",
+        "type": "object"
+      },
+      "AnalysisOut": {
+        "properties": {
+          "coverage_must": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Must"
+          },
+          "coverage_nice": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Nice"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "keywords_matched": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords Matched",
+            "type": "array"
+          },
+          "keywords_missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords Missing",
+            "type": "array"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysedRequirementOut"
+            },
+            "title": "Requirements",
+            "type": "array"
+          },
+          "requirements_from": {
+            "title": "Requirements From",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
+          },
+          "track_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          },
+          "track_name": {
+            "title": "Track Name",
+            "type": "string"
+          },
+          "unclear": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unclear",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "error",
+          "track_id",
+          "track_name",
+          "language",
+          "requirements_from",
+          "requirements",
+          "coverage_must",
+          "coverage_nice",
+          "gaps",
+          "unclear",
+          "keywords_matched",
+          "keywords_missing",
+          "updated_at"
+        ],
+        "title": "AnalysisOut",
+        "type": "object"
+      },
+      "AnalysisStatus": {
+        "enum": [
+          "pending",
+          "ready",
+          "not_evaluated"
+        ],
+        "title": "AnalysisStatus",
+        "type": "string"
+      },
       "ApplicationDetailOut": {
         "properties": {
           "applied_at": {
@@ -1913,6 +2107,29 @@
           }
         },
         "title": "EventPatch",
+        "type": "object"
+      },
+      "EvidenceBulletOut": {
+        "properties": {
+          "evidence_level": {
+            "title": "Evidence Level",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "evidence_level"
+        ],
+        "title": "EvidenceBulletOut",
         "type": "object"
       },
       "EvidenceLevel": {
@@ -5352,6 +5569,89 @@
         "summary": "Update Application",
         "tags": [
           "applications"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/analysis": {
+      "get": {
+        "operationId": "apps_cv_api_get_analysis",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Analysis",
+        "tags": [
+          "application help"
+        ]
+      },
+      "post": {
+        "description": "Read the application's posting against the bank, in the background.",
+        "operationId": "apps_cv_api_request_analysis",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Request Analysis",
+        "tags": [
+          "application help"
         ]
       }
     },
