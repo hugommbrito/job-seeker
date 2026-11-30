@@ -12,6 +12,8 @@ from django.test import Client
 
 from apps.accounts.models import Role, User
 from apps.applications.models import Application
+from apps.cv import details
+from apps.cv.models import Answer
 from apps.demo.persona import resolve_dates
 from apps.documents.models import Document
 from apps.experience.models import ExperienceBullet, ExperienceRole
@@ -48,6 +50,8 @@ def test_seed_builds_the_persona_and_can_run_again():
         # Linked by name in the file, by id in the bank.
         led = ExperienceBullet.objects.get(evidence_level="led")
         assert sorted(led.track_ids) == sorted(Track.objects.values_list("pk", flat=True))
+        assert details.load().name == "Example Person"
+        assert Answer.objects.count() == 4
         profile = Profile.objects.get()
         assert profile.onboarded_at is not None
         assert profile.home_label.startswith("Union Station")

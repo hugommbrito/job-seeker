@@ -20,6 +20,9 @@ from django.utils import timezone
 from apps.accounts.models import Role, User
 from apps.applications import importer
 from apps.applications.models import Application
+from apps.cv import details
+from apps.cv.api import AnswerIn
+from apps.cv.models import Answer
 from apps.documents.models import Document
 from apps.documents.store import document_store
 from apps.documents.uploads import inspect
@@ -108,6 +111,12 @@ def rebuild(user: User, persona: dict[str, Any]) -> dict[str, int]:
                     ),
                 )
                 counts["bullets"] += 1
+
+        # What the guest's CVs would say above the experience, and their screening answers.
+        details.save(details.Details.model_validate(persona.get("cv_details", {})))
+        for answer in persona.get("answers", []):
+            Answer.objects.create(**AnswerIn.model_validate(answer).model_dump())
+        counts["answers"] = len(persona.get("answers", []))
 
         rows, errors = importer.validate(persona.get("applications", []))
         if errors:

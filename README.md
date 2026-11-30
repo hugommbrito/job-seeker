@@ -30,9 +30,17 @@ deployed yet.** What exists today:
   on Telegram, email and browser notifications, outside your quiet hours.
 - **Import** of past applications from CSV or JSON, a first-run wizard, and a **guest login** to a
   synthetic demo.
+- **Application help** (Phase 3, implemented, not deployed yet): a checklist of where your bank
+  and the CVs or profiles you read into it disagree on a role; each posting read against your
+  bank, with coverage, gaps and the tools it names that your bank does not; a **tailored CV**,
+  where the model proposes a rewrite of each chosen bullet and code refuses any line that claims
+  more than its bullets (a stronger verb than your involvement, a number, name or skill they do
+  not have), you approve each line, and the PDF is checked for two pages and a text layer that
+  reads back as printed; a cover letter whose every sentence that says more than your bullets is
+  flagged; and a bank of screening answers. English (Canada), or French (Canada) for a posting
+  in French.
 
-Help with the application itself (a tailored CV, answers) and reading replies from a mailbox are
-next. The full design is in [docs/planning](docs/planning/README.md); decisions taken since are
+Reading replies from a mailbox is next. The full design is in [docs/planning](docs/planning/README.md); decisions taken since are
 in [docs/adr](docs/adr/README.md).
 
 ## How isolation works
@@ -114,7 +122,11 @@ make web        # web client on http://localhost:5173
 make check      # lint, types, both test suites, generated API types, production build
 make hygiene    # full git history: personal data, stray documents, personal commit emails
 make image      # build the production image
+make pdf-check  # build it, then lay out a made-up CV in it and check the PDF
 ```
+
+The PDF renderer needs Pango, which the image and CI install. Without it locally, the few tests
+that lay out a real PDF are skipped and say why; `make pdf-check` runs the image's own check.
 
 CI runs the same checks on every push. It holds no secrets.
 

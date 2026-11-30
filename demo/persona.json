@@ -163,5 +163,21 @@
     {"application": 3, "kind": "decision_due", "title": "No decision yet from Woodgrove Bank?", "body": "It is 45 days since your last interview. In Ontario, an employer with 25 or more employees must tell you by now whether a decision has been made."},
     {"application": 1, "kind": "quiet_application", "title": "No news from Fabrikam Retail for 16 days", "body": "Business Intelligence Analyst at Fabrikam Retail. Follow up, or mark it as ghosted."},
     {"application": 4, "kind": "next_action_due", "title": "Due: Tailor the CV to the posting", "body": "Operations Analyst at Tailspin Toys."}
+  ],
+  "cv_details": {
+    "name": "Example Person",
+    "headline": "Data analyst",
+    "location": "Toronto, ON",
+    "email": "person@example.com",
+    "phone": "416-555-0142",
+    "links": ["github.com/example"],
+    "languages": ["English (native)", "French (intermediate)"],
+    "summary": "Analyst who turns sales and inventory data into reports that store managers use every week."
+  },
+  "answers": [
+    {"kind": "salary", "text": "Between 75,000 and 85,000 a year, depending on the whole offer.", "language": "en"},
+    {"kind": "availability", "text": "I can start two weeks after an offer.", "language": "en"},
+    {"kind": "authorisation", "text": "I am authorised to work in Canada.", "language": "en"},
+    {"kind": "why_us", "text": "I want my reports to reach the people who run the stores.", "language": "en"}
   ]
 }

@@ -51,6 +51,7 @@ make worker / make beat      # Celery worker and scheduler (tests run tasks in-p
 make test                    # backend (pytest) and web (vitest)
 make check                   # everything CI runs
 make api-types               # after any change to an API route or schema
+make pdf-check               # after any change to the CV or letter templates or the renderer
 ```
 
 Backend commands read `.env` through `uv run --env-file`. Run pytest from `backend/` with
@@ -109,6 +110,12 @@ database error".
 - A variable added to the compose file needs code that reads it and a row in a table of the
   runbook; `tests/test_deployment_files.py` compares the three.
 - A scheduled task with an interval of six hours or more names a time of day (`at`, ADR 0027).
-- The evaluation commands (`eval_ranking`, `eval_extraction`) make real, paid calls with
-  `--run` and print a plan without it. They are run by hand, never in CI, and a real set of
-  labels lives in `private/evals/`, never in `evals/` (ADR 0024).
+- The evaluation commands (`eval_ranking`, `eval_extraction`, `eval_rewriting`) make real, paid
+  calls with `--run` and print a plan without it. They are run by hand, never in CI, and a real
+  set of labels lives in `private/evals/`, never in `evals/` (ADR 0024).
+- A generated CV line stands only if `apps.cv.claims.check_line` finds no problem, and the
+  database refuses a "rewrite" decision on a line with one (ADR 0032). Never relax a check to
+  let a line through: a true line the lists refuse gets its verb added to the list, with a test.
+- WeasyPrint is imported only when a PDF is made, and only the worker renders. Its templates
+  keep the text layer honest (no generated content, floats or text transforms); tests that lay
+  out a real PDF skip without Pango and run in CI and in the image (ADR 0029).
