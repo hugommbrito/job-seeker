@@ -815,7 +815,7 @@ the queue at once; the rows are kept and come back with the follow
 
    The two lines are the same. Run it once something is judged: with nothing judged the
    output is the one line `0 score(s) recomputed`, and two equal hashes of that show nothing
-   (seen on 2026-11-29). Seen on 2026-11-30 with thirteen scores: the two hashes were equal. After changing a weight in Settings, `rank_stored` is also how the
+   (seen on 2026-11-29). Seen on 2026-11-30 with thirteen scores: the two hashes were equal. (Twenty had been judged: seven lost their score when the member hid their company, which rules its postings out with the reason `hidden_company`.) After changing a weight in Settings, `rank_stored` is also how the
    new scores appear at once instead of at the next judging.
 
 ### 9.10 The feed
