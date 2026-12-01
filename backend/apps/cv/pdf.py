@@ -120,12 +120,18 @@ def visible_text(html: str) -> str:
 _SPACE = re.compile(r"\s+")
 # A space that a text extractor may put before punctuation where a line changes font.
 _SPACE_BEFORE_PUNCTUATION = re.compile(r" (?=[,.;:!?)\]])")
+# A line may end right after a hyphen, a dash or a slash with no space there ("full-" then
+# "stack", "CI/" then "CD"), and the extractor reads that line end as a space. Removing a
+# space after these characters on both sides lets such a wrap match; it gives up catching a
+# space wrongly added or lost after one of them, which changes no character an ATS reads.
+_SPACE_AFTER_BREAK = re.compile(r"(?<=[-‐‒–—/|…]) ")
 
 
 def normalised(text: str) -> str:
     """Text reduced to what the comparison is about: the characters, not the spacing."""
     text = unicodedata.normalize("NFKC", text).replace("­", "")
     text = _SPACE.sub(" ", text).strip()
+    text = _SPACE_AFTER_BREAK.sub("", text)
     return _SPACE_BEFORE_PUNCTUATION.sub("", text)
 
 

@@ -120,7 +120,9 @@ def test_the_template_keeps_its_own_rules():
 def test_visible_text_reads_blocks_apart_and_skips_the_head():
     html = render_html(_cv(bullets=2, headline="Data person"))
     text = normalised(pdf.visible_text(html))
-    assert text.startswith("Sam Placeholder Data person Experience Analyst — Example Corp")
+    assert text.startswith(
+        normalised("Sam Placeholder Data person Experience Analyst — Example Corp")
+    )
     assert "• Did thing number 0 • Did thing number 1" in text
     assert "Carlito" not in text  # the style sheet is not text
 
@@ -130,6 +132,13 @@ def test_normalising_ignores_spacing_and_ligatures_only():
     assert normalised("ﬁle") == "file"
     assert normalised("Engineer , Example") == "Engineer, Example"
     assert normalised("Engineer, Example") != normalised("Engineer, Exampel")
+
+
+def test_a_line_that_wraps_after_a_hyphen_or_a_slash_still_matches():
+    # The extractor reads the line end after "full-" or "CI/" as a space.
+    assert compare_text("a full-stack app on CI/CD", "a full-\nstack app on CI/\nCD").matches
+    assert compare_text("Toronto – remote", "Toronto –\nremote").matches
+    assert not compare_text("a full-stack app", "a full-stack ap p").matches
 
 
 def test_a_difference_in_the_text_layer_is_located():
@@ -249,6 +258,23 @@ def test_the_sample_is_laid_out_in_two_pages_with_a_matching_text_layer(language
     assert result.text.matches, (result.text.expected_near, result.text.found_near)
     assert result.problems == []
     assert any(font.startswith("Carlito") for font in result.fonts)
+
+
+@needs_renderer
+def test_a_bullet_that_wraps_at_a_hyphen_or_a_slash_reads_back_as_printed():
+    # Padding moves the line end across the hyphenated and slashed words, so that some layout
+    # ends a line right after a "-" or a "/", where Pango breaks with no space.
+    cv = _cv(bullets=1)
+    bullet = cv.sections[0].entries[0].bullets[0]
+    renderer = pdf.WeasyRenderer()
+    for padding in range(0, 40, 3):
+        bullet.text = (
+            "Built a service the whole company used, "
+            + "x" * padding
+            + " cross-functional end-to-end full-stack event-driven CI/CD client/server work"
+        )
+        result = fit(cv, renderer)
+        assert result.text.matches, (padding, result.text.expected_near, result.text.found_near)
 
 
 @needs_renderer
