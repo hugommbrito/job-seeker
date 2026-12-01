@@ -1,0 +1,249 @@
+{
+  "name": "synthetic-v1",
+  "synthetic": true,
+  "applications": [
+    {
+      "key": "analyst",
+      "company_name": "Example Corp",
+      "role_title": "Data Analyst"
+    },
+    {
+      "key": "senior",
+      "company_name": "Example Corp",
+      "role_title": "Senior Data Analyst, Payments"
+    },
+    {
+      "key": "engineer",
+      "company_name": "Second Example Ltd",
+      "role_title": "Analytics Engineer",
+      "contacts": [
+        "sam@secondexample.test"
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "key": "received",
+      "sender": "Example Corp Hiring <no-reply@ashbyhq.com>",
+      "subject": "Thank you for applying to Example Corp",
+      "date": "2026-11-30T10:00:00+00:00",
+      "text": "Hi,\n\nThank you for applying for the Data Analyst role at Example Corp. We have received your application and will review it shortly.",
+      "expect": {
+        "kind": "confirmation",
+        "application": "analyst"
+      },
+      "answer": {
+        "kind": "confirmation",
+        "kind_quote": "We have received your application",
+        "company": "Example Corp",
+        "company_quote": "Example Corp",
+        "role": "Data Analyst",
+        "role_quote": "the Data Analyst role",
+        "dates": [],
+        "confidence": "high"
+      }
+    },
+    {
+      "key": "same-subject-analyst",
+      "sender": "Example Corp Hiring <no-reply@ashbyhq.com>",
+      "subject": "Your application to Example Corp",
+      "date": "2026-11-30T10:00:00+00:00",
+      "text": "Thank you for your interest in the Data Analyst position at Example Corp. After careful review, we have decided not to move forward with your application at this time.",
+      "expect": {
+        "kind": "rejection",
+        "application": "analyst"
+      },
+      "answer": {
+        "kind": "rejection",
+        "kind_quote": "we have decided not to move forward with your application",
+        "company": "Example Corp",
+        "company_quote": "Example Corp",
+        "role": "Data Analyst",
+        "role_quote": "the Data Analyst position",
+        "dates": [],
+        "confidence": "high"
+      }
+    },
+    {
+      "key": "same-subject-senior",
+      "sender": "Example Corp Hiring <no-reply@ashbyhq.com>",
+      "subject": "Your application to Example Corp",
+      "date": "2026-11-30T10:00:00+00:00",
+      "text": "Thank you for your interest in the Senior Data Analyst, Payments position at Example Corp. After careful review, we have decided not to move forward with your application at this time.",
+      "expect": {
+        "kind": "rejection",
+        "application": "senior"
+      },
+      "answer": {
+        "kind": "rejection",
+        "kind_quote": "we have decided not to move forward with your application",
+        "company": "Example Corp",
+        "company_quote": "Example Corp",
+        "role": "Senior Data Analyst, Payments",
+        "role_quote": "the Senior Data Analyst, Payments position",
+        "dates": [],
+        "confidence": "high"
+      }
+    },
+    {
+      "key": "invitation",
+      "sender": "Sam at Second Example <sam@secondexample.test>",
+      "subject": "Interview for Analytics Engineer",
+      "date": "2026-11-30T10:00:00+00:00",
+      "text": "We would like to invite you to a 45-minute interview for the Analytics Engineer role at Second Example Ltd on December 8, 2026 at 14:00 ET.",
+      "expect": {
+        "kind": "interview_invite",
+        "application": "engineer"
+      },
+      "answer": {
+        "kind": "interview_invite",
+        "kind_quote": "We would like to invite you to a 45-minute interview",
+        "company": "Second Example Ltd",
+        "company_quote": "Second Example Ltd",
+        "role": "Analytics Engineer",
+        "role_quote": "the Analytics Engineer role",
+        "dates": [
+          {
+            "date": "2026-12-08",
+            "time": "14:00",
+            "timezone": "ET",
+            "what": "interview",
+            "quote": "December 8, 2026 at 14:00 ET"
+          }
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "key": "take-home",
+      "sender": "Example Corp <no-reply@hackerrankforwork.com>",
+      "subject": "Your Example Corp assessment",
+      "date": "2026-11-30T10:00:00+00:00",
+      "text": "Example Corp has invited you to complete a take-home assessment for the Data Analyst role. Please submit it by December 10, 2026.",
+      "expect": {
+        "kind": "take_home",
+        "application": "analyst"
+      },
+      "answer": {
+        "kind": "take_home",
+        "kind_quote": "invited you to complete a take-home assessment",
+        "company": "Example Corp",
+        "company_quote": "Example Corp",
+        "role": "Data Analyst",
+        "role_quote": "the Data Analyst role",
+        "dates": [
+          {
+            "date": "2026-12-10",
+            "time": null,
+            "timezone": null,
+            "what": "deadline",
+            "quote": "by December 10, 2026"
+          }
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "key": "availability",
+      "sender": "Sam at Second Example <sam@secondexample.test>",
+      "subject": "Next steps",
+      "date": "2026-11-30T10:00:00+00:00",
+      "text": "Thanks for your time on the Analytics Engineer process at Second Example Ltd. Could you share a few times that work for you next week?",
+      "expect": {
+        "kind": "availability_request",
+        "application": "engineer"
+      },
+      "answer": {
+        "kind": "availability_request",
+        "kind_quote": "Could you share a few times that work for you next week?",
+        "company": "Second Example Ltd",
+        "company_quote": "Second Example Ltd",
+        "role": "Analytics Engineer",
+        "role_quote": "the Analytics Engineer process",
+        "dates": [],
+        "confidence": "medium"
+      }
+    },
+    {
+      "key": "offer",
+      "sender": "Sam at Second Example <sam@secondexample.test>",
+      "subject": "Offer: Analytics Engineer",
+      "date": "2026-11-30T10:00:00+00:00",
+      "text": "We are delighted to offer you the position of Analytics Engineer at Second Example Ltd, starting January 11, 2027.",
+      "expect": {
+        "kind": "offer",
+        "application": "engineer"
+      },
+      "answer": {
+        "kind": "offer",
+        "kind_quote": "We are delighted to offer you the position",
+        "company": "Second Example Ltd",
+        "company_quote": "Second Example Ltd",
+        "role": "Analytics Engineer",
+        "role_quote": "the position of Analytics Engineer",
+        "dates": [
+          {
+            "date": "2027-01-11",
+            "time": null,
+            "timezone": null,
+            "what": "start",
+            "quote": "starting January 11, 2027"
+          }
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "key": "job-alert",
+      "sender": "Jobs <jobs-noreply@linkedin.com>",
+      "subject": "New jobs for you",
+      "date": "2026-11-30T10:00:00+00:00",
+      "text": "Ten new jobs match your alert. Unsubscribe at any time.",
+      "expect": {
+        "kind": "other",
+        "link": "none"
+      },
+      "answer": {
+        "kind": "other",
+        "kind_quote": "Ten new jobs match your alert.",
+        "company": null,
+        "company_quote": "",
+        "role": null,
+        "role_quote": "",
+        "dates": [],
+        "confidence": "high"
+      }
+    },
+    {
+      "key": "made-elsewhere",
+      "sender": "Third Example Hiring <no-reply@us.greenhouse-mail.io>",
+      "subject": "Update on your application",
+      "date": "2026-11-30T10:00:00+00:00",
+      "text": "Thank you for applying for the Product Analyst role at Third Example Inc. Unfortunately, we will not be moving forward with your application.",
+      "expect": {
+        "kind": "rejection",
+        "link": "none"
+      },
+      "answer": {
+        "kind": "rejection",
+        "kind_quote": "we will not be moving forward with your application",
+        "company": "Third Example Inc",
+        "company_quote": "Third Example Inc",
+        "role": "Product Analyst",
+        "role_quote": "the Product Analyst role",
+        "dates": [],
+        "confidence": "high"
+      }
+    },
+    {
+      "key": "a-friend",
+      "sender": "A friend <friend@example.org>",
+      "subject": "Dinner on Friday?",
+      "date": "2026-11-30T10:00:00+00:00",
+      "text": "Are you free on Friday?",
+      "expect": {
+        "admitted": false
+      }
+    }
+  ]
+}

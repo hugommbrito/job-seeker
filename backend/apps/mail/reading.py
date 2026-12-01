@@ -22,6 +22,7 @@ import pydantic
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.llm.gateway import Gateway
 from apps.llm.models import CallOutcome
 from apps.llm.service import ModelTask, TaskResult, run_task
 from apps.mail.models import (
@@ -219,7 +220,7 @@ def skip_too_large() -> int:
     return created
 
 
-def read(user_id: int, message_id: int) -> str:
+def read(user_id: int, message_id: int, *, gateway: Gateway | None = None) -> str:
     """Outside any tenant context. Read one message; return the reading's status."""
     with tenant_context(user_id):
         message = MailMessage.objects.get(pk=message_id)
@@ -229,6 +230,7 @@ def read(user_id: int, message_id: int) -> str:
         task=MAIL_CLASSIFICATION,
         entity=("mail_message", message_id),
         content=content,
+        gateway=gateway,
     )
     with tenant_context(user_id):
         message = MailMessage.objects.get(pk=message_id)

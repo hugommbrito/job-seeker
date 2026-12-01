@@ -99,11 +99,18 @@ database error".
   `corepack pnpm dlx shadcn@latest add <name>` and leave them as generated.
 - Do not log email addresses, request bodies or posting text.
 - Nothing in a test reaches the network: the model gateway, the embedder, the Telegram bot, the
-  mailer and the push sender have fakes in `backend/tests/fakes.py`, and HTTP clients take a
+  mailer, the push sender and the IMAP server (`FakeImapServer`, installed as
+  `apps.mail.reader.IMAP_CLASS`) have fakes in `backend/tests/fakes.py`, and HTTP clients take a
   mock transport. Commands that make real
   calls (`llm_spike`) are run by hand, never in CI.
 - Only the worker calls outside services. Their secrets are Coolify variables, which every
   service receives (ADR 0013); the Anthropic key itself stays in the gateway's own resource.
+  The one exception is the mail servers: only `mail-reader` talks to them, and only it has the
+  key that opens a mailbox password, as a mounted file, never a variable (ADR 0038).
+- A task that opens a mailbox is named `mailbox.*`, which routes it to the mail reader's queue;
+  everything after the fetch is `mail.*` on the worker. `apps.mail.reader` only logs in,
+  EXAMINEs, SEARCHes, FETCHes with `BODY.PEEK` and logs out, and a test reads its source to keep
+  it that way. An email changes nothing on the board until its proposal is approved (ADR 0041).
 - A shared row that per-user rows point at (a company, a posting) is never deleted: it is
   switched off or closed. The app sees one person's rows and the database refuses the delete
   on the next person's (ADR 0023).
@@ -112,7 +119,8 @@ database error".
 - A scheduled task with an interval of six hours or more names a time of day (`at`, ADR 0027).
 - The evaluation commands (`eval_ranking`, `eval_extraction`, `eval_rewriting`) make real, paid
   calls with `--run` and print a plan without it. They are run by hand, never in CI, and a real
-  set of labels lives in `private/evals/`, never in `evals/` (ADR 0024).
+  set of labels lives in `private/evals/`, never in `evals/` (ADR 0024). `mail_replay` works the
+  same way; a real set of emails lives in `private/mail/` (ADR 0043).
 - A generated CV line stands only if `apps.cv.claims.check_line` finds no problem, and the
   database refuses a "rewrite" decision on a line with one (ADR 0032). Never relax a check to
   let a line through: a true line the lists refuse gets its verb added to the list, with a test.

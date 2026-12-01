@@ -17,6 +17,7 @@ from apps.cv.models import Answer
 from apps.demo.persona import resolve_dates
 from apps.documents.models import Document
 from apps.experience.models import ExperienceBullet, ExperienceRole
+from apps.mail.models import MailAccount, MailProposal
 from apps.notifications.models import Notification
 from apps.profiles.models import Profile, Track
 from apps.tenancy.context import tenant_context
@@ -52,6 +53,10 @@ def test_seed_builds_the_persona_and_can_run_again():
         assert sorted(led.track_ids) == sorted(Track.objects.values_list("pk", flat=True))
         assert details.load().name == "Example Person"
         assert Answer.objects.count() == 4
+        # A made-up inbox, read and waiting, with no mailbox connected.
+        assert MailProposal.objects.filter(status="pending").count() == 3
+        assert set(MailProposal.objects.values_list("link", flat=True)) == {"matched", "none"}
+        assert not MailAccount.objects.exists()
         profile = Profile.objects.get()
         assert profile.onboarded_at is not None
         assert profile.home_label.startswith("Union Station")
@@ -105,6 +110,13 @@ def test_the_guest_browses_and_cannot_change_anything(browser, settings):
     assert browser.get(f"/api/applications/{applications[0]['id']}").status_code == 200
     for path in ("/api/notifications", "/api/profile", "/api/tracks", "/api/captures"):
         assert browser.get(path).status_code == 200, path
+    inbox = browser.get("/api/mail/proposals").json()
+    assert [proposal["reading"]["kind"] for proposal in inbox] == [
+        "interview_invite",
+        "rejection",
+        "confirmation",
+    ]
+    assert inbox[0]["change"] == {"stage": "interviews"}
 
     token = {"X-CSRFToken": browser.cookies["csrftoken"].value}
     refused = browser.post(

@@ -30,7 +30,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role, User
 from apps.llm import gateway as gateway_module
-from apps.llm.gateway import GatewayRequest, GatewayResult
+from apps.llm.gateway import Gateway, GatewayRequest, GatewayResult
 from apps.llm.models import BILLED, CallOutcome, LlmCall
 from apps.llm.pricing import estimate
 from apps.tenancy.context import tenant_context
@@ -139,15 +139,18 @@ def _store(
     return call
 
 
-def ask(task: ModelTask, content: str, *, model: str | None = None) -> GatewayResult:
+def ask(
+    task: ModelTask, content: str, *, model: str | None = None, gateway: Gateway | None = None
+) -> GatewayResult:
     """One call to the gateway for ``task``: nothing is read, stored or counted here.
 
     ``run_task`` is how the app calls a model. This is the call inside it, on its own, for the
     one caller that must not reuse a stored answer: the evaluation, which asks the same thing
     several times to see how much the answer moves. ``model`` replaces the task's alias, so a
-    cheaper model can be tried without changing what the app itself uses.
+    cheaper model can be tried without changing what the app itself uses. ``gateway`` replaces
+    the configured one, for a replay that answers some inputs from a script.
     """
-    gateway = gateway_module.get_gateway()
+    gateway = gateway or gateway_module.get_gateway()
     if gateway is None:
         return GatewayResult(CallOutcome.UNAVAILABLE, error="no_gateway")
     spec = settings.LLM_TASKS[task.name]
@@ -170,8 +173,12 @@ def run_task[OutputT: pydantic.BaseModel](
     task: ModelTask,
     entity: tuple[str, int],
     content: str,
+    gateway: Gateway | None = None,
 ) -> TaskResult[OutputT]:
-    """Run ``task`` over ``content`` for ``user_id``. Call it outside any tenant context."""
+    """Run ``task`` over ``content`` for ``user_id``. Call it outside any tenant context.
+
+    ``gateway`` replaces the configured one (``apps.mail.replay``); everything else, the daily
+    limit and the record of the call included, is the same."""
     digest = input_hash(task, content)
     output_type = cast(type[OutputT], task.output)
 
@@ -193,7 +200,7 @@ def run_task[OutputT: pydantic.BaseModel](
             call = _store(task, entity, digest, GatewayResult(refusal, error=refusal.value))
             return TaskResult(refusal, None, call.pk)
 
-    result = ask(task, content)
+    result = ask(task, content, gateway=gateway)
 
     with tenant_context(user_id):
         call = _store(task, entity, digest, result)

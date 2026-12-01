@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -148,4 +148,67 @@ def rebuild(user: User, persona: dict[str, Any]) -> dict[str, int]:
                 application=application,
             )
         counts["notifications"] = len(persona.get("notifications", []))
+        counts["mail"] = _mail(persona.get("mail", []), applications)
     return counts
+
+
+def _mail(items: list[dict[str, Any]], applications: list[Application]) -> int:
+    """A made-up inbox: each email already read, with its proposal waiting. In the tenant
+    context. No mailbox is connected and nothing reaches a mail server or a model."""
+    from apps.mail.linking import Candidate
+    from apps.mail.models import (
+        FetchOutcome,
+        LinkState,
+        MailMessage,
+        MailProposal,
+        MailReading,
+        ReadingStatus,
+    )
+    from apps.mail.parsing import parse_headers
+    from apps.mail.proposing import target
+
+    for number, item in enumerate(items, start=1):
+        sender = item["sender"]
+        address, _ = parse_headers(f"From: {sender}\r\n\r\n".encode())
+        message = MailMessage.objects.create(
+            folder="demo",
+            uidvalidity=0,
+            uid=number,
+            message_key=f"<demo-{number}@demo.invalid>",
+            from_address=address,
+            from_name=sender.split("<", 1)[0].strip(),
+            subject=item["subject"],
+            # Mid-afternoon on the persona's day, in UTC.
+            sent_at=datetime.fromisoformat(f"{item['sent']}T14:00:00+00:00"),
+            admitted_by=address.rpartition("@")[2],
+            admitted_because=item["admitted_because"],
+            authentication={
+                "by": "mx.demo.invalid",
+                "dkim": "pass",
+                "spf": "pass",
+                "dmarc": "pass",
+            },
+            text=item["text"],
+            size=len(item["text"]),
+            outcome=FetchOutcome.STORED,
+        )
+        reading = MailReading.objects.create(
+            message=message,
+            status=ReadingStatus.READ,
+            prompt_version="demo",
+            read_at=timezone.now(),
+            **item["reading"],
+        )
+        application = applications[item["application"]] if "application" in item else None
+        stage, outcome = target(reading)
+        MailProposal.objects.create(
+            message=message,
+            link=LinkState.MATCHED if application else LinkState.NONE,
+            application=application,
+            candidates=[Candidate(application.pk, 1.0, ["company", "role"]).as_json()]
+            if application
+            else [],
+            target_stage=stage,
+            target_outcome=outcome,
+        )
+    return len(items)

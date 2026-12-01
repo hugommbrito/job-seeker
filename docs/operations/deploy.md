@@ -1171,6 +1171,7 @@ only one that can open a stored mailbox password, and the only one that talks to
 | 11.4 | Reading each message with the model | The gateway of 7.3; one paid call per message |
 | 11.5 | The inbox: proposals, and approving them | Nothing new |
 | 11.6 | Other senders: suggested, approved, added by hand | Your yes, per mailbox |
+| 11.7 | The phase's acceptance: `mail_replay` | Your own saved emails, for the real set; paid calls |
 
 Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
 9.1. Each Phase 4 migration only adds a table, and its commit message says so.
@@ -1358,4 +1359,34 @@ again.
 1. **Verify**, if you turn it on: after the next run, suggestions appear with the subjects that
    matched, and nothing from them is in the inbox until you approve one.
 2. **Verify** an approved sender's mail reaches the inbox within the next two runs.
+
+### 11.7 The phase's acceptance
+
+`manage.py mail_replay` runs a set of messages through the sender list, the reading and the
+linking in a new, temporary member account, compares each proposal with what the set expects,
+and deletes the account and everything it owned
+([ADR 0043](../adr/0043-the-acceptance-replays-a-set-in-a-clean-account.md)). Without `--run` it
+prints the plan and creates nothing. It prints each message's key and what came of it, never
+its text.
+
+1. **Verify** the made-up set, whose messages carry the model's answers, so it costs nothing:
+
+   ```sh
+   docker exec $(docker ps -qf name=worker-) entrypoint manage mail_replay --set evals/mail/synthetic-v1.json --run
+   ```
+
+   It ends with `10 of 10 as expected.` and `OK`, the same-subject pair linked to two
+   applications. With `--ask-model` added, the real model reads the nine messages it would let
+   in (nine paid calls), which is a quick check of the classifier on made-up text.
+2. **Verify** a real set: your own saved replies, kept in `private/mail/` on your machine and
+   never committed. The set is sent over the SSH connection, so nothing is copied to the
+   server's disk; each message is one paid call:
+
+   ```sh
+   ssh <server> 'docker exec -i $(docker ps -qf name=worker-) entrypoint manage mail_replay --set - --run' < private/mail/replay.json
+   ```
+
+   It must end with `OK`, including two messages with the same sender and subject that differ
+   only by the role in their text. A `MISMATCH` line says what came instead; the set is a
+   person's judgement and may be the thing to correct.
 

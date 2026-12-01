@@ -39,8 +39,17 @@ deployed yet.** What exists today:
   reads back as printed; a cover letter whose every sentence that says more than your bullets is
   flagged; and a bank of screening answers. English (Canada), or French (Canada) for a posting
   in French.
+- **Email reading** (Phase 4, implemented, not deployed yet): connect a Zoho or Gmail mailbox
+  with an app password, which is sealed so that only one service, the mail reader, can open it.
+  The mailbox is opened read-only and nothing is marked as read; only mail from application
+  systems, schedulers and the companies you apply to or follow is fetched. A model reads each
+  message into one of seven kinds (received, rejection, invitation, take-home, availability,
+  offer, other), quoting the email for every finding, and code links it to the right
+  application, or proposes a new card. An **Inbox** shows what each email would change, with the
+  provider's DKIM and DMARC result; nothing changes on the board until you approve it, and an
+  interview date is only ever the one you enter.
 
-Reading replies from a mailbox is next. The full design is in [docs/planning](docs/planning/README.md); decisions taken since are
+Interview preparation, salary data and the funnel come next. The full design is in [docs/planning](docs/planning/README.md); decisions taken since are
 in [docs/adr](docs/adr/README.md).
 
 ## How isolation works

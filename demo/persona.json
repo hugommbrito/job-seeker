@@ -3,23 +3,47 @@
   "profile": {
     "timezone": "America/Toronto",
     "hard": {
-      "workplace_types": ["remote", "hybrid"],
-      "locations": ["Toronto"],
-      "salary_floor": {"amount": "75000", "currency": "CAD", "period": "year"},
-      "employment_types": ["full_time"]
+      "workplace_types": [
+        "remote",
+        "hybrid"
+      ],
+      "locations": [
+        "Toronto"
+      ],
+      "salary_floor": {
+        "amount": "75000",
+        "currency": "CAD",
+        "period": "year"
+      },
+      "employment_types": [
+        "full_time"
+      ]
     },
-    "notify": {"follow_up_after_days": 14},
-    "home": {"label": "Union Station, a public landmark", "latitude": "43.645200", "longitude": "-79.380600"}
+    "notify": {
+      "follow_up_after_days": 14
+    },
+    "home": {
+      "label": "Union Station, a public landmark",
+      "latitude": "43.645200",
+      "longitude": "-79.380600"
+    }
   },
   "tracks": [
     {
       "name": "Data analysis",
-      "target_titles": ["Data Analyst", "Business Intelligence Analyst", "Reporting Analyst"],
+      "target_titles": [
+        "Data Analyst",
+        "Business Intelligence Analyst",
+        "Reporting Analyst"
+      ],
       "summary": "Four years of reporting and dashboards for retail operations; SQL and spreadsheet modelling."
     },
     {
       "name": "Product operations",
-      "target_titles": ["Product Operations Specialist", "Operations Analyst"],
+      "target_titles": [
+        "Product Operations Specialist",
+        "Operations Analyst"
+      ],
       "summary": "Moving from analysis toward running the processes the analysis describes."
     }
   ],
@@ -31,9 +55,44 @@
       "started": "2022-09",
       "is_current": true,
       "bullets": [
-        {"text": "Built the weekly sales dashboard used by 40 store managers, replacing a spreadsheet that took a day to assemble.", "evidence_level": "hands_on", "skills": ["SQL", "Power BI"], "metrics": ["40 store managers", "one day a week"], "tracks": ["Data analysis"]},
-        {"text": "Led a three-person project to standardise inventory reporting across 12 stores.", "evidence_level": "led", "skills": ["SQL", "Project coordination"], "metrics": ["3 people", "12 stores"], "tracks": ["Data analysis", "Product operations"]},
-        {"text": "Reviewed the returns forecast a contractor built and signed off on its rollout.", "evidence_level": "supervised", "skills": ["Forecasting"]}
+        {
+          "text": "Built the weekly sales dashboard used by 40 store managers, replacing a spreadsheet that took a day to assemble.",
+          "evidence_level": "hands_on",
+          "skills": [
+            "SQL",
+            "Power BI"
+          ],
+          "metrics": [
+            "40 store managers",
+            "one day a week"
+          ],
+          "tracks": [
+            "Data analysis"
+          ]
+        },
+        {
+          "text": "Led a three-person project to standardise inventory reporting across 12 stores.",
+          "evidence_level": "led",
+          "skills": [
+            "SQL",
+            "Project coordination"
+          ],
+          "metrics": [
+            "3 people",
+            "12 stores"
+          ],
+          "tracks": [
+            "Data analysis",
+            "Product operations"
+          ]
+        },
+        {
+          "text": "Reviewed the returns forecast a contractor built and signed off on its rollout.",
+          "evidence_level": "supervised",
+          "skills": [
+            "Forecasting"
+          ]
+        }
       ]
     },
     {
@@ -43,8 +102,27 @@
       "started": "2020",
       "ended": "2022-08",
       "bullets": [
-        {"text": "Wrote the monthly margin report for the finance team in SQL and Excel.", "evidence_level": "hands_on", "skills": ["SQL", "Excel"], "tracks": ["Data analysis"]},
-        {"text": "Documented the month-end reporting steps so that a second analyst could run them.", "evidence_level": "hands_on", "skills": ["Process documentation"], "tracks": ["Product operations"]}
+        {
+          "text": "Wrote the monthly margin report for the finance team in SQL and Excel.",
+          "evidence_level": "hands_on",
+          "skills": [
+            "SQL",
+            "Excel"
+          ],
+          "tracks": [
+            "Data analysis"
+          ]
+        },
+        {
+          "text": "Documented the month-end reporting steps so that a second analyst could run them.",
+          "evidence_level": "hands_on",
+          "skills": [
+            "Process documentation"
+          ],
+          "tracks": [
+            "Product operations"
+          ]
+        }
       ]
     },
     {
@@ -66,11 +144,23 @@
       "next_action": "Send thank-you notes to the panel",
       "next_action_due": "+1d",
       "events": [
-        {"kind": "interview", "occurred_on": "-20d", "text": "Phone screen with the recruiter."},
-        {"kind": "interview", "occurred_on": "-6d", "text": "Panel with the analytics team: a SQL exercise and a dashboard walkthrough."}
+        {
+          "kind": "interview",
+          "occurred_on": "-20d",
+          "text": "Phone screen with the recruiter."
+        },
+        {
+          "kind": "interview",
+          "occurred_on": "-6d",
+          "text": "Panel with the analytics team: a SQL exercise and a dashboard walkthrough."
+        }
       ],
       "contacts": [
-        {"name": "Jordan Example", "role": "Talent partner", "email": "jordan@contoso.example"}
+        {
+          "name": "Jordan Example",
+          "role": "Talent partner",
+          "email": "jordan@contoso.example"
+        }
       ],
       "posting": {
         "title": "Data Analyst",
@@ -94,7 +184,11 @@
       "next_action": "Prepare for the recruiter call",
       "next_action_due": "+2d",
       "contacts": [
-        {"name": "Riley Example", "role": "Recruiter", "email": "riley@northwind.example"}
+        {
+          "name": "Riley Example",
+          "role": "Recruiter",
+          "email": "riley@northwind.example"
+        }
       ]
     },
     {
@@ -160,9 +254,24 @@
     }
   ],
   "notifications": [
-    {"application": 3, "kind": "decision_due", "title": "No decision yet from Woodgrove Bank?", "body": "It is 45 days since your last interview. In Ontario, an employer with 25 or more employees must tell you by now whether a decision has been made."},
-    {"application": 1, "kind": "quiet_application", "title": "No news from Fabrikam Retail for 16 days", "body": "Business Intelligence Analyst at Fabrikam Retail. Follow up, or mark it as ghosted."},
-    {"application": 4, "kind": "next_action_due", "title": "Due: Tailor the CV to the posting", "body": "Operations Analyst at Tailspin Toys."}
+    {
+      "application": 3,
+      "kind": "decision_due",
+      "title": "No decision yet from Woodgrove Bank?",
+      "body": "It is 45 days since your last interview. In Ontario, an employer with 25 or more employees must tell you by now whether a decision has been made."
+    },
+    {
+      "application": 1,
+      "kind": "quiet_application",
+      "title": "No news from Fabrikam Retail for 16 days",
+      "body": "Business Intelligence Analyst at Fabrikam Retail. Follow up, or mark it as ghosted."
+    },
+    {
+      "application": 4,
+      "kind": "next_action_due",
+      "title": "Due: Tailor the CV to the posting",
+      "body": "Operations Analyst at Tailspin Toys."
+    }
   ],
   "cv_details": {
     "name": "Example Person",
@@ -170,14 +279,87 @@
     "location": "Toronto, ON",
     "email": "person@example.com",
     "phone": "416-555-0142",
-    "links": ["github.com/example"],
-    "languages": ["English (native)", "French (intermediate)"],
+    "links": [
+      "github.com/example"
+    ],
+    "languages": [
+      "English (native)",
+      "French (intermediate)"
+    ],
     "summary": "Analyst who turns sales and inventory data into reports that store managers use every week."
   },
   "answers": [
-    {"kind": "salary", "text": "Between 75,000 and 85,000 a year, depending on the whole offer.", "language": "en"},
-    {"kind": "availability", "text": "I can start two weeks after an offer.", "language": "en"},
-    {"kind": "authorisation", "text": "I am authorised to work in Canada.", "language": "en"},
-    {"kind": "why_us", "text": "I want my reports to reach the people who run the stores.", "language": "en"}
+    {
+      "kind": "salary",
+      "text": "Between 75,000 and 85,000 a year, depending on the whole offer.",
+      "language": "en"
+    },
+    {
+      "kind": "availability",
+      "text": "I can start two weeks after an offer.",
+      "language": "en"
+    },
+    {
+      "kind": "authorisation",
+      "text": "I am authorised to work in Canada.",
+      "language": "en"
+    },
+    {
+      "kind": "why_us",
+      "text": "I want my reports to reach the people who run the stores.",
+      "language": "en"
+    }
+  ],
+  "mail": [
+    {
+      "application": 1,
+      "sender": "Fabrikam Retail Talent <talent@fabrikam.example>",
+      "admitted_because": "application",
+      "subject": "Interview: Business Intelligence Analyst",
+      "sent": "-1d",
+      "text": "Hello,\n\nThank you for applying for the Business Intelligence Analyst role at Fabrikam Retail. We would like to invite you to a 30-minute video interview with our analytics lead. Could you join us next Thursday at 10:00 ET? A calendar invitation will follow.\n\nBest regards,\nFabrikam Retail Talent",
+      "reading": {
+        "kind": "interview_invite",
+        "kind_quote": "We would like to invite you to a 30-minute video interview",
+        "company": "Fabrikam Retail",
+        "company_quote": "Fabrikam Retail",
+        "role": "Business Intelligence Analyst",
+        "role_quote": "the Business Intelligence Analyst role",
+        "confidence": "high"
+      }
+    },
+    {
+      "application": 2,
+      "sender": "Northwind Traders Hiring <no-reply@ashbyhq.com>",
+      "admitted_because": "ats",
+      "subject": "Your application to Northwind Traders",
+      "sent": "-2d",
+      "text": "Hi,\n\nThank you for your interest in the Product Operations Specialist position at Northwind Traders. After careful review, we have decided not to move forward with your application at this time.\n\nWe wish you the best in your search.",
+      "reading": {
+        "kind": "rejection",
+        "kind_quote": "we have decided not to move forward with your application",
+        "company": "Northwind Traders",
+        "company_quote": "Northwind Traders",
+        "role": "Product Operations Specialist",
+        "role_quote": "the Product Operations Specialist position",
+        "confidence": "high"
+      }
+    },
+    {
+      "sender": "Coho Winery Careers <no-reply@us.greenhouse-mail.io>",
+      "admitted_because": "ats",
+      "subject": "Thank you for applying to Coho Winery",
+      "sent": "-3d",
+      "text": "Thank you for applying for the Payments Analyst role at Coho Winery. We have received your application and our team will review it shortly.",
+      "reading": {
+        "kind": "confirmation",
+        "kind_quote": "We have received your application",
+        "company": "Coho Winery",
+        "company_quote": "Coho Winery",
+        "role": "Payments Analyst",
+        "role_quote": "the Payments Analyst role",
+        "confidence": "high"
+      }
+    }
   ]
 }
