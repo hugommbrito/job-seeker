@@ -63,6 +63,48 @@ export function useChangeMailbox() {
   });
 }
 
+// --- Senders the person decided about
+
+export type MailSender = components["schemas"]["SenderOut"];
+
+const SENDERS_KEY = ["mail", "senders"] as const;
+
+export function useMailSenders() {
+  return useQuery({
+    queryKey: SENDERS_KEY,
+    queryFn: async (): Promise<MailSender[]> => {
+      const { data, error, response } = await api.GET("/api/mail/senders");
+      if (!data) throw new ApiError(response.status, errorMessage(error, "Could not load the senders."));
+      return data;
+    },
+  });
+}
+
+function useSendersChange<Input>(run: (input: Input) => Promise<void>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: SENDERS_KEY }),
+  });
+}
+
+export function useAddSender() {
+  return useSendersChange(async (value: string) => {
+    const { error, response } = await api.POST("/api/mail/senders", { body: { value } });
+    if (!response.ok) throw new ApiError(response.status, errorMessage(error, "Could not add the sender."));
+  });
+}
+
+export function useDecideSender() {
+  return useSendersChange(async ({ id, status }: { id: number; status: "approved" | "declined" }) => {
+    const { error, response } = await api.PATCH("/api/mail/senders/{sender_id}", {
+      params: { path: { sender_id: id } },
+      body: { status },
+    });
+    if (!response.ok) throw new ApiError(response.status, errorMessage(error, "Could not save that."));
+  });
+}
+
 // --- The inbox: what each message would change
 
 export type Proposal = components["schemas"]["ProposalOut"];

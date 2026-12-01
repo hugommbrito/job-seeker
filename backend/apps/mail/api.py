@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -22,9 +22,10 @@ from pydantic import AfterValidator, StringConstraints
 
 from apps.accounts.demo import demo_denied, demo_readable
 from apps.mail import accounts
-from apps.mail.models import ACCOUNT_ERRORS, AccountStatus, MailAccount
+from apps.mail.models import ACCOUNT_ERRORS, AccountStatus, MailAccount, MailSender, SenderStatus
 from apps.mail.providers import PROVIDERS
 from apps.mail.sealing import public_key
+from apps.mail.senders import FREE_MAIL, domain_of
 from apps.mail.tasks import check_account
 from apps.tenancy.context import current_user_id
 
@@ -216,3 +217,81 @@ def disconnect(request: HttpRequest, account_id: int) -> Status[None]:
     stays, with the applications it was attached to."""
     get_object_or_404(MailAccount, pk=account_id).delete()
     return Status(204, None)
+
+
+# --- Senders the person decided about
+
+
+class SenderOut(Schema):
+    id: int
+    value: str
+    status: SenderStatus
+    added_by_hand: bool
+    matched: int
+    subjects: list[str]
+    last_seen_at: datetime | None
+
+
+class SenderIn(Schema):
+    # A domain, which lets in its subdomains too, or one address.
+    value: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=254)]
+
+
+class SenderPatch(Schema):
+    status: Literal["approved", "declined"]
+
+
+def _sender_out(sender: MailSender) -> SenderOut:
+    return SenderOut(
+        id=sender.pk,
+        value=sender.value,
+        status=SenderStatus(sender.status),
+        added_by_hand=sender.added_by_hand,
+        matched=sender.matched,
+        subjects=list(sender.subjects or []),
+        last_seen_at=sender.last_seen_at,
+    )
+
+
+@router.get("/senders", response=list[SenderOut])
+@demo_readable
+def list_senders(request: HttpRequest) -> list[SenderOut]:
+    """Suggested first, then approved, then declined; most matched first within each."""
+    order: dict[str, int] = {"suggested": 0, "approved": 1, "declined": 2}
+    senders = sorted(
+        MailSender.objects.all(), key=lambda sender: (order[sender.status], -sender.matched)
+    )
+    return [_sender_out(sender) for sender in senders]
+
+
+@router.post("/senders", response={201: SenderOut})
+@demo_denied
+def add_sender(request: HttpRequest, payload: SenderIn) -> Status[SenderOut]:
+    """Read this sender from now on, its last 90 days included."""
+    value = payload.value.lower()
+    if "@" in value:
+        address = value
+        try:
+            validate_email(address)
+        except ValidationError as error:
+            raise HttpError(422, "That is not an email address or a domain.") from error
+    else:
+        value = domain_of(value)
+        if not value:
+            raise HttpError(422, "That is not an email address or a domain.")
+        if value in FREE_MAIL:
+            raise HttpError(422, "Anyone can have an address there: add the one address instead.")
+    sender, _ = MailSender.objects.update_or_create(
+        value=value,
+        defaults={"status": SenderStatus.APPROVED, "added_by_hand": True},
+    )
+    return Status(201, _sender_out(sender))
+
+
+@router.patch("/senders/{int:sender_id}", response=SenderOut)
+@demo_denied
+def decide_sender(request: HttpRequest, sender_id: int, payload: SenderPatch) -> SenderOut:
+    sender = get_object_or_404(MailSender, pk=sender_id)
+    sender.status = payload.status
+    sender.save(update_fields=["status", "updated_at"])
+    return _sender_out(sender)

@@ -1293,6 +1293,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mail/senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Senders
+         * @description Suggested first, then approved, then declined; most matched first within each.
+         */
+        get: operations["apps_mail_api_list_senders"];
+        put?: never;
+        /**
+         * Add Sender
+         * @description Read this sender from now on, its last 90 days included.
+         */
+        post: operations["apps_mail_api_add_sender"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/senders/{sender_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Decide Sender */
+        patch: operations["apps_mail_api_decide_sender"];
+        trace?: never;
+    };
     "/api/mail/setup": {
         parameters: {
             query?: never;
@@ -3689,6 +3730,40 @@ export interface components {
          * @enum {string}
          */
         ScoreStage: "filtered" | "embedded" | "judged";
+        /** SenderIn */
+        SenderIn: {
+            /** Value */
+            value: string;
+        };
+        /** SenderOut */
+        SenderOut: {
+            /** Added By Hand */
+            added_by_hand: boolean;
+            /** Id */
+            id: number;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /** Matched */
+            matched: number;
+            status: components["schemas"]["SenderStatus"];
+            /** Subjects */
+            subjects: string[];
+            /** Value */
+            value: string;
+        };
+        /** SenderPatch */
+        SenderPatch: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "declined";
+        };
+        /**
+         * SenderStatus
+         * @enum {string}
+         */
+        SenderStatus: "suggested" | "approved" | "declined";
         /**
          * SoftSettings
          * @description What a person prefers, as opposed to what rules a posting out. All of it has a default,
@@ -6244,6 +6319,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalOut"];
+                };
+            };
+        };
+    };
+    apps_mail_api_list_senders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderOut"][];
+                };
+            };
+        };
+    };
+    apps_mail_api_add_sender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SenderIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderOut"];
+                };
+            };
+        };
+    };
+    apps_mail_api_decide_sender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sender_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SenderPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderOut"];
                 };
             };
         };

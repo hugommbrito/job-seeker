@@ -6020,6 +6020,100 @@
         "title": "ScoreStage",
         "type": "string"
       },
+      "SenderIn": {
+        "properties": {
+          "value": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "SenderIn",
+        "type": "object"
+      },
+      "SenderOut": {
+        "properties": {
+          "added_by_hand": {
+            "title": "Added By Hand",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SenderStatus"
+          },
+          "subjects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Subjects",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "value",
+          "status",
+          "added_by_hand",
+          "matched",
+          "subjects",
+          "last_seen_at"
+        ],
+        "title": "SenderOut",
+        "type": "object"
+      },
+      "SenderPatch": {
+        "properties": {
+          "status": {
+            "enum": [
+              "approved",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SenderPatch",
+        "type": "object"
+      },
+      "SenderStatus": {
+        "enum": [
+          "suggested",
+          "approved",
+          "declined"
+        ],
+        "title": "SenderStatus",
+        "type": "string"
+      },
       "SoftSettings": {
         "additionalProperties": false,
         "description": "What a person prefers, as opposed to what rules a posting out. All of it has a default,\nso a profile written before this existed reads as the defaults.",
@@ -10680,6 +10774,121 @@
           }
         ],
         "summary": "Dismiss",
+        "tags": [
+          "email"
+        ]
+      }
+    },
+    "/api/mail/senders": {
+      "get": {
+        "description": "Suggested first, then approved, then declined; most matched first within each.",
+        "operationId": "apps_mail_api_list_senders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SenderOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Senders",
+        "tags": [
+          "email"
+        ]
+      },
+      "post": {
+        "description": "Read this sender from now on, its last 90 days included.",
+        "operationId": "apps_mail_api_add_sender",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SenderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SenderOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Add Sender",
+        "tags": [
+          "email"
+        ]
+      }
+    },
+    "/api/mail/senders/{sender_id}": {
+      "patch": {
+        "operationId": "apps_mail_api_decide_sender",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sender_id",
+            "required": true,
+            "schema": {
+              "title": "Sender Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SenderPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SenderOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Decide Sender",
         "tags": [
           "email"
         ]

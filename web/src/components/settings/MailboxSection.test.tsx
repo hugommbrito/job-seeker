@@ -59,6 +59,7 @@ describe("email reading", () => {
     const requests = serve({
       "GET /api/mail/setup": () => json(200, { available: true, providers: PROVIDERS }),
       "GET /api/mail/accounts": () => json(200, [FAILED]),
+      "GET /api/mail/senders": () => json(200, []),
       "PATCH /api/mail/accounts/7": () => json(200, { ...FAILED, status: "connecting" }),
     });
     const user = userEvent.setup();
@@ -80,5 +81,34 @@ describe("email reading", () => {
     renderPage(<MailboxSection />, { route: "/settings", path: "/settings" });
     expect(await screen.findByText("Email reading is not set up on this server.")).toBeInTheDocument();
     expect(screen.queryByLabelText("App password")).not.toBeInTheDocument();
+  });
+
+  it("suggests senders for you to approve, and asks first", async () => {
+    document.cookie = "csrftoken=token";
+    const suggestion = {
+      id: 3,
+      value: "unknown.test",
+      status: "suggested",
+      added_by_hand: false,
+      matched: 2,
+      subjects: ["Your application to Analyst"],
+      last_seen_at: "2026-12-01T15:00:00Z",
+    };
+    const requests = serve({
+      "GET /api/mail/setup": () => json(200, { available: true, providers: PROVIDERS }),
+      "GET /api/mail/accounts": () => json(200, [{ ...FAILED, status: "connected", last_error: "", error_text: "" }]),
+      "GET /api/mail/senders": () => json(200, [suggestion]),
+      "PATCH /api/mail/senders/3": () => json(200, { ...suggestion, status: "approved" }),
+      "PATCH /api/mail/accounts/7": () => json(200, { ...FAILED, suggest_senders: true }),
+    });
+    const user = userEvent.setup();
+    renderPage(<MailboxSection />, { route: "/settings", path: "/settings" });
+    expect(await screen.findByText(/such as: “Your application to Analyst”/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Read its mail" }));
+    const decided = requests.find((request) => request.method === "PATCH" && request.url.includes("senders"));
+    expect(await decided?.json()).toEqual({ status: "approved" });
+    await user.click(screen.getByRole("checkbox", { name: /Suggest other senders/ }));
+    const opted = requests.find((request) => request.method === "PATCH" && request.url.includes("accounts"));
+    expect(await opted?.json()).toEqual({ suggest_senders: true });
   });
 });

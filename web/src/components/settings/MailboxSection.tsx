@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SendersList } from "@/components/settings/SendersList";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { formatInstant } from "@/lib/dates";
 
@@ -168,6 +169,22 @@ function Account({ account, providers }: { account: MailAccount; providers: Mail
         </p>
       )}
       {account.error_text && <p className="text-destructive">{account.error_text}</p>}
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={account.suggest_senders}
+          disabled={change.isPending}
+          onChange={(event) =>
+            change.mutate({ id: account.id, body: { suggest_senders: event.target.checked } })
+          }
+        />
+        <span>
+          Suggest other senders that look like they are about jobs. The app then reads the sender
+          and the subject of the rest of this mailbox, never the text, by fixed rules and without
+          a model, and keeps only the senders that match, for you to approve.
+        </span>
+      </label>
       {editing ? (
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
           <div className="flex flex-col gap-1.5">
@@ -244,6 +261,7 @@ export function MailboxSection() {
           ))}
         </ul>
       )}
+      {accounts.data.length > 0 && <SendersList />}
       <ConnectForm providers={setup.data.providers} />
     </div>
   );

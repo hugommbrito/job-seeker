@@ -1170,6 +1170,7 @@ only one that can open a stored mailbox password, and the only one that talks to
 | 11.3 | Fetching mail from the senders on the list | Nothing: it starts once a mailbox is connected |
 | 11.4 | Reading each message with the model | The gateway of 7.3; one paid call per message |
 | 11.5 | The inbox: proposals, and approving them | Nothing new |
+| 11.6 | Other senders: suggested, approved, added by hand | Your yes, per mailbox |
 
 Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
 9.1. Each Phase 4 migration only adds a table, and its commit message says so.
@@ -1340,4 +1341,21 @@ approving would change ([ADR 0041](../adr/0041-a-message-is-linked-and-proposed-
    shows for it. Approve it: the card moves (or closes), its timeline says "from an email you
    approved", and the email is among its documents.
 3. **Verify** nothing changed for the proposals you did not approve.
+
+### 11.6 Other senders
+
+A company that is on no list (an agency, a company not in the catalog) is read only once you
+add it. **Settings → Email reading** takes a domain or one address under **Read mail from
+another sender**. Or tick **Suggest other senders** on a mailbox: each run then reads the sender
+and subject of the rest of that mailbox's last 90 days, never a body, and suggests the senders
+that fixed rules say look like jobs (words such as "application", "interview", "candidature" in
+the subject, or "careers", "talent", "recruiting" in the sender). No model is involved; only the
+matching senders are kept, each with up to three subjects
+([ADR 0042](../adr/0042-other-senders-are-suggested-by-rules-and-read-once-approved.md)).
+**Read its mail** reads its last 90 days on the next run; **Not about jobs** never suggests it
+again.
+
+1. **Verify**, if you turn it on: after the next run, suggestions appear with the subjects that
+   matched, and nothing from them is in the inbox until you approve one.
+2. **Verify** an approved sender's mail reaches the inbox within the next two runs.
 

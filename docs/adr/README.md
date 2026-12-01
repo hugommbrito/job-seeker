@@ -49,6 +49,7 @@ added and the old one gets a line pointing to it.
 | [0039](0039-what-mail-is-read.md) | What mail is read: the sender list and the fetch | Accepted |
 | [0040](0040-a-message-is-read-into-one-kind-with-its-own-words.md) | A message is read into one kind, with its own words | Accepted |
 | [0041](0041-a-message-is-linked-and-proposed-never-applied.md) | A message is linked and proposed, never applied | Accepted |
+| [0042](0042-other-senders-are-suggested-by-rules-and-read-once-approved.md) | Other senders are suggested by rules, and read once approved | Accepted |
 
 ## Format
 

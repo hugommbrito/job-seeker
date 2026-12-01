@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 from apps.applications.models import Application, Contact
 from apps.companies.models import Company
+from apps.mail.models import MailSender, SenderStatus
 from apps.profiles.models import Watch
 from apps.ranking.models import PostingScore
 from apps.sources.linking import name_key
@@ -211,4 +212,9 @@ def for_person() -> list[Sender]:
             found.senders.setdefault(sender.value, sender)
     for watch in Watch.objects.select_related("company"):
         found.company(watch.company, "watchlist")
+    # Senders the person approved, from the header pass or typed in.
+    for value in MailSender.objects.filter(status=SenderStatus.APPROVED).values_list(
+        "value", flat=True
+    ):
+        found.senders.setdefault(value, Sender(value, "approved"))
     return list(found.senders.values())

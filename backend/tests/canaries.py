@@ -48,6 +48,7 @@ from apps.mail.models import (
     MailMessageBlob,
     MailProposal,
     MailReading,
+    MailSender,
     ReadingStatus,
 )
 from apps.notifications.models import (
@@ -528,3 +529,10 @@ def plant(user: User) -> list[str]:
             seeder(user, canary)
             canaries.append(canary)
     return canaries
+
+
+@seeds(MailSender)
+def _mail_senders(user: User, canary: str) -> None:
+    MailSender.objects.create(
+        value=f"{canary}.example.test", status="suggested", subjects=[canary], matched=1
+    )

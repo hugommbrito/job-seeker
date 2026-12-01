@@ -25,6 +25,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.mail import senders as sender_list
+from apps.mail import suggesting
 from apps.mail.accounts import opened, record_attempt
 from apps.mail.models import FetchOutcome, MailAccount, MailMessage, MailMessageBlob
 from apps.mail.parsing import Parsed, parse, parse_headers
@@ -53,9 +54,13 @@ class _Work:
     # (folder, uidvalidity) -> UIDs stored from it.
     stored_uids: dict[tuple[str, int], set[int]]
     stored_keys: set[str]
+    # The opt-in pass over other senders' headers, and the mailbox's own address, which it skips.
+    suggest: bool
+    address: str
     counts: dict[str, int] = field(
         default_factory=lambda: {"stored": 0, "too_large": 0, "passed_over": 0, "already_had": 0}
     )
+    suggested: dict[str, suggesting.Evidence] = field(default_factory=dict)
 
 
 def due(user_id: int, now: datetime) -> list[int]:
@@ -80,6 +85,8 @@ def _prepare(account: MailAccount) -> _Work:
         cursor=dict(account.cursor or {}),
         stored_uids=stored_uids,
         stored_keys=set(MailMessage.objects.values_list("message_key", flat=True)),
+        suggest=account.suggest_senders,
+        address=account.address,
     )
 
 
@@ -182,9 +189,23 @@ def poll(user_id: int, account_id: int, *, today: date | None = None) -> dict[st
                         bodies += 1
                     else:
                         passed.add(envelope.uid)
+                scanned = int(state.get("suggested_through", 0)) if same else 0
+                if work.suggest and not more:
+                    found_here, scanned = suggesting.scan(
+                        mailbox,
+                        since=since,
+                        after_uid=scanned,
+                        listed=work.senders,
+                        own_address=work.address,
+                    )
+                    for value, evidence in found_here.items():
+                        merged = work.suggested.setdefault(value, suggesting.Evidence())
+                        merged.matched += evidence.matched
+                        merged.subjects = (merged.subjects + evidence.subjects)[:3]
                 cursor[folder] = {
                     "uidvalidity": info.uidvalidity,
                     "passed": sorted(passed)[-PASSED_KEPT:],
+                    "suggested_through": scanned,
                 }
                 if more:
                     break
@@ -197,6 +218,7 @@ def poll(user_id: int, account_id: int, *, today: date | None = None) -> dict[st
             if not error:
                 account.cursor = cursor
                 account.next_poll_at = None
+                work.counts["suggested"] = suggesting.remember(work.suggested, now)
                 if not more and account.backfill_done_at is None:
                     # The end of the run, not its start: a message fetched in this last run
                     # belongs to the look back, which is announced once, not message by message.

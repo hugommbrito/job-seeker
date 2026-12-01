@@ -274,3 +274,42 @@ class MailProposal(TenantModel):
 
     def __str__(self) -> str:
         return f"mail proposal {self.pk}"
+
+
+class SenderStatus(models.TextChoices):
+    # Found by the opt-in pass over headers, waiting for the person.
+    SUGGESTED = "suggested", "Suggested"
+    # Read from now on, its last 90 days included.
+    APPROVED = "approved", "Approved"
+    # Never read, and never suggested again.
+    DECLINED = "declined", "Declined"
+
+
+class MailSender(TenantModel):
+    """A sender the person decided about: one suggested by the header pass, or added by hand."""
+
+    # A domain (its subdomains included) or one exact address, in lower case.
+    value = models.CharField(max_length=254)
+    status = models.CharField(max_length=16, choices=SenderStatus.choices)
+    # True when the person typed it rather than approving a suggestion.
+    added_by_hand = models.BooleanField(default=False)
+    # Why it was suggested: how many messages matched the rules, and up to three of their
+    # subjects (untrusted text, shown as text).
+    matched = models.PositiveIntegerField(default=0)
+    subjects = models.JSONField(default=list, blank=True)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=SenderStatus.values),
+                name="mail_sender_status_valid",
+            ),
+            models.UniqueConstraint(fields=["user", "value"], name="mail_sender_once"),
+        ]
+
+    def __str__(self) -> str:
+        # Not the address: this ends up in logs.
+        return f"mail sender {self.pk}"
