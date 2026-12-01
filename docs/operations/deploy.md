@@ -778,13 +778,13 @@ for u in User.objects.exclude(role='demo').order_by('pk'):
 "
 ```
 
-Seen on 2026-11-30: two runs in a row judged nothing, and a check later that day found the
-member's allowance used up with postings waiting. Before that check, reading the code for a
-cause found a fault that gives the same counts with allowance left. A posting that only its
-reading could rule out was let back in by the first pass of every run and ruled out again
-by judging, for nothing; once the day's allowance plus twenty of them were at the front of
-the queue, nothing behind was reached. A test reproduces it and the first pass now filters on
-the reading too
+Seen on 2026-11-30: two runs in a row, at 19:34 and 20:04 UTC, judged nothing with postings
+waiting. The command above said why: the member's twenty for the day had all been judged by
+05:05 UTC. Before it was run, reading the code for a cause found a fault that gives the same
+counts with allowance left. A posting that only its reading could rule out was let back in by
+the first pass of every run and ruled out again by judging, for nothing; once the day's
+allowance plus twenty of them were at the front of the queue, nothing behind was reached. A
+test reproduces it and the first pass now filters on the reading too
 ([ADR 0035](../adr/0035-the-first-pass-filters-on-a-postings-reading-once-there-is-one.md)).
 The server was not shown to have hit it.
 
@@ -794,7 +794,7 @@ the queue at once; the rows are kept and come back with the follow
 
 **Verify** after the first day with companies followed and an experience bank filled in:
 
-1. `ranking.rank` shows `judged` above zero. (Seen: thirteen postings judged by 2026-11-30.)
+1. `ranking.rank` shows `judged` above zero. (Seen: a member's twenty for the day judged by 2026-11-30.)
 2. The gateway's budget moved by roughly what the `llm_calls` of the day add up to, and the
    second and later judging calls of a run read their prompt from the cache: on the worker,
 
