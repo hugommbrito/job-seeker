@@ -28,7 +28,10 @@ rule 8 says a model failure never drops work.
   an interview date is set only by the person (plan, Phase 4).
 - **Order and pace**: new messages are read as soon as the mail reader has fetched them, newest
   first, at most 25 per person per run; whatever is left is read by `mail.read_waiting` every 30
-  minutes. The daily cap on model calls applies; a backfill is read over several days.
+  minutes. Mail has an allowance of its own, 40 messages per person in any 24 hours
+  (`MAIL_READS_PER_DAY`), inside the account's daily cap on model calls: the cap is shared by
+  every model task, and a look back over a full mailbox would otherwise use the whole day's
+  calls and leave the feed unjudged. A backfill is read over several days.
 - **Failures**: no gateway, the day's allowance used or an account that may not call the model
   stops the run for that person and the messages wait, without limit. A refusal, an invalid
   answer or an error is tried again, up to three attempts; after that the message stays "not

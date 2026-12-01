@@ -188,6 +188,24 @@ def test_the_days_allowance_leaves_the_rest_waiting(mailbox, imap, mail_model, s
         assert len(reading.waiting(user.pk)) == 2
 
 
+def test_mail_has_its_own_allowance_and_leaves_the_rest_of_the_day_to_the_feed(
+    mailbox, imap, mail_model, settings
+):
+    settings.MAIL_READS_PER_DAY = 2
+    user, _ = mailbox
+    fetch(mailbox, imap, *SYNTHETIC[:4])
+    counts = reading.read_waiting(user.pk)
+    assert counts[ReadingStatus.READ] == 2
+    assert len(mail_model.requests) == 2
+    # The other two wait, unread and not failed, for the next day's allowance.
+    again = reading.read_waiting(user.pk)
+    assert again["waiting_for_allowance"] == 2
+    assert len(mail_model.requests) == 2
+    with tenant_context(user.pk):
+        assert MailReading.objects.filter(status=ReadingStatus.NOT_EVALUATED).count() == 0
+        assert len(reading.waiting(user.pk)) == 2
+
+
 def test_a_message_too_large_to_fetch_is_marked_as_not_read(mailbox, imap, mail_model, settings):
     settings.DOCUMENT_MAX_BYTES = 100
     user, account_id = mailbox

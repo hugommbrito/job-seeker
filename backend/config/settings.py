@@ -413,6 +413,9 @@ DEMO_LOGINS_PER_ADDRESS = 10
 # (MAIL_SEAL_PRIVATE_KEY_FILE, read when a password is opened). Empty: no mailbox can be
 # connected, and nothing else changes.
 MAIL_SEAL_PUBLIC_KEY = env("MAIL_SEAL_PUBLIC_KEY", "").strip()
+# Emails the model reads per person in any 24 hours, inside LLM_DAILY_CALLS_PER_USER: the rest
+# of the day's calls stay for the feed and the other tasks. A full look back takes a few days.
+MAIL_READS_PER_DAY = 40
 
 # --- Documents
 # Where uploaded documents' bytes are kept (apps.documents.store), and the largest accepted.

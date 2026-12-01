@@ -1282,8 +1282,10 @@ is not in the catalog, record the recruiter as a contact on the application.
 ### 11.4 Reading each message
 
 The worker reads each fetched message with the `email-classifier` alias, which the worker's key
-already may call (7.3): one call per message, newest first, counted in
-`LLM_DAILY_CALLS_PER_USER`. A long backfill is read over several days. The model names one of
+already may call (7.3): one call per message, newest first. Mail has an allowance of its own,
+40 messages per person in any 24 hours, inside `LLM_DAILY_CALLS_PER_USER`, so a full look back
+never uses the day's calls the feed needs; a long backfill is read over several days. The model
+names one of
 seven kinds (application received, rejection, interview invitation, take-home, availability
 request, offer, other) with the employer, the role and any dates, each with the message's own
 words; code keeps only what those words support

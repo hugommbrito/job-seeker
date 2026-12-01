@@ -15,15 +15,16 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
 import pydantic
+from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
 from apps.llm.gateway import Gateway
-from apps.llm.models import CallOutcome
+from apps.llm.models import BILLED, CallOutcome, LlmCall
 from apps.llm.service import ModelTask, TaskResult, run_task
 from apps.mail.models import (
     Confidence,
@@ -251,11 +252,29 @@ def read(user_id: int, message_id: int, *, gateway: Gateway | None = None) -> st
         return str(reading.status)
 
 
+def left_today() -> int:
+    """In the tenant context: messages the model may still read in the last 24 hours.
+
+    Mail has an allowance of its own, inside the account's daily limit on model calls: without
+    it, the look back over a full mailbox would use the whole day's calls and leave the feed's
+    postings unjudged until the next day.
+    """
+    since = timezone.now() - timedelta(days=1)
+    used = LlmCall.objects.filter(
+        task=MAIL_CLASSIFICATION.name, created_at__gte=since, outcome__in=BILLED
+    ).count()
+    return max(0, settings.MAIL_READS_PER_DAY - used)
+
+
 def read_waiting(user_id: int) -> dict[str, int]:
     """Read what is waiting for one person; returns counts by status."""
     with tenant_context(user_id):
         counts = {"skipped": skip_too_large()}
-        ids = waiting(user_id)
+        allowed = left_today()
+        ids = waiting(user_id)[:allowed]
+        if not allowed:
+            # Not a failure: they wait for tomorrow's allowance, still unread, never dropped.
+            counts["waiting_for_allowance"] = len(waiting(user_id))
     for message_id in ids:
         status = read(user_id, message_id)
         counts[status] = counts.get(status, 0) + 1
