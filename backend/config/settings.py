@@ -254,6 +254,9 @@ SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     # Runs in the mail reader (the `mail` queue): mail from the senders on each person's list.
     # A mailbox that failed waits as long as its error says (apps.mail.accounts).
     "mailbox.poll": {"interval": timedelta(minutes=15)},
+    # On the worker: messages the model has not read yet (no gateway, the day's allowance used,
+    # a failed call). New ones are read as soon as they are fetched, without waiting for this.
+    "mail.read_waiting": {"interval": timedelta(minutes=30)},
 }
 
 

@@ -40,7 +40,15 @@ from apps.experience.models import (
     ImportStatus,
 )
 from apps.llm.models import CallOutcome, LlmCall
-from apps.mail.models import FetchOutcome, MailAccount, MailMessage, MailMessageBlob
+from apps.mail.models import (
+    FetchOutcome,
+    MailAccount,
+    MailKind,
+    MailMessage,
+    MailMessageBlob,
+    MailReading,
+    ReadingStatus,
+)
 from apps.notifications.models import (
     ChannelKind,
     Delivery,
@@ -204,6 +212,22 @@ def _mail_messages(user: User, canary: str) -> None:
 @seeds(MailMessageBlob)
 def _mail_message_blobs(user: User, canary: str) -> None:
     MailMessageBlob.objects.create(message=_mail_message(f"{canary}-raw"), raw=canary.encode())
+
+
+@seeds(MailReading)
+def _mail_readings(user: User, canary: str) -> None:
+    MailReading.objects.create(
+        message=_mail_message(f"{canary}-read"),
+        status=ReadingStatus.READ,
+        kind=MailKind.REJECTION,
+        kind_quote=canary,
+        company=canary,
+        company_quote=canary,
+        role=canary,
+        role_quote=canary,
+        dates=[{"date": "2026-01-05", "quote": canary}],
+        issues=[canary],
+    )
 
 
 @seeds(CvDetails)

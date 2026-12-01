@@ -24,7 +24,6 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.accounts.models import Role, User
 from apps.mail import senders as sender_list
 from apps.mail.accounts import opened, record_attempt
 from apps.mail.models import FetchOutcome, MailAccount, MailMessage, MailMessageBlob
@@ -57,11 +56,6 @@ class _Work:
     counts: dict[str, int] = field(
         default_factory=lambda: {"stored": 0, "too_large": 0, "passed_over": 0, "already_had": 0}
     )
-
-
-def people() -> list[int]:
-    # The guest has no mailbox, and nothing of theirs may reach a mail server.
-    return list(User.objects.exclude(role=Role.DEMO).values_list("pk", flat=True))
 
 
 def due(user_id: int, now: datetime) -> list[int]:

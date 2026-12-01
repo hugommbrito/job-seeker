@@ -12,7 +12,8 @@ from __future__ import annotations
 from celery import shared_task
 from django.utils import timezone
 
-from apps.mail import accounts, fetching
+from apps.mail import accounts, fetching, reading
+from apps.mail.people import people
 from apps.operations.runs import recorded
 
 
@@ -28,8 +29,30 @@ def poll_mailboxes() -> None:
     at a time is all a provider sees from this server."""
     with recorded("mailbox.poll") as counts:
         counts.update({"mailboxes": 0, "stored": 0, "too_large": 0, "failed": 0, "more": 0})
-        for user_id in fetching.people():
+        for user_id in people():
+            stored = 0
             for account_id in fetching.due(user_id, timezone.now()):
                 counts["mailboxes"] += 1
                 for name, value in fetching.poll(user_id, account_id).items():
                     counts[name] = counts.get(name, 0) + value
+                    stored += value if name in {"stored", "too_large"} else 0
+            if stored:
+                # On the worker, which has the gateway's key: reading needs the model, and the
+                # mail reader is kept to the one thing that needs the mailbox.
+                read_messages.delay(user_id)
+
+
+@shared_task(name="mail.read")
+def read_messages(user_id: int) -> None:
+    """Read one person's new messages with the model, as soon as they are fetched."""
+    reading.read_waiting(user_id)
+
+
+@shared_task(name="mail.read_waiting")
+def read_everyones_waiting() -> None:
+    """Messages not read yet: no gateway, the day's allowance used, a failed call. Rule 8: they
+    wait, and are tried again here, never dropped."""
+    with recorded("mail.read_waiting") as counts:
+        for user_id in people():
+            for name, value in reading.read_waiting(user_id).items():
+                counts[name] = counts.get(name, 0) + value

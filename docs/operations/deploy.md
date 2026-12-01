@@ -1168,6 +1168,7 @@ only one that can open a stored mailbox password, and the only one that talks to
 | 11.1 | The mail reader and the key that seals mailbox passwords | A file on the server, then one variable |
 | 11.2 | Connecting a mailbox | An app password from Zoho or Google |
 | 11.3 | Fetching mail from the senders on the list | Nothing: it starts once a mailbox is connected |
+| 11.4 | Reading each message with the model | The gateway of 7.3; one paid call per message |
 
 Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
 9.1. Each Phase 4 migration only adds a table, and its commit message says so.
@@ -1274,3 +1275,37 @@ and the address of each contact recorded on an application
 A company's mail is read only once the app knows its domain. For a company in the catalog with
 no `email_domains` and no site, add the domain in the admin (9.5); for one you applied to that
 is not in the catalog, record the recruiter as a contact on the application.
+
+### 11.4 Reading each message
+
+The worker reads each fetched message with the `email-classifier` alias, which the worker's key
+already may call (7.3): one call per message, newest first, counted in
+`LLM_DAILY_CALLS_PER_USER`. A long backfill is read over several days. The model names one of
+seven kinds (application received, rejection, interview invitation, take-home, availability
+request, offer, other) with the employer, the role and any dates, each with the message's own
+words; code keeps only what those words support
+([ADR 0040](../adr/0040-a-message-is-read-into-one-kind-with-its-own-words.md)). A message the
+model could not read (no gateway, the day's allowance used, a failed call) waits and is tried
+again by `mail.read_waiting`, every 30 minutes. Nothing here changes an application.
+
+1. **Verify** in **Operations** that `mail.read_waiting` runs every 30 minutes.
+2. **Verify** what was read, without any text: per person, the readings by status and by kind,
+   and why the ones not read were not.
+
+   ```sh
+   docker exec $(docker ps -qf name=worker-) entrypoint manage shell --no-imports -c "
+   from collections import Counter
+   from apps.accounts.models import User
+   from apps.tenancy.context import tenant_context
+   from apps.mail.models import MailMessage, MailReading
+   for user_id in User.objects.exclude(role='demo').values_list('pk', flat=True):
+       with tenant_context(user_id):
+           total = MailMessage.objects.count()
+           if not total:
+               continue
+           status = Counter(MailReading.objects.values_list('status', flat=True))
+           kinds = Counter(MailReading.objects.filter(status='read').values_list('kind', flat=True))
+           why = Counter(MailReading.objects.exclude(not_evaluated='').values_list('not_evaluated', flat=True))
+           print('user', user_id, '| messages', total, '|', dict(status), '|', dict(kinds), '|', dict(why))
+   "
+   ```

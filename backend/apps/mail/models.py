@@ -140,3 +140,78 @@ class MailMessageBlob(TenantModel):
 
     def __str__(self) -> str:
         return f"raw mail message {self.message_id}"
+
+
+class MailKind(models.TextChoices):
+    CONFIRMATION = "confirmation", "Application received"
+    REJECTION = "rejection", "Rejection"
+    INTERVIEW_INVITE = "interview_invite", "Interview invitation"
+    TAKE_HOME = "take_home", "Take-home assignment"
+    AVAILABILITY_REQUEST = "availability_request", "Asks for your availability"
+    OFFER = "offer", "Offer"
+    OTHER = "other", "Other"
+
+
+class ReadingStatus(models.TextChoices):
+    # Waiting for the model.
+    PENDING = "pending", "Waiting"
+    READ = "read", "Read"
+    # No gateway, the day's allowance used, a refusal or an error: tried again later (rule 8).
+    NOT_EVALUATED = "not_evaluated", "Not read yet"
+    # Nothing to read: the message was too large to fetch. Shown for the person to handle.
+    SKIPPED = "skipped", "Not read"
+
+
+class Confidence(models.TextChoices):
+    LOW = "low", "Low"
+    MEDIUM = "medium", "Medium"
+    HIGH = "high", "High"
+
+
+class MailReading(TenantModel):
+    """What the model said a message is, after code kept only what its quotes support."""
+
+    message = models.OneToOneField(MailMessage, on_delete=models.CASCADE, related_name="reading")
+    status = models.CharField(
+        max_length=16, choices=ReadingStatus.choices, default=ReadingStatus.PENDING
+    )
+    # Why it was not read: a model call outcome, or "too_large".
+    not_evaluated = models.CharField(max_length=32, blank=True, default="")
+    prompt_version = models.CharField(max_length=32, blank=True, default="")
+    llm_call_id = models.BigIntegerField(null=True, blank=True)
+    kind = models.CharField(max_length=24, choices=MailKind.choices, blank=True, default="")
+    # The message's own words for each finding, copied exactly. Empty when nothing supports one.
+    kind_quote = models.TextField(blank=True, default="")
+    company = models.CharField(max_length=200, blank=True, default="")
+    company_quote = models.TextField(blank=True, default="")
+    role = models.CharField(max_length=300, blank=True, default="")
+    role_quote = models.TextField(blank=True, default="")
+    # [{"date": "YYYY-MM-DD", "time": "HH:MM" | null, "timezone": str | null, "quote": str}]
+    dates = models.JSONField(default=list, blank=True)
+    confidence = models.CharField(max_length=8, choices=Confidence.choices, blank=True, default="")
+    # The findings code dropped because their quotes were not in the message.
+    issues = models.JSONField(default=list, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=ReadingStatus.values),
+                name="mail_reading_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=[*MailKind.values, ""]),
+                name="mail_reading_kind_valid",
+            ),
+            # A message is read as one kind or not read at all.
+            models.CheckConstraint(
+                condition=~models.Q(status="read") | ~models.Q(kind=""),
+                name="mail_reading_read_has_a_kind",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"reading of mail message {self.message_id}"
