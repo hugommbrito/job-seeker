@@ -12,7 +12,9 @@ export type ApplicationChanges = components["schemas"]["ApplicationPatch"];
 export type TimelineEvent = components["schemas"]["EventOut"];
 export type EventInput = components["schemas"]["EventIn"];
 
-const LIST_KEY = ["applications"] as const;
+// The lists sit apart from the per-application caches that share the "applications" prefix
+// (analysis, CV builds, letters), so updating every list never touches one of those.
+const LIST_KEY = ["applications", "list"] as const;
 const detailKey = (id: number) => ["application", id] as const;
 
 /** Turn an error body into one readable sentence: a string detail, or field errors. */

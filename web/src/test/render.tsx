@@ -13,9 +13,13 @@ export const GUEST: User = { email: "guest@example.test", role: "demo" };
 /** Render a page as the signed-in `user`, at `path`, matched against `route`. */
 export function renderPage(
   page: ReactNode,
-  { path = "/", route = "/", user = MEMBER }: { path?: string; route?: string; user?: User } = {},
+  {
+    path = "/",
+    route = "/",
+    user = MEMBER,
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  }: { path?: string; route?: string; user?: User; queryClient?: QueryClient } = {},
 ) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <UserContext.Provider value={user}>

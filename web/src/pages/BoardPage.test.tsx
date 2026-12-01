@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -48,6 +49,28 @@ describe("BoardPage", () => {
     expect(await within(column("Applied")).findByText("Alpha")).toBeInTheDocument();
     const move = requests.find((request) => request.url.endsWith("/api/applications/1/stage"));
     expect(await move?.json()).toEqual({ stage: "applied" });
+  });
+
+  it("moves a card while an application's analysis is still cached", async () => {
+    document.cookie = "csrftoken=token";
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(["applications", 1, "analysis"], { status: "done" });
+    let rows = ROWS;
+    serve({
+      "GET /api/applications": () => json(200, rows),
+      "POST /api/applications/1/stage": () => {
+        rows = rows.map((row) => (row.id === 1 ? { ...row, stage: "applied" } : row));
+        return json(200, { ...rows[0], events: [], posting_snapshot: {} });
+      },
+    });
+    renderPage(<BoardPage />, { queryClient });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Move Alpha, Software Engineer" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Applied" }));
+
+    expect(await within(column("Applied")).findByText("Alpha")).toBeInTheDocument();
+    expect(screen.queryByText(/is not a function/)).not.toBeInTheDocument();
+    expect(queryClient.getQueryData(["applications", 1, "analysis"])).toEqual({ status: "done" });
   });
 
   it("closes a card with an outcome from its menu", async () => {
