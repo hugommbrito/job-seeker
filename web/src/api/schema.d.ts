@@ -1205,6 +1205,94 @@ export interface paths {
         patch: operations["apps_mail_api_change"];
         trace?: never;
     };
+    "/api/mail/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts */
+        get: operations["apps_mail_inbox_counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Proposals
+         * @description Newest first by the message's date.
+         */
+        get: operations["apps_mail_inbox_list_proposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Proposal */
+        get: operations["apps_mail_inbox_get_proposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/proposals/{proposal_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve */
+        post: operations["apps_mail_inbox_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/proposals/{proposal_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss */
+        post: operations["apps_mail_inbox_dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mail/setup": {
         parameters: {
             query?: never;
@@ -1764,6 +1852,46 @@ export interface components {
             /** Source */
             source?: string | null;
         };
+        /** ApplicationRef */
+        ApplicationRef: {
+            /** Company Name */
+            company_name: string;
+            /** Id */
+            id: number;
+            /** Outcome */
+            outcome: string;
+            /** Role Title */
+            role_title: string;
+            /** Stage */
+            stage: string;
+        };
+        /** ApproveIn */
+        ApproveIn: {
+            /** Application Id */
+            application_id?: number | null;
+            /**
+             * Apply Change
+             * @default true
+             */
+            apply_change: boolean;
+            /**
+             * Company Name
+             * @default
+             */
+            company_name: string;
+            /**
+             * Create
+             * @default false
+             */
+            create: boolean;
+            /** Interview On */
+            interview_on?: string | null;
+            /**
+             * Role Title
+             * @default
+             */
+            role_title: string;
+        };
         /**
          * AtsType
          * @enum {string}
@@ -1807,6 +1935,17 @@ export interface components {
             source: string;
             /** Value */
             value: string;
+        };
+        /** AuthenticationOut */
+        AuthenticationOut: {
+            /** By */
+            by: string;
+            /** Dkim */
+            dkim: string;
+            /** Dmarc */
+            dmarc: string;
+            /** Spf */
+            spf: string;
         };
         /**
          * BankImportItem
@@ -1921,6 +2060,14 @@ export interface components {
             text?: string | null;
             /** Track Ids */
             track_ids?: number[] | null;
+        };
+        /** CandidateOut */
+        CandidateOut: {
+            application: components["schemas"]["ApplicationRef"];
+            /** Score */
+            score: number;
+            /** Why */
+            why: string[];
         };
         /** CaptureIn */
         CaptureIn: {
@@ -2667,6 +2814,13 @@ export interface components {
          * @enum {string}
          */
         ImportStatus: "pending" | "proposed" | "not_evaluated" | "saved";
+        /** InboxCounts */
+        InboxCounts: {
+            /** Pending */
+            pending: number;
+            /** Unread */
+            unread: number;
+        };
         /** LabelIn */
         LabelIn: {
             /** Fit */
@@ -2786,12 +2940,35 @@ export interface components {
             /** Suggest Senders */
             suggest_senders?: boolean | null;
         };
+        /**
+         * MailKind
+         * @enum {string}
+         */
+        MailKind: "confirmation" | "rejection" | "interview_invite" | "take_home" | "availability_request" | "offer" | "other";
         /** MailSetupOut */
         MailSetupOut: {
             /** Available */
             available: boolean;
             /** Providers */
             providers: components["schemas"]["ProviderOut"][];
+        };
+        /** MessageOut */
+        MessageOut: {
+            /** Admitted Because */
+            admitted_because: string;
+            authentication: components["schemas"]["AuthenticationOut"];
+            /** From Address */
+            from_address: string;
+            /** From Name */
+            from_name: string;
+            /** Id */
+            id: number;
+            /** Sent At */
+            sent_at: string | null;
+            /** Subject */
+            subject: string;
+            /** Too Large */
+            too_large: boolean;
         };
         /** MustHave */
         MustHave: {
@@ -3055,6 +3232,95 @@ export interface components {
              */
             workplace_type: "remote" | "hybrid" | "onsite" | "unknown";
         };
+        /** ProposalDetail */
+        ProposalDetail: {
+            application: components["schemas"]["ApplicationRef"] | null;
+            /** Candidates */
+            candidates: components["schemas"]["CandidateOut"][];
+            /** Change */
+            change: {
+                [key: string]: string;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Id */
+            id: number;
+            /** Link */
+            link: string;
+            message: components["schemas"]["MessageOut"];
+            reading: components["schemas"]["ReadingOut"] | null;
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            };
+            status: components["schemas"]["ProposalStatus"];
+            /** Target Outcome */
+            target_outcome: string;
+            /** Target Stage */
+            target_stage: string;
+            /** Text */
+            text: string;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** ProposalOut */
+        ProposalOut: {
+            application: components["schemas"]["ApplicationRef"] | null;
+            /** Candidates */
+            candidates: components["schemas"]["CandidateOut"][];
+            /** Change */
+            change: {
+                [key: string]: string;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Id */
+            id: number;
+            /** Link */
+            link: string;
+            message: components["schemas"]["MessageOut"];
+            reading: components["schemas"]["ReadingOut"] | null;
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            };
+            status: components["schemas"]["ProposalStatus"];
+            /** Target Outcome */
+            target_outcome: string;
+            /** Target Stage */
+            target_stage: string;
+        };
+        /**
+         * ProposalStatus
+         * @enum {string}
+         */
+        ProposalStatus: "pending" | "approved" | "dismissed";
+        /** ProposedDateOut */
+        ProposedDateOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Quote */
+            quote: string;
+            /** Time */
+            time: string | null;
+            /** Timezone */
+            timezone: string | null;
+            /** What */
+            what: string;
+        };
         /** ProviderOut */
         ProviderOut: {
             /** Help */
@@ -3087,6 +3353,36 @@ export interface components {
             /** Ids */
             ids?: number[] | null;
         };
+        /** ReadingOut */
+        ReadingOut: {
+            /** Company */
+            company: string;
+            /** Company Quote */
+            company_quote: string;
+            /** Confidence */
+            confidence: string;
+            /** Dates */
+            dates: components["schemas"]["ProposedDateOut"][];
+            /** Issues */
+            issues: string[];
+            kind: components["schemas"]["MailKind"] | null;
+            /** Kind Label */
+            kind_label: string;
+            /** Kind Quote */
+            kind_quote: string;
+            /** Not Evaluated */
+            not_evaluated: string;
+            /** Role */
+            role: string;
+            /** Role Quote */
+            role_quote: string;
+            status: components["schemas"]["ReadingStatus"];
+        };
+        /**
+         * ReadingStatus
+         * @enum {string}
+         */
+        ReadingStatus: "pending" | "read" | "not_evaluated" | "skipped";
         /** RequirementIn */
         RequirementIn: {
             /** Requirement Id */
@@ -5836,6 +6132,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailAccountOut"];
+                };
+            };
+        };
+    };
+    apps_mail_inbox_counts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxCounts"];
+                };
+            };
+        };
+    };
+    apps_mail_inbox_list_proposals: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "dismissed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"][];
+                };
+            };
+        };
+    };
+    apps_mail_inbox_get_proposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalDetail"];
+                };
+            };
+        };
+    };
+    apps_mail_inbox_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"];
+                };
+            };
+        };
+    };
+    apps_mail_inbox_dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"];
                 };
             };
         };

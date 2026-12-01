@@ -63,6 +63,91 @@ export function useChangeMailbox() {
   });
 }
 
+// --- The inbox: what each message would change
+
+export type Proposal = components["schemas"]["ProposalOut"];
+export type ProposalDetail = components["schemas"]["ProposalDetail"];
+export type ProposalStatus = Proposal["status"];
+export type Approval = components["schemas"]["ApproveIn"];
+export type InboxCounts = components["schemas"]["InboxCounts"];
+
+const proposalsKey = (status: ProposalStatus) => ["mail", "proposals", status] as const;
+const proposalKey = (id: number) => ["mail", "proposal", id] as const;
+const COUNTS_KEY = ["mail", "counts"] as const;
+
+export function useProposals(status: ProposalStatus) {
+  return useQuery({
+    queryKey: proposalsKey(status),
+    queryFn: async (): Promise<Proposal[]> => {
+      const { data, error, response } = await api.GET("/api/mail/proposals", {
+        params: { query: { status } },
+      });
+      if (!data) throw new ApiError(response.status, errorMessage(error, "Could not load the inbox."));
+      return data;
+    },
+  });
+}
+
+export function useProposal(id: number) {
+  return useQuery({
+    queryKey: proposalKey(id),
+    queryFn: async (): Promise<ProposalDetail> => {
+      const { data, error, response } = await api.GET("/api/mail/proposals/{proposal_id}", {
+        params: { path: { proposal_id: id } },
+      });
+      if (!data) throw new ApiError(response.status, errorMessage(error, "Could not load this email."));
+      return data;
+    },
+  });
+}
+
+export function useInboxCounts() {
+  return useQuery({
+    queryKey: COUNTS_KEY,
+    queryFn: async (): Promise<InboxCounts> => {
+      const { data, error, response } = await api.GET("/api/mail/counts");
+      if (!data) throw new ApiError(response.status, errorMessage(error, "Could not load the inbox."));
+      return data;
+    },
+  });
+}
+
+/** After a decision: the inbox, the counts and every application view may have changed. */
+function useDecision<Input>(run: (input: Input) => Promise<Proposal>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (proposal) => {
+      void queryClient.invalidateQueries({ queryKey: ["mail"] });
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      if (proposal.result?.application_id) {
+        void queryClient.invalidateQueries({ queryKey: ["application", proposal.result.application_id] });
+      }
+    },
+  });
+}
+
+export function useApproveProposal(id: number) {
+  return useDecision(async (body: Approval) => {
+    const { data, error, response } = await api.POST("/api/mail/proposals/{proposal_id}/approve", {
+      params: { path: { proposal_id: id } },
+      body,
+    });
+    if (!data) throw new ApiError(response.status, errorMessage(error, "Could not approve this."));
+    return data;
+  });
+}
+
+export function useDismissProposal(id: number) {
+  return useDecision(async () => {
+    const { data, error, response } = await api.POST("/api/mail/proposals/{proposal_id}/dismiss", {
+      params: { path: { proposal_id: id } },
+    });
+    if (!data) throw new ApiError(response.status, errorMessage(error, "Could not dismiss this."));
+    return data;
+  });
+}
+
 export function useDisconnectMailbox() {
   return useAccountsChange(async (id: number) => {
     const { error, response } = await api.DELETE("/api/mail/accounts/{account_id}", {

@@ -48,6 +48,7 @@ PARAMETERS: dict[str, str] = {
     "answer_id": "Answer",
     "letter_id": "CoverLetter",
     "account_id": "MailAccount",
+    "proposal_id": "MailProposal",
 }
 
 _PARAMETER = re.compile(r"<(?:\w+:)?(?P<name>\w+)>")

@@ -897,6 +897,90 @@
         "title": "ApplicationPatch",
         "type": "object"
       },
+      "ApplicationRef": {
+        "properties": {
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "role_title": {
+            "title": "Role Title",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_name",
+          "role_title",
+          "stage",
+          "outcome"
+        ],
+        "title": "ApplicationRef",
+        "type": "object"
+      },
+      "ApproveIn": {
+        "properties": {
+          "application_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Application Id"
+          },
+          "apply_change": {
+            "default": true,
+            "title": "Apply Change",
+            "type": "boolean"
+          },
+          "company_name": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Company Name",
+            "type": "string"
+          },
+          "create": {
+            "default": false,
+            "title": "Create",
+            "type": "boolean"
+          },
+          "interview_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview On"
+          },
+          "role_title": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Role Title",
+            "type": "string"
+          }
+        },
+        "title": "ApproveIn",
+        "type": "object"
+      },
       "AtsType": {
         "enum": [
           "greenhouse",
@@ -1012,6 +1096,34 @@
           "value"
         ],
         "title": "AuditValueOut",
+        "type": "object"
+      },
+      "AuthenticationOut": {
+        "properties": {
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "dkim": {
+            "title": "Dkim",
+            "type": "string"
+          },
+          "dmarc": {
+            "title": "Dmarc",
+            "type": "string"
+          },
+          "spf": {
+            "title": "Spf",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "dkim",
+          "spf",
+          "dmarc"
+        ],
+        "title": "AuthenticationOut",
         "type": "object"
       },
       "BankImportItem": {
@@ -1399,6 +1511,31 @@
           }
         },
         "title": "BulletPatch",
+        "type": "object"
+      },
+      "CandidateOut": {
+        "properties": {
+          "application": {
+            "$ref": "#/components/schemas/ApplicationRef"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Why",
+            "type": "array"
+          }
+        },
+        "required": [
+          "application",
+          "score",
+          "why"
+        ],
+        "title": "CandidateOut",
         "type": "object"
       },
       "CaptureIn": {
@@ -3480,6 +3617,24 @@
         "title": "ImportStatus",
         "type": "string"
       },
+      "InboxCounts": {
+        "properties": {
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending",
+          "unread"
+        ],
+        "title": "InboxCounts",
+        "type": "object"
+      },
       "LabelIn": {
         "properties": {
           "fit": {
@@ -3810,6 +3965,19 @@
         "title": "MailAccountPatch",
         "type": "object"
       },
+      "MailKind": {
+        "enum": [
+          "confirmation",
+          "rejection",
+          "interview_invite",
+          "take_home",
+          "availability_request",
+          "offer",
+          "other"
+        ],
+        "title": "MailKind",
+        "type": "string"
+      },
       "MailSetupOut": {
         "properties": {
           "available": {
@@ -3829,6 +3997,61 @@
           "providers"
         ],
         "title": "MailSetupOut",
+        "type": "object"
+      },
+      "MessageOut": {
+        "properties": {
+          "admitted_because": {
+            "title": "Admitted Because",
+            "type": "string"
+          },
+          "authentication": {
+            "$ref": "#/components/schemas/AuthenticationOut"
+          },
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "from_name": {
+            "title": "From Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "too_large": {
+            "title": "Too Large",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "from_address",
+          "from_name",
+          "subject",
+          "sent_at",
+          "admitted_because",
+          "too_large",
+          "authentication"
+        ],
+        "title": "MessageOut",
         "type": "object"
       },
       "MustHave": {
@@ -4535,6 +4758,271 @@
         "title": "Proposal",
         "type": "object"
       },
+      "ProposalDetail": {
+        "properties": {
+          "application": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "change": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Change",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/MessageOut"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus"
+          },
+          "target_outcome": {
+            "title": "Target Outcome",
+            "type": "string"
+          },
+          "target_stage": {
+            "title": "Target Stage",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "decided_at",
+          "message",
+          "reading",
+          "link",
+          "application",
+          "candidates",
+          "target_stage",
+          "target_outcome",
+          "change",
+          "result",
+          "text",
+          "truncated"
+        ],
+        "title": "ProposalDetail",
+        "type": "object"
+      },
+      "ProposalOut": {
+        "properties": {
+          "application": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "change": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Change",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/MessageOut"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus"
+          },
+          "target_outcome": {
+            "title": "Target Outcome",
+            "type": "string"
+          },
+          "target_stage": {
+            "title": "Target Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "decided_at",
+          "message",
+          "reading",
+          "link",
+          "application",
+          "candidates",
+          "target_stage",
+          "target_outcome",
+          "change",
+          "result"
+        ],
+        "title": "ProposalOut",
+        "type": "object"
+      },
+      "ProposalStatus": {
+        "enum": [
+          "pending",
+          "approved",
+          "dismissed"
+        ],
+        "title": "ProposalStatus",
+        "type": "string"
+      },
+      "ProposedDateOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "time",
+          "timezone",
+          "what",
+          "quote"
+        ],
+        "title": "ProposedDateOut",
+        "type": "object"
+      },
       "ProviderOut": {
         "properties": {
           "help": {
@@ -4605,6 +5093,95 @@
         },
         "title": "ReadIn",
         "type": "object"
+      },
+      "ReadingOut": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "company_quote": {
+            "title": "Company Quote",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "dates": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedDateOut"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind_label": {
+            "title": "Kind Label",
+            "type": "string"
+          },
+          "kind_quote": {
+            "title": "Kind Quote",
+            "type": "string"
+          },
+          "not_evaluated": {
+            "title": "Not Evaluated",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "role_quote": {
+            "title": "Role Quote",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReadingStatus"
+          }
+        },
+        "required": [
+          "status",
+          "not_evaluated",
+          "kind",
+          "kind_label",
+          "kind_quote",
+          "company",
+          "company_quote",
+          "role",
+          "role_quote",
+          "dates",
+          "confidence",
+          "issues"
+        ],
+        "title": "ReadingOut",
+        "type": "object"
+      },
+      "ReadingStatus": {
+        "enum": [
+          "pending",
+          "read",
+          "not_evaluated",
+          "skipped"
+        ],
+        "title": "ReadingStatus",
+        "type": "string"
       },
       "RequirementIn": {
         "properties": {
@@ -9907,6 +10484,202 @@
           }
         ],
         "summary": "Change",
+        "tags": [
+          "email"
+        ]
+      }
+    },
+    "/api/mail/counts": {
+      "get": {
+        "operationId": "apps_mail_inbox_counts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxCounts"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Counts",
+        "tags": [
+          "email"
+        ]
+      }
+    },
+    "/api/mail/proposals": {
+      "get": {
+        "description": "Newest first by the message's date.",
+        "operationId": "apps_mail_inbox_list_proposals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "pending",
+              "enum": [
+                "pending",
+                "approved",
+                "dismissed"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProposalOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Proposals",
+        "tags": [
+          "email"
+        ]
+      }
+    },
+    "/api/mail/proposals/{proposal_id}": {
+      "get": {
+        "operationId": "apps_mail_inbox_get_proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Proposal",
+        "tags": [
+          "email"
+        ]
+      }
+    },
+    "/api/mail/proposals/{proposal_id}/approve": {
+      "post": {
+        "operationId": "apps_mail_inbox_approve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Approve",
+        "tags": [
+          "email"
+        ]
+      }
+    },
+    "/api/mail/proposals/{proposal_id}/dismiss": {
+      "post": {
+        "operationId": "apps_mail_inbox_dismiss",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Dismiss",
         "tags": [
           "email"
         ]

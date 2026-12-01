@@ -170,6 +170,34 @@ class _List:
             self.domain(company.site, reason)
 
 
+def application_senders() -> dict[int, list[Sender]]:
+    """In the person's tenant context: for each application, the senders that are its company.
+
+    The catalog's company of the same name (when exactly one has it), the company of a posting
+    saved from the feed, and the address of anyone recorded as a contact on it.
+    """
+    catalog: dict[str, list[Company]] = {}
+    for company in Company.objects.all():
+        catalog.setdefault(name_key(company.name), []).append(company)
+    lists: dict[int, _List] = {}
+    for application_id, name in Application.objects.values_list("pk", "company_name"):
+        same = catalog.get(name_key(name), [])
+        if len(same) == 1:
+            lists.setdefault(application_id, _List()).company(same[0], "application")
+    for score in PostingScore.objects.filter(application__isnull=False).select_related(
+        "posting__company"
+    ):
+        assert score.application_id is not None
+        lists.setdefault(score.application_id, _List()).company(
+            score.posting.company, "application"
+        )
+    for application_id, email in Contact.objects.exclude(email="").values_list(
+        "application_id", "email"
+    ):
+        lists.setdefault(application_id, _List()).address(email, "application")
+    return {key: list(found.senders.values()) for key, found in lists.items()}
+
+
 def for_person() -> list[Sender]:
     """In the person's tenant context: every sender whose mail is read for them."""
     found = _List()
@@ -178,21 +206,9 @@ def for_person() -> list[Sender]:
             found.senders.setdefault(value, Sender(value, reason))
         else:
             found.domain(value, reason)
-    # The companies applied to: the catalog's company of that name, the company of a posting
-    # saved from the feed, and the address of anyone recorded as a contact.
-    catalog: dict[str, list[Company]] = {}
-    for company in Company.objects.all():
-        catalog.setdefault(name_key(company.name), []).append(company)
-    for name in Application.objects.values_list("company_name", flat=True).distinct():
-        same = catalog.get(name_key(name), [])
-        if len(same) == 1:
-            found.company(same[0], "application")
-    for score in PostingScore.objects.filter(application__isnull=False).select_related(
-        "posting__company"
-    ):
-        found.company(score.posting.company, "application")
-    for email in Contact.objects.exclude(email="").values_list("email", flat=True):
-        found.address(email, "application")
+    for senders in application_senders().values():
+        for sender in senders:
+            found.senders.setdefault(sender.value, sender)
     for watch in Watch.objects.select_related("company"):
         found.company(watch.company, "watchlist")
     return list(found.senders.values())

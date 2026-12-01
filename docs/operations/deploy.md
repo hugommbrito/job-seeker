@@ -1169,6 +1169,7 @@ only one that can open a stored mailbox password, and the only one that talks to
 | 11.2 | Connecting a mailbox | An app password from Zoho or Google |
 | 11.3 | Fetching mail from the senders on the list | Nothing: it starts once a mailbox is connected |
 | 11.4 | Reading each message with the model | The gateway of 7.3; one paid call per message |
+| 11.5 | The inbox: proposals, and approving them | Nothing new |
 
 Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
 9.1. Each Phase 4 migration only adds a table, and its commit message says so.
@@ -1309,3 +1310,34 @@ again by `mail.read_waiting`, every 30 minutes. Nothing here changes an applicat
            print('user', user_id, '| messages', total, '|', dict(status), '|', dict(kinds), '|', dict(why))
    "
    ```
+
+### 11.5 The inbox
+
+Once a message's reading is settled, it gets a proposal: which application it is about, and what
+approving would change ([ADR 0041](../adr/0041-a-message-is-linked-and-proposed-never-applied.md)).
+**Inbox**, in the top bar, lists them; nothing changes on the board until one is approved.
+
+- **Linking.** An application whose company the sender writes from (its domain, or a contact's
+  address) or whose company the email names, and whose role it names, is linked when it stands
+  out. When several fit about as well, you pick. When none does, a new card is proposed, which
+  is how an application made outside the app reaches the board.
+- **What approving does.** Application received moves the card to Applied, a request for your
+  availability to Recruiter, an invitation or a take-home to Interviews, an offer to Offer, and a
+  rejection closes it as Rejected on the email's date. A card never moves backwards, and a closed
+  card only gets the email. The email is attached to the card as a `.eml` document.
+- **Interview dates.** An invitation sets no date by itself: approving records an interview only
+  on the date you enter or pick, and that date starts the 45-day clock.
+- **Notifications.** While the last 90 days are being read, nothing is announced message by
+  message; one notification says when they are read and how many proposals wait. After that,
+  each new email that asks for something sends a notification with a link to it, and says
+  whether the provider found it signed (DKIM) and from its domain (DMARC). Mail read as "other"
+  waits in the inbox without a notification.
+
+1. **Verify**: once the 90 days are read, a notification says how many proposals wait, and
+   **Inbox** lists them, newest first, each with what it would change.
+2. **Verify** on one real email: open it from the inbox. Its text shows as plain text, the
+   reading quotes the email's own words, and the signature line matches what your mail client
+   shows for it. Approve it: the card moves (or closes), its timeline says "from an email you
+   approved", and the email is among its documents.
+3. **Verify** nothing changed for the proposals you did not approve.
+

@@ -46,6 +46,7 @@ from apps.mail.models import (
     MailKind,
     MailMessage,
     MailMessageBlob,
+    MailProposal,
     MailReading,
     ReadingStatus,
 )
@@ -227,6 +228,18 @@ def _mail_readings(user: User, canary: str) -> None:
         role_quote=canary,
         dates=[{"date": "2026-01-05", "quote": canary}],
         issues=[canary],
+    )
+
+
+@seeds(MailProposal)
+def _mail_proposals(user: User, canary: str) -> None:
+    application = _application(canary)
+    MailProposal.objects.create(
+        message=_mail_message(f"{canary}-proposed"),
+        link="matched",
+        application=application,
+        candidates=[{"application_id": application.pk, "score": 1.0, "why": [canary]}],
+        result={"note": canary},
     )
 
 

@@ -215,3 +215,62 @@ class MailReading(TenantModel):
 
     def __str__(self) -> str:
         return f"reading of mail message {self.message_id}"
+
+
+class LinkState(models.TextChoices):
+    # One application stands out from the others.
+    MATCHED = "matched", "One application"
+    # Several fit about as well: the person picks.
+    AMBIGUOUS = "ambiguous", "Several applications"
+    # None fits: a new card is proposed, which covers applications made outside the app.
+    NONE = "none", "No application"
+
+
+class ProposalStatus(models.TextChoices):
+    PENDING = "pending", "Waiting for you"
+    APPROVED = "approved", "Approved"
+    DISMISSED = "dismissed", "Dismissed"
+
+
+class MailProposal(TenantModel):
+    """What a message would change, waiting for the person. Nothing changes until approved."""
+
+    message = models.OneToOneField(MailMessage, on_delete=models.CASCADE, related_name="proposal")
+    link = models.CharField(max_length=16, choices=LinkState.choices)
+    # The application it is about, when one stands out. Kept null when that card is deleted.
+    application = models.ForeignKey(
+        "applications.Application",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="mail_proposals",
+    )
+    # The applications that fit, best first: [{"application_id", "score", "why"}].
+    candidates = models.JSONField(default=list, blank=True)
+    # What the kind of message asks for: a stage to reach, or an outcome. Both empty: the email
+    # is only attached.
+    target_stage = models.CharField(max_length=16, blank=True, default="")
+    target_outcome = models.CharField(max_length=16, blank=True, default="")
+    status = models.CharField(
+        max_length=16, choices=ProposalStatus.choices, default=ProposalStatus.PENDING
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    # What approving did: {"application_id", "created", "stage", "outcome", "interview_on",
+    # "document_id"}.
+    result = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(link__in=LinkState.values), name="mail_proposal_link_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=ProposalStatus.values),
+                name="mail_proposal_status_valid",
+            ),
+        ]
+        indexes: ClassVar = [models.Index(fields=["user", "status", "-created_at"])]
+
+    def __str__(self) -> str:
+        return f"mail proposal {self.pk}"

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from django.utils import timezone
@@ -301,9 +301,3 @@ def test_the_password_is_not_in_anything_stored(mailbox, imap):
         assert PASSWORD not in str(account.cursor)
         assert PASSWORD.encode() not in bytes(account.sealed_credential)
         assert account.address == ADDRESS
-
-
-@pytest.fixture(autouse=True)
-def _no_real_today(monkeypatch):
-    # The scheduled run uses the clock; the others pass TODAY. Both are real dates.
-    assert isinstance(TODAY, date)

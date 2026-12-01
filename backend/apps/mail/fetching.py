@@ -198,7 +198,9 @@ def poll(user_id: int, account_id: int, *, today: date | None = None) -> dict[st
                 account.cursor = cursor
                 account.next_poll_at = None
                 if not more and account.backfill_done_at is None:
-                    account.backfill_done_at = now
+                    # The end of the run, not its start: a message fetched in this last run
+                    # belongs to the look back, which is announced once, not message by message.
+                    account.backfill_done_at = timezone.now()
                 account.save(update_fields=["cursor", "next_poll_at", "backfill_done_at"])
     work.counts["failed"] = int(bool(error))
     work.counts["more"] = int(more)

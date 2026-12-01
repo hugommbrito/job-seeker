@@ -1,0 +1,76 @@
+import type { Proposal } from "@/api/mail";
+import { isOutcome, isStage, OUTCOME_LABELS, STAGE_LABELS, STAGES } from "@/lib/stages";
+
+type Authentication = Proposal["message"]["authentication"];
+
+/** What the person's own mail provider found when the message arrived. */
+export function authSummary(auth: Authentication): { text: string; trusted: boolean } {
+  if (!auth.by) return { text: "No signature check recorded", trusted: false };
+  if (auth.dkim === "pass" && auth.dmarc === "pass") {
+    return { text: "DKIM and DMARC pass", trusted: true };
+  }
+  return { text: `DKIM ${auth.dkim || "none"}, DMARC ${auth.dmarc || "none"}`, trusted: false };
+}
+
+/** Why a sender's mail is read at all. */
+export const ADMITTED: Record<string, string> = {
+  ats: "an application system",
+  scheduling: "an interview scheduler",
+  assessment: "a test site",
+  job_board: "a job board's application confirmations",
+  application: "a company you applied to",
+  watchlist: "a company you follow",
+  approved: "a sender you approved",
+};
+
+/** Why an application was offered as the one a message is about. */
+export const WHY: Record<string, string> = {
+  sender: "written from this company",
+  company: "names this company",
+  company_similar: "names a company like this one",
+  role: "names this role",
+};
+
+type ApplicationLike = { stage: string; outcome?: string | null };
+
+/** What approving would do to this application: the server's rule, for the form. Never a
+ * stage backwards, and nothing to a closed application. */
+export function changeFor(
+  application: ApplicationLike,
+  targetStage: string,
+  targetOutcome: string,
+): { stage?: string; outcome?: string } {
+  if (application.outcome) return {};
+  if (targetOutcome) return { outcome: targetOutcome };
+  if (targetStage && isStage(targetStage) && isStage(application.stage)) {
+    if (STAGES.indexOf(application.stage) < STAGES.indexOf(targetStage)) return { stage: targetStage };
+  }
+  return {};
+}
+
+export function changeText(change: { stage?: string; outcome?: string }): string {
+  if (change.outcome && isOutcome(change.outcome)) return `Close it as ${OUTCOME_LABELS[change.outcome]}`;
+  if (change.stage && isStage(change.stage)) return `Move it to ${STAGE_LABELS[change.stage]}`;
+  return "";
+}
+
+/** The line under a message in the inbox: who it is from, by what the reading found. */
+export function proposalTitle(proposal: Proposal): string {
+  const reading = proposal.reading;
+  const who = reading?.company || proposal.message.from_name || proposal.message.from_address;
+  if (!reading || reading.status !== "read") {
+    return `${proposal.message.too_large ? "Too large to read" : "Not read"}: ${who}`;
+  }
+  return `${reading.kind_label}: ${who}`;
+}
+
+export function linkText(proposal: Proposal): string {
+  if (proposal.application) {
+    return `About ${proposal.application.company_name}, ${proposal.application.role_title}`;
+  }
+  if (proposal.link === "ambiguous") return "Several applications fit: pick one";
+  if (proposal.reading?.kind && proposal.reading.kind !== "other") {
+    return "No application on your board: a new card is proposed";
+  }
+  return "Not about an application on your board";
+}

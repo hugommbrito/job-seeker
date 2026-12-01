@@ -12,7 +12,7 @@ from __future__ import annotations
 from celery import shared_task
 from django.utils import timezone
 
-from apps.mail import accounts, fetching, reading
+from apps.mail import accounts, fetching, proposing, reading
 from apps.mail.people import people
 from apps.operations.runs import recorded
 
@@ -44,15 +44,20 @@ def poll_mailboxes() -> None:
 
 @shared_task(name="mail.read")
 def read_messages(user_id: int) -> None:
-    """Read one person's new messages with the model, as soon as they are fetched."""
+    """Read one person's new messages with the model, as soon as they are fetched, and propose
+    what each would change."""
     reading.read_waiting(user_id)
+    proposing.propose_for(user_id)
 
 
 @shared_task(name="mail.read_waiting")
 def read_everyones_waiting() -> None:
     """Messages not read yet: no gateway, the day's allowance used, a failed call. Rule 8: they
-    wait, and are tried again here, never dropped."""
+    wait, and are tried again here, never dropped. A message whose reading is settled gets its
+    proposal here too."""
     with recorded("mail.read_waiting") as counts:
+        counts["proposed"] = 0
         for user_id in people():
             for name, value in reading.read_waiting(user_id).items():
                 counts[name] = counts.get(name, 0) + value
+            counts["proposed"] += proposing.propose_for(user_id)

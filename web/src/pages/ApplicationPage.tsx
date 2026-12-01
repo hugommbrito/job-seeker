@@ -43,14 +43,16 @@ const WAITING_ON_EMPLOYER = new Set(["applied", "recruiter", "interviews"]);
 
 function describe(event: TimelineEvent): string {
   const payload = event.payload as Record<string, string | undefined>;
+  // A change written by approving an email's proposal says so.
+  const via = payload.via === "email" ? ", from an email you approved" : "";
   switch (event.kind) {
     case "created":
       return `Added${payload.stage && isStage(payload.stage) ? ` as ${STAGE_LABELS[payload.stage]}` : ""}`;
     case "stage_changed":
-      return payload.to && isStage(payload.to) ? `Moved to ${STAGE_LABELS[payload.to]}` : "Moved";
+      return payload.to && isStage(payload.to) ? `Moved to ${STAGE_LABELS[payload.to]}${via}` : "Moved";
     case "closed":
       return payload.outcome && isOutcome(payload.outcome)
-        ? `Closed as ${OUTCOME_LABELS[payload.outcome]}`
+        ? `Closed as ${OUTCOME_LABELS[payload.outcome]}${via}`
         : "Closed";
     case "reopened":
       return "Reopened";

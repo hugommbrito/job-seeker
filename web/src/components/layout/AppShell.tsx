@@ -12,6 +12,7 @@ const NAV = [
   { to: "/feed", label: "Feed" },
   { to: "/board", label: "Board" },
   { to: "/applications", label: "Applications" },
+  { to: "/inbox", label: "Inbox" },
   { to: "/capture", label: "Add posting" },
   { to: "/companies", label: "Companies" },
   { to: "/experience", label: "Experience" },

@@ -187,6 +187,11 @@ def test_the_expected_decisions():
         "POST api/mail/accounts": DemoAccess.DENIED,
         "PATCH api/mail/accounts/<int:account_id>": DemoAccess.DENIED,
         "DELETE api/mail/accounts/<int:account_id>": DemoAccess.DENIED,
+        "GET api/mail/proposals": DemoAccess.READABLE,
+        "GET api/mail/proposals/<int:proposal_id>": DemoAccess.READABLE,
+        "GET api/mail/counts": DemoAccess.READABLE,
+        "POST api/mail/proposals/<int:proposal_id>/approve": DemoAccess.DENIED,
+        "POST api/mail/proposals/<int:proposal_id>/dismiss": DemoAccess.DENIED,
         "GET api/operations": DemoAccess.DENIED,
         "* ^(?!api/|static/).*$": DemoAccess.READABLE,
     }

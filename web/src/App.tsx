@@ -14,10 +14,12 @@ import { CompaniesPage } from "@/pages/CompaniesPage";
 import { ExperiencePage } from "@/pages/ExperiencePage";
 import { FeedPage } from "@/pages/FeedPage";
 import { ImportPage } from "@/pages/ImportPage";
+import { InboxPage } from "@/pages/InboxPage";
 import { LabelsPage } from "@/pages/LabelsPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotificationsPage } from "@/pages/NotificationsPage";
 import { OperationsPage } from "@/pages/OperationsPage";
+import { ProposalPage } from "@/pages/ProposalPage";
 import { ReviewCapturePage } from "@/pages/ReviewCapturePage";
 import { ReviewImportPage } from "@/pages/ReviewImportPage";
 import { SettingsPage } from "@/pages/SettingsPage";
@@ -79,6 +81,8 @@ export function App() {
           <Route path="experience/import/:id" element={<ReviewImportPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="inbox" element={<InboxPage />} />
+          <Route path="inbox/:id" element={<ProposalPage />} />
           <Route path="operations" element={<OperationsPage />} />
           <Route path="welcome" element={<WelcomePage />} />
           <Route path="*" element={<NotFound />} />

@@ -115,7 +115,9 @@ def create_application(data: NewApplication) -> Application:
     return application
 
 
-def move_to_stage(application: Application, stage: str) -> Application:
+def move_to_stage(application: Application, stage: str, *, via: str = "") -> Application:
+    """``via`` names what the change came from ("email"), for the timeline; empty is the
+    person's own move."""
     if stage not in Stage.values:
         raise ValueError(f"unknown stage {stage!r}")
     if application.stage == stage:
@@ -126,12 +128,15 @@ def move_to_stage(application: Application, stage: str) -> Application:
     if stage == Stage.APPLIED and application.applied_at is None:
         application.applied_at = today
     application.save(update_fields=["stage", "applied_at", "updated_at"])
-    _record(application, EventKind.STAGE_CHANGED, today, payload={"from": previous, "to": stage})
+    payload = {"from": previous, "to": stage, **({"via": via} if via else {})}
+    _record(application, EventKind.STAGE_CHANGED, today, payload=payload)
     refresh_derived_dates(application)
     return application
 
 
-def close(application: Application, outcome: str, on: date | None = None) -> Application:
+def close(
+    application: Application, outcome: str, on: date | None = None, *, via: str = ""
+) -> Application:
     if outcome not in Outcome.values:
         raise ValueError(f"unknown outcome {outcome!r}")
     if application.outcome == outcome:
@@ -139,7 +144,8 @@ def close(application: Application, outcome: str, on: date | None = None) -> App
     application.outcome = outcome
     application.closed_at = timezone.now()
     application.save(update_fields=["outcome", "closed_at", "updated_at"])
-    _record(application, EventKind.CLOSED, on or user_today(), payload={"outcome": outcome})
+    payload = {"outcome": outcome, **({"via": via} if via else {})}
+    _record(application, EventKind.CLOSED, on or user_today(), payload=payload)
     refresh_derived_dates(application)
     return application
 
