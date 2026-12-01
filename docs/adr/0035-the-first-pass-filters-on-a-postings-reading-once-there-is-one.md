@@ -17,8 +17,12 @@ The first pass of the next run did not know that. It passed the posting again, t
 came back into the queue at the place its similarity gives it, and judging ruled it out again,
 for nothing, from the stored reading. The queue looked at for one run is the day's allowance
 left plus twenty. Once that many such postings were ahead of the rest, nothing behind them was
-ever judged, and a run reported the same `eliminated` count and `judged: 0` every time. Seen on
-the deployed instance on the second day: two runs in a row like that, with postings waiting.
+ever judged, and a run reported the same `eliminated` count and `judged: 0` every time.
+
+Found by reading the code, after two runs in a row like that on the deployed instance, and
+reproduced in a test. A check on the server later that day found the day's allowance used up,
+which explains a run that judges nothing by itself: the instance was not shown to have hit
+this fault.
 
 ## Decision
 

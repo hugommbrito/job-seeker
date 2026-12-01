@@ -758,15 +758,35 @@ for u in User.objects.exclude(role='demo').order_by('pk'):
 "
 ```
 
-A second way to `judged: 0`, found on 2026-11-30: two runs in a row judged nothing and
-reported the same `eliminated` count, with postings waiting and allowance left. The code had a
-fault that does exactly this. A posting that only its reading could rule out was let back in
-by the first pass of every run and ruled out again by judging, for nothing; once the day's
-allowance plus twenty of them were at the front of the queue, nothing behind was reached. The
-first pass now filters on the reading too
+The plainest reason is that the day's allowance is used up: judging starts again by itself as
+the 24 hours pass. This says so for each member, with when the next turn comes back:
+
+```sh
+docker exec $(docker ps -qf name=worker-) entrypoint manage shell --no-imports -c "from datetime import timedelta
+from django.utils import timezone
+from apps.accounts.models import User
+from apps.ranking.models import PostingScore
+from apps.ranking.pipeline import load_person
+from apps.tenancy.context import tenant_context
+now = timezone.now()
+for u in User.objects.exclude(role='demo').order_by('pk'):
+    with tenant_context(u.pk):
+        cap = load_person(u.pk).soft.judged_per_day
+        times = list(PostingScore.objects.filter(judged_at__gte=now - timedelta(days=1)).order_by('judged_at').values_list('judged_at', flat=True))
+        back = (times[len(times) - cap] + timedelta(days=1)).strftime('%m-%d %H:%M UTC') if cap and len(times) >= cap else 'now'
+        print('user', u.pk, '| a day', cap, '| judged in the last 24 hours', len(times), '| last judged', times[-1].strftime('%m-%d %H:%M UTC') if times else '-', '| next turn', back)
+"
+```
+
+Seen on 2026-11-30: two runs in a row judged nothing, and a check later that day found the
+member's allowance used up with postings waiting. Before that check, reading the code for a
+cause found a fault that gives the same counts with allowance left. A posting that only its
+reading could rule out was let back in by the first pass of every run and ruled out again
+by judging, for nothing; once the day's allowance plus twenty of them were at the front of
+the queue, nothing behind was reached. A test reproduces it and the first pass now filters on
+the reading too
 ([ADR 0035](../adr/0035-the-first-pass-filters-on-a-postings-reading-once-there-is-one.md)).
-**Verify** after deploying that commit: `judged` is above zero again on a run with allowance
-left, which is what shows the fault was the cause there.
+The server was not shown to have hit it.
 
 Unfollowing a company, or deleting a search, takes its postings out of the feed and out of
 the queue at once; the rows are kept and come back with the follow
