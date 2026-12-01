@@ -45,12 +45,17 @@ def test_the_production_worker_reads_the_queue_tasks_are_sent_to():
     # Tests run tasks in-process and `make worker` reads the default queue, whatever its name,
     # so only this comparison notices when the two sides of the broker disagree.
     entrypoint = (Path(__file__).resolve().parents[2] / "infra" / "entrypoint.sh").read_text()
-    listens_on = re.search(r"--queues (\S+)", entrypoint)
-    assert listens_on is not None
-    assert app.conf.task_default_queue == listens_on.group(1)
+    # Which service reads which queue: the worker the default one, the mail reader its own.
+    readers = dict(
+        re.findall(r"\n  ([a-z-]+)\)\n(?:(?!;;).)*?--queues (\S+)", entrypoint, flags=re.S)
+    )
+    assert readers == {"worker": "default", "mail-reader": "mail"}
+    assert app.conf.task_default_queue == readers["worker"]
     app.loader.import_default_modules()
     for name in settings.SCHEDULED_TASKS:
-        assert app.amqp.router.route({}, name)["queue"].name == listens_on.group(1)
+        queue = app.amqp.router.route({}, name)["queue"].name
+        expected = readers["mail-reader"] if name.startswith("mailbox.") else readers["worker"]
+        assert queue == expected, name
 
 
 def test_tasks_survive_a_restart_instead_of_being_lost():

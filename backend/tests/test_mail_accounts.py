@@ -18,30 +18,7 @@ from apps.mail.checks import key_problems, pair_problems
 from apps.mail.models import AccountStatus, MailAccount
 from apps.mail.providers import ALLOWED_HOSTS, IMAP_PORT, PROVIDERS
 from apps.tenancy.context import tenant_context
-from tests.fakes import FakeImapServer
-
-PASSWORD = "app-password"
-ADDRESS = "person@example.test"
-
-
-@pytest.fixture
-def mail_keys(monkeypatch, tmp_path):
-    """A key pair: the public half in the settings, the private half as the worker's file."""
-    private = PrivateKey.generate()
-    key_file = tmp_path / "private_key"
-    key_file.write_text(sealing.encode_key(bytes(private)) + "\n")
-    monkeypatch.setenv("MAIL_SEAL_PRIVATE_KEY_FILE", str(key_file))
-    monkeypatch.setattr(
-        settings, "MAIL_SEAL_PUBLIC_KEY", sealing.encode_key(bytes(private.public_key))
-    )
-    return private
-
-
-@pytest.fixture
-def imap(monkeypatch):
-    server = FakeImapServer(username=ADDRESS, password=PASSWORD)
-    monkeypatch.setattr(reader, "IMAP_CLASS", server.connect)
-    return server
+from tests.mail_fixtures import ADDRESS, PASSWORD, message
 
 
 def credential(**changes) -> sealing.Credential:
@@ -102,14 +79,6 @@ def test_the_mail_worker_refuses_a_public_key_that_is_not_its_own(mail_keys, mon
 
 
 # --- The reader
-
-
-def message(sender: str, subject: str = "Your application", body: str = "Thank you.") -> bytes:
-    return (
-        f"From: {sender}\r\nTo: {ADDRESS}\r\nSubject: {subject}\r\n"
-        f"Message-ID: <{abs(hash((sender, subject, body)))}@example.test>\r\n"
-        f"Date: Mon, 30 Nov 2026 10:00:00 +0000\r\n\r\n{body}\r\n"
-    ).encode()
 
 
 def test_only_the_listed_hosts_on_port_993_are_connected_to(imap):
@@ -176,7 +145,7 @@ def test_a_fetch_answer_with_the_uid_after_the_body_is_read(imap):
     with reader.connect(credential()) as mailbox:
         mailbox.open("INBOX")
         assert mailbox.envelopes([uid], ["FROM"])[0].uid == uid
-        assert b"Thank you." in mailbox.message(uid)
+        assert b"Thank you for applying." in mailbox.message(uid)
 
 
 def test_a_sender_to_search_for_must_be_plain():

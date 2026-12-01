@@ -2769,6 +2769,8 @@ export interface components {
             id: number;
             /** Last Error */
             last_error: string;
+            /** Message Count */
+            message_count: number;
             /** Provider */
             provider: string;
             status: components["schemas"]["AccountStatus"];

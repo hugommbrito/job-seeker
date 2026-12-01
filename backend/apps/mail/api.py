@@ -98,6 +98,8 @@ class MailAccountOut(Schema):
     checked_at: datetime | None
     backfill_done_at: datetime | None
     suggest_senders: bool
+    # Messages read from it so far.
+    message_count: int
 
 
 class MailAccountIn(Schema):
@@ -127,6 +129,7 @@ def _out(account: MailAccount) -> MailAccountOut:
         checked_at=account.checked_at,
         backfill_done_at=account.backfill_done_at,
         suggest_senders=account.suggest_senders,
+        message_count=account.messages.count(),
     )
 
 

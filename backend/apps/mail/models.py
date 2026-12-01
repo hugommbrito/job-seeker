@@ -79,3 +79,64 @@ class MailAccount(TenantModel):
     def __str__(self) -> str:
         # Not the address: this ends up in logs.
         return f"mail account {self.pk}"
+
+
+class FetchOutcome(models.TextChoices):
+    STORED = "stored", "Stored"
+    # Over the size limit: its headers are kept and its body was never fetched, so it is still
+    # listed rather than dropped without a word.
+    TOO_LARGE = "too_large", "Too large to read"
+
+
+class MailMessage(TenantModel):
+    """One message from a sender on the person's list. Its text is untrusted data."""
+
+    # Kept when the mailbox is disconnected: what was read stays with what it was attached to.
+    account = models.ForeignKey(
+        MailAccount, null=True, blank=True, on_delete=models.SET_NULL, related_name="messages"
+    )
+    # Where it was found. The UID is valid only under that folder's uidvalidity.
+    folder = models.CharField(max_length=100)
+    uidvalidity = models.BigIntegerField()
+    uid = models.BigIntegerField()
+    # Its Message-ID, or a digest of its headers when it has none: a message is stored once,
+    # whichever folder or run finds it again.
+    message_key = models.CharField(max_length=500)
+    from_address = models.CharField(max_length=254)
+    from_name = models.CharField(max_length=200, blank=True, default="")
+    subject = models.CharField(max_length=500, blank=True, default="")
+    sent_at = models.DateTimeField(null=True, blank=True)
+    # The entry of the sender list that let it in, and why that entry is on the list.
+    admitted_by = models.CharField(max_length=254)
+    admitted_because = models.CharField(max_length=16)
+    # What the person's own provider found on arrival: {"by", "dkim", "spf", "dmarc"}.
+    authentication = models.JSONField(default=dict, blank=True)
+    text = models.TextField(blank=True, default="")
+    truncated = models.BooleanField(default=False)
+    size = models.PositiveIntegerField()
+    outcome = models.CharField(max_length=16, choices=FetchOutcome.choices)
+    fetched_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(outcome__in=FetchOutcome.values),
+                name="mail_message_outcome_valid",
+            ),
+            models.UniqueConstraint(fields=["user", "message_key"], name="mail_message_once"),
+        ]
+        indexes: ClassVar = [models.Index(fields=["user", "-sent_at"])]
+
+    def __str__(self) -> str:
+        # Not the sender or the subject: this ends up in logs.
+        return f"mail message {self.pk}"
+
+
+class MailMessageBlob(TenantModel):
+    """The message as the server had it, kept to attach to an application when approved."""
+
+    message = models.OneToOneField(MailMessage, on_delete=models.CASCADE, related_name="blob")
+    raw = models.BinaryField()
+
+    def __str__(self) -> str:
+        return f"raw mail message {self.message_id}"

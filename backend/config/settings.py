@@ -251,6 +251,9 @@ SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     # Asks whose digest is due. The hour is the person's own and "once today" is a row in the
     # database, so a deploy at the wrong minute delays a digest and never drops or repeats it.
     "notifications.send_digests": {"interval": timedelta(minutes=15)},
+    # Runs in the mail reader (the `mail` queue): mail from the senders on each person's list.
+    # A mailbox that failed waits as long as its error says (apps.mail.accounts).
+    "mailbox.poll": {"interval": timedelta(minutes=15)},
 }
 
 

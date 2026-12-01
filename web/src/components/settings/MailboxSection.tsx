@@ -160,6 +160,13 @@ function Account({ account, providers }: { account: MailAccount; providers: Mail
         {label}. Reads {account.folders.join(", ")}.
         {account.checked_at && ` Last checked ${formatInstant(account.checked_at)}.`}
       </p>
+      {account.status === "connected" && (
+        <p className="text-muted-foreground">
+          {account.backfill_done_at
+            ? `${account.message_count} messages read from the last 90 days and since.`
+            : `Looking back over the last 90 days: ${account.message_count} messages so far.`}
+        </p>
+      )}
       {account.error_text && <p className="text-destructive">{account.error_text}</p>}
       {editing ? (
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">

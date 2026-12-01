@@ -46,6 +46,7 @@ added and the old one gets a line pointing to it.
 | [0036](0036-an-office-is-asked-about-once-per-company-and-city.md) | An office is asked about once per company and city, after what is known is used | Accepted; adds to 0020 |
 | [0037](0037-a-company-shown-again-has-its-postings-back-at-once.md) | A company shown again has its postings back at once, with the scores they had | Accepted; changes part of 0023 |
 | [0038](0038-mailbox-passwords-are-sealed-for-the-mail-reader-alone.md) | Mailbox passwords are sealed for the mail reader alone | Accepted; adds to 0013 |
+| [0039](0039-what-mail-is-read.md) | What mail is read: the sender list and the fetch | Accepted |
 
 ## Format
 

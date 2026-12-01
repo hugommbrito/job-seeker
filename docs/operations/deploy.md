@@ -1167,6 +1167,7 @@ only one that can open a stored mailbox password, and the only one that talks to
 | --- | --- | --- |
 | 11.1 | The mail reader and the key that seals mailbox passwords | A file on the server, then one variable |
 | 11.2 | Connecting a mailbox | An app password from Zoho or Google |
+| 11.3 | Fetching mail from the senders on the list | Nothing: it starts once a mailbox is connected |
 
 Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
 9.1. Each Phase 4 migration only adds a table, and its commit message says so.
@@ -1233,3 +1234,43 @@ read-only and logs out.
    **Failed** with the reason in words; enter a new one with **Change password**.
 2. **Verify** nothing was marked as read: a message unread in the mailbox before connecting is
    still unread after.
+
+### 11.3 Fetching
+
+The scheduler gains `mailbox.poll`, every 15 minutes, which runs in the mail reader. It asks
+each mailbox for the last 90 days of mail from the senders on the person's list, checks each
+sender exactly, and stores what it has not stored before, at most 100 messages a run. The list
+is the application systems, scheduling and test sites shipped in `apps/mail/senders.py`, plus
+the domains of the companies applied to and followed: the catalog's `email_domains` and site,
+and the address of each contact recorded on an application
+([ADR 0039](../adr/0039-what-mail-is-read.md)). Nothing else in the mailbox is fetched.
+
+1. **Verify**: **Settings → Email reading** shows "Looking back over the last 90 days: N
+   messages so far", and then "N messages read from the last 90 days and since". A large
+   mailbox takes several runs.
+2. **Verify** in **Operations** that `mailbox.poll` runs every 15 minutes with `failed` at 0.
+3. **Verify** what was stored and why, without any address or subject: per person, each
+   mailbox's state, the reasons its messages were let in, and how many were too large to read.
+
+   ```sh
+   docker exec $(docker ps -qf name=worker-) entrypoint manage shell --no-imports -c "
+   from collections import Counter
+   from apps.accounts.models import User
+   from apps.tenancy.context import tenant_context
+   from apps.mail.models import MailAccount, MailMessage
+   for user_id in User.objects.exclude(role='demo').values_list('pk', flat=True):
+       with tenant_context(user_id):
+           boxes = list(MailAccount.objects.values_list('status', 'last_error', 'backfill_done_at'))
+           if not boxes:
+               continue
+           why = Counter(MailMessage.objects.values_list('admitted_because', flat=True))
+           kept = Counter(MailMessage.objects.values_list('outcome', flat=True))
+           print('user', user_id, '|', boxes, '|', dict(why), '|', dict(kept))
+   "
+   ```
+
+4. **Verify** nothing was marked as read, again, after the first runs.
+
+A company's mail is read only once the app knows its domain. For a company in the catalog with
+no `email_domains` and no site, add the domain in the admin (9.5); for one you applied to that
+is not in the catalog, record the recruiter as a contact on the application.

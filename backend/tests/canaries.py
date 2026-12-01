@@ -40,7 +40,7 @@ from apps.experience.models import (
     ImportStatus,
 )
 from apps.llm.models import CallOutcome, LlmCall
-from apps.mail.models import MailAccount
+from apps.mail.models import FetchOutcome, MailAccount, MailMessage, MailMessageBlob
 from apps.notifications.models import (
     ChannelKind,
     Delivery,
@@ -176,6 +176,34 @@ def _mail_accounts(user: User, canary: str) -> None:
         folders=[canary],
         last_error=canary[:32],
     )
+
+
+def _mail_message(canary: str) -> MailMessage:
+    return MailMessage.objects.create(
+        folder=canary[:100],
+        uidvalidity=1,
+        uid=1,
+        message_key=canary,
+        from_address=f"{canary}@example.test",
+        from_name=canary,
+        subject=canary,
+        admitted_by=canary,
+        admitted_because="ats",
+        authentication={"by": canary},
+        text=canary,
+        size=1,
+        outcome=FetchOutcome.STORED,
+    )
+
+
+@seeds(MailMessage)
+def _mail_messages(user: User, canary: str) -> None:
+    _mail_message(canary)
+
+
+@seeds(MailMessageBlob)
+def _mail_message_blobs(user: User, canary: str) -> None:
+    MailMessageBlob.objects.create(message=_mail_message(f"{canary}-raw"), raw=canary.encode())
 
 
 @seeds(CvDetails)

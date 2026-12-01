@@ -23,6 +23,7 @@ const FAILED = {
   checked_at: "2026-12-01T15:00:00Z",
   backfill_done_at: null,
   suggest_senders: false,
+  message_count: 0,
 };
 
 describe("email reading", () => {

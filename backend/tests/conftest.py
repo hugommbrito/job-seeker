@@ -24,7 +24,7 @@ from apps.accounts.models import Role, User
 PASSWORD = "correct horse battery staple 42"
 
 # Fixtures shared by the tests of the ranking and of the feed built on it.
-pytest_plugins = ["tests.ranking_fixtures"]
+pytest_plugins = ["tests.ranking_fixtures", "tests.mail_fixtures"]
 
 
 def _credentials(url: str) -> dict[str, Any]:
