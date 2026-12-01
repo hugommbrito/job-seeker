@@ -84,6 +84,9 @@ services:
       # Hosts on which the owner's admin is served instead of the app, such as
       # "localhost:8001" for an SSH tunnel. Empty serves it nowhere. Never the public hostname.
       DJANGO_ADMIN_HOSTS: ${DJANGO_ADMIN_HOSTS:-}
+      # The api never calls the geocoder; it reads whether one is on, to stop asking a person
+      # for an office the geocoder is about to place (ADR 0036).
+      GEOCODER: ${GEOCODER:-}
     # The health check is defined in the image (GET /health on port 8000).
 
   worker:

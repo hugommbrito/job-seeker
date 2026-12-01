@@ -65,6 +65,14 @@ def test_the_compose_file_hands_over_nothing_the_code_does_not_read():
     assert not unread, f"Named in the compose file and read by nothing: {sorted(unread)}"
 
 
+def test_the_api_is_told_whether_a_geocoder_is_on():
+    # The review queue hides an office waiting for the geocoder only when one is on. Given to
+    # the worker alone, the api would read it as off and keep asking (ADR 0036).
+    text = APP_COMPOSE.read_text()
+    api = text[text.index("\n  api:\n") : text.index("\n  worker:\n")]
+    assert "GEOCODER: ${GEOCODER:-}" in api
+
+
 def test_every_variable_in_the_runbook_exists_somewhere():
     # The runbook is followed by hand. A variable it names that no file takes is a step that
     # changes nothing, and nobody is told.

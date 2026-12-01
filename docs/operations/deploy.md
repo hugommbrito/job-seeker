@@ -629,7 +629,8 @@ admin, come with an imported catalog file, or are found by a geocoder:
 
 With it set, `geo.locate_offices` asks about up to twenty offices every 30 minutes, one request
 every two seconds or so, and stores each answer on the office: each address is asked about
-once. Nominatim's usage policy asks for a User-Agent that names the app (`HTTP_USER_AGENT`, 9.3)
+once. The api reads it too, and stops asking a person for an office that is waiting to be
+placed. Nominatim's usage policy asks for a User-Agent that names the app (`HTTP_USER_AGENT`, 9.3)
 and at most one request a second. Only offices are ever sent to it. A person's home is typed,
 or taken from the browser's own location, and goes nowhere
 ([ADR 0020](../adr/0020-geocoding-offices-only-and-the-transit-ladder.md)).
