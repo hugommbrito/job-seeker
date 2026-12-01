@@ -1257,7 +1257,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Dismiss Review */
+        /**
+         * Dismiss Review
+         * @description Skip the question: for every posting it was asked for, not only this one.
+         */
         post: operations["apps_ranking_api_dismiss_review"];
         delete?: never;
         options?: never;
@@ -1276,7 +1279,7 @@ export interface paths {
         put?: never;
         /**
          * Add Office
-         * @description Give the company an office, for everyone, and close the review.
+         * @description Give the company an office, for everyone, and close every question it answers.
          */
         post: operations["apps_ranking_api_add_office"];
         delete?: never;
@@ -2977,8 +2980,16 @@ export interface components {
             /** Verdict */
             verdict: string;
         };
-        /** ReviewOut */
+        /**
+         * ReviewOut
+         * @description One question for the person. An office is asked about once per company and city, with
+         *     every posting that waits on it, and with what is already known filled in.
+         */
         ReviewOut: {
+            /** Address */
+            address: string;
+            /** City */
+            city: string;
             /**
              * Created At
              * Format: date-time
@@ -2991,6 +3002,8 @@ export interface components {
             /** Kind */
             kind: string;
             posting: components["schemas"]["PostingBrief"];
+            /** Postings */
+            postings: components["schemas"]["PostingBrief"][];
         };
         /** ReviewedBullet */
         ReviewedBullet: {

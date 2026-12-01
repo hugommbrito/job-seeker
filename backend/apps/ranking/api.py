@@ -15,6 +15,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import F, QuerySet
 from django.http import HttpRequest
@@ -29,8 +30,10 @@ from apps.applications import services as applications
 from apps.applications.api import ApplicationOut
 from apps.applications.models import Application
 from apps.companies.models import CompanyOffice
+from apps.geo.offices import cities_named, names_city, office_in, unlocated_office_in
 from apps.postings.models import JobPosting
 from apps.ranking.extraction import PROMPT_VERSION as EXTRACTION_VERSION
+from apps.ranking.judging import OFFICE_UNKNOWN
 from apps.ranking.models import (
     HiddenCompany,
     NeedsReview,
@@ -372,10 +375,19 @@ def show_company_again(request: HttpRequest, hidden_id: int) -> Status[None]:
 
 
 class ReviewOut(Schema):
+    """One question for the person. An office is asked about once per company and city, with
+    every posting that waits on it, and with what is already known filled in."""
+
     id: int
     kind: str
     detail: str
     posting: PostingBrief
+    # Every posting the answer settles, this one first.
+    postings: list[PostingBrief]
+    # What is known already: the city the postings name, and an address the company's own
+    # postings quote or that is waiting for the geocoder. Empty when nothing is.
+    city: str
+    address: str
     created_at: datetime
 
 
@@ -397,51 +409,132 @@ def _open_reviews() -> QuerySet[NeedsReview]:
     ).select_related("posting", "posting__company")
 
 
-def _review_out(review: NeedsReview) -> ReviewOut:
-    return ReviewOut(
-        id=review.pk,
-        kind=review.kind,
-        detail=review.detail,
-        posting=_brief(review.posting),
-        created_at=review.created_at,
-    )
+def _places(posting: JobPosting) -> list[str]:
+    return [place for place in (posting.location_text, *posting.locations, posting.city) if place]
+
+
+def _city(posting: JobPosting) -> str:
+    cities = cities_named(_places(posting))
+    return cities[0] if cities else ""
+
+
+def _settled(review: NeedsReview) -> bool:
+    """An office question that something else has answered since it was asked: the company
+    now has its one located office there, or one waiting for the geocoder to place it."""
+    company = review.posting.company
+    if review.kind != OFFICE_UNKNOWN or company is None:
+        return False
+    places = _places(review.posting)
+    if office_in(company, places) is not None:
+        return True
+    waiting = unlocated_office_in(company, places)
+    return bool(settings.GEOCODER) and waiting is not None and waiting.geocode_source == ""
+
+
+def _same_question(review: NeedsReview, other: NeedsReview) -> bool:
+    if review.kind != OFFICE_UNKNOWN or other.kind != OFFICE_UNKNOWN:
+        return review.pk == other.pk
+    company = review.posting.company_id
+    city = _city(review.posting)
+    if company is None or not city:
+        return review.pk == other.pk
+    return other.posting.company_id == company and names_city(_places(other.posting), city)
+
+
+def _question(review: NeedsReview) -> list[NeedsReview]:
+    """The open reviews one answer settles: the same company's office in the same city."""
+    return [other for other in _open_reviews() if _same_question(review, other)]
+
+
+def _known_address(review: NeedsReview, city: str) -> str:
+    """An address for the office already in hand: an office waiting to be placed, or one that
+    another posting of the company quotes, which the extraction checked word for word."""
+    company = review.posting.company
+    if company is None or not city:
+        return ""
+    waiting = unlocated_office_in(company, [city])
+    if waiting is not None:
+        return waiting.address
+    quoted = PostingExtraction.objects.filter(
+        posting__company=company, prompt_version=EXTRACTION_VERSION
+    ).values_list("data__office_address", flat=True)
+    return next((address for address in quoted if address and names_city([address], city)), "")
 
 
 @reviews_router.get("", response=list[ReviewOut])
 @demo_readable
 def reviews(request: HttpRequest) -> list[ReviewOut]:
-    return [_review_out(review) for review in _open_reviews().order_by("-created_at")[:100]]
+    waiting = [
+        review for review in _open_reviews().order_by("-created_at")[:300] if not _settled(review)
+    ]
+    asked: list[ReviewOut] = []
+    grouped: list[NeedsReview] = []
+    for review in waiting:
+        if any(_same_question(first, review) for first in grouped):
+            continue
+        grouped.append(review)
+        office = review.kind == OFFICE_UNKNOWN
+        city = _city(review.posting) if office else ""
+        mates = [o.posting for o in waiting if o.pk != review.pk and _same_question(review, o)]
+        asked.append(
+            ReviewOut(
+                id=review.pk,
+                kind=review.kind,
+                detail=review.detail,
+                posting=_brief(review.posting),
+                postings=[_brief(posting) for posting in (review.posting, *mates)],
+                city=city,
+                address=_known_address(review, city) if office else "",
+                created_at=review.created_at,
+            )
+        )
+        if len(asked) == 100:
+            break
+    return asked
+
+
+def _resolve(reviews: list[NeedsReview]) -> None:
+    NeedsReview.objects.filter(pk__in=[review.pk for review in reviews]).update(
+        resolved_at=timezone.now()
+    )
 
 
 @reviews_router.post("/{int:review_id}/office", response={204: None})
 @demo_denied
 def add_office(request: HttpRequest, review_id: int, payload: OfficeIn) -> Status[None]:
-    """Give the company an office, for everyone, and close the review."""
+    """Give the company an office, for everyone, and close every question it answers."""
     review = get_object_or_404(_open_reviews(), pk=review_id)
     company = review.posting.company
     if company is None:
         raise HttpError(409, "This posting's company is not in the catalog.")
     if (payload.latitude is None) != (payload.longitude is None):
         raise HttpError(422, "Give both coordinates or neither.")
-    CompanyOffice.objects.create(
-        company=company,
-        address=payload.address,
-        city=payload.city,
-        latitude=payload.latitude,
-        longitude=payload.longitude,
-        # A person looked it up: recorded as such, like every other source of coordinates.
-        geocode_source="manual" if payload.latitude is not None else "",
-        verified_on=timezone.localdate() if payload.latitude is not None else None,
-    )
-    review.resolved_at = timezone.now()
-    review.save(update_fields=["resolved_at"])
+    located = payload.latitude is not None
+    # An office already recorded there without coordinates is this one: completed, not
+    # repeated, so that the company keeps one office per city.
+    office = unlocated_office_in(company, [payload.city]) or CompanyOffice(company=company)
+    office.address = payload.address
+    office.city = payload.city
+    office.latitude = payload.latitude
+    office.longitude = payload.longitude
+    # A person looked it up: recorded as such, like every other source of coordinates. Without
+    # coordinates the geocoder is asked again, even about an address it could not place.
+    office.geocode_source = "manual" if located else ""
+    office.verified_on = timezone.localdate() if located else None
+    office.save()
+    answered = [
+        other
+        for other in _open_reviews().filter(kind=OFFICE_UNKNOWN, posting__company=company)
+        if names_city(_places(other.posting), payload.city)
+    ]
+    _resolve([review, *answered])
     return Status(204, None)
 
 
 @reviews_router.post("/{int:review_id}/dismiss", response={204: None})
 @demo_denied
 def dismiss_review(request: HttpRequest, review_id: int) -> Status[None]:
+    """Skip the question: for every posting it was asked for, not only this one."""
     review = get_object_or_404(_open_reviews(), pk=review_id)
-    review.resolved_at = timezone.now()
-    review.save(update_fields=["resolved_at"])
+    _resolve([review, *_question(review)])
     return Status(204, None)

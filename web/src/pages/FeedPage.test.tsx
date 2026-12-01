@@ -210,18 +210,26 @@ describe("FeedPage", () => {
     expect(screen.queryByRole("button", { name: "Save to board" })).not.toBeInTheDocument();
   });
 
-  it("asks for an office nobody could locate, and lets it be skipped", async () => {
+  it("asks once for a company's office in a city, with what is known filled in", async () => {
     document.cookie = "csrftoken=token";
     const review = {
       id: 3,
       kind: "office_unknown",
       detail: "Toronto, ON",
       posting: posting(),
+      postings: [posting(), posting({ id: 8, title: "BI Analyst" }), posting({ id: 9, title: "Analyst" })],
+      city: "Toronto",
+      address: "",
       created_at: "2026-11-29T12:00:00Z",
     };
+    const other = posting({ company_name: "Other Inc" });
     const requests = serve({
       ...QUIET,
-      "GET /api/reviews": () => json(200, [review, { ...review, id: 4, posting: posting({ company_name: "Other Inc" }) }]),
+      "GET /api/reviews": () =>
+        json(200, [
+          review,
+          { ...review, id: 4, posting: other, postings: [other], address: "1 Other Road, Toronto" },
+        ]),
       "GET /api/feed": () => json(200, feed([])),
       "POST /api/reviews/3/office": () => empty(),
       "POST /api/reviews/4/dismiss": () => empty(),
@@ -229,11 +237,14 @@ describe("FeedPage", () => {
     const user = userEvent.setup();
     page();
 
-    expect(await screen.findAllByText(/Data Analyst names Toronto, ON\./)).toHaveLength(2);
+    expect(
+      await screen.findByText(/3 postings wait on it: Data Analyst, BI Analyst and Analyst\./),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Data Analyst names Toronto, ON\./)).toBeInTheDocument();
     const first = screen.getAllByRole("listitem").find((row) => within(row).queryByText("Example Corp"));
     if (!first) throw new Error("no review for Example Corp");
+    expect(within(first).getByLabelText("City")).toHaveValue("Toronto");
     await user.type(within(first).getByLabelText("Street address"), "100 Example Street");
-    await user.type(within(first).getByLabelText("City"), "Toronto");
     await user.click(within(first).getByRole("button", { name: "Add the office" }));
     const added = requests.find((r) => r.url.endsWith("/api/reviews/3/office"));
     expect(await added?.json()).toEqual({
@@ -243,6 +254,10 @@ describe("FeedPage", () => {
       longitude: null,
     });
 
+    const second = screen.getAllByRole("listitem").find((row) => within(row).queryByText("Other Inc"));
+    if (!second) throw new Error("no review for Other Inc");
+    expect(within(second).getByLabelText("Street address")).toHaveValue("1 Other Road, Toronto");
+    expect(within(second).getByText(/only the coordinates are missing/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Skip the office of Other Inc" }));
     expect(requests.some((r) => r.url.endsWith("/api/reviews/4/dismiss"))).toBe(true);
   });

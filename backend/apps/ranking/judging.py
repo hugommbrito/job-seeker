@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from apps.experience.models import ExperienceBullet
 from apps.geo.index import StopIndex, stop_index
+from apps.geo.offices import office_from_address
 from apps.llm.models import CallOutcome
 from apps.llm.service import ModelTask, TaskResult, run_task
 from apps.notifications.service import notify
@@ -365,7 +366,12 @@ def _review_office(posting: JobPosting, facts: PostingFacts, extraction: dict[st
             posting=posting, kind=OFFICE_UNKNOWN, resolved_at__isnull=True
         ).update(resolved_at=timezone.now())
         return
-    detail = extraction.get("office_address") or posting.location_text
+    quoted = extraction.get("office_address")
+    if quoted and posting.company is not None:
+        # The posting gives the address: the office is recorded for the geocoder to place, and
+        # the person is asked only if it cannot (the queue hides an office being placed).
+        office_from_address(posting.company, quoted, facts.places)
+    detail = quoted or posting.location_text
     NeedsReview.objects.get_or_create(
         posting=posting, kind=OFFICE_UNKNOWN, defaults={"detail": (detail or "")[:300]}
     )

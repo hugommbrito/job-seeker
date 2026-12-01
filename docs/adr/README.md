@@ -43,6 +43,7 @@ added and the old one gets a line pointing to it.
 | [0033](0033-cover-letters-are-flagged-not-refused.md) | Screening answers are the person's own; a cover letter is flagged, not refused | Accepted |
 | [0034](0034-the-cv-writer-is-measured-with-the-apps-own-checks.md) | The CV writer is measured with the app's own checks, and a verb the sources use may stay | Accepted; refines 0032 |
 | [0035](0035-the-first-pass-filters-on-a-postings-reading-once-there-is-one.md) | The first pass filters on a posting's reading once there is one | Accepted; changes stage 1 of 0021 |
+| [0036](0036-an-office-is-asked-about-once-per-company-and-city.md) | An office is asked about once per company and city, after what is known is used | Accepted; adds to 0020 |
 
 ## Format
 

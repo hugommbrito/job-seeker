@@ -292,17 +292,28 @@ function Item({ item }: { item: FeedItem }) {
   );
 }
 
-/** One thing only the person can settle: where a company's office is. */
+/** The postings a question settles, in words: "A, B and 3 more". */
+function postingTitles(review: Review): string {
+  const titles = review.postings.map((posting) => posting.title);
+  if (titles.length <= 3) return titles.join(", ").replace(/, ([^,]*)$/, " and $1");
+  return `${titles.slice(0, 2).join(", ")} and ${titles.length - 2} more`;
+}
+
+/** One thing only the person can settle: where a company's office is in one city. Asked once
+ * for every posting that waits on it, with whatever is already known filled in. */
 function ReviewRow({ review }: { review: Review }) {
   const canWrite = useCanWrite();
   const addOffice = useAddOffice();
   const dismiss = useDismissReview();
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
+  const [address, setAddress] = useState(review.address);
+  const [city, setCity] = useState(review.city);
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
   const company = review.posting.company_name;
   const error = addOffice.error ?? dismiss.error;
+  const lookup = `https://www.openstreetmap.org/search?query=${encodeURIComponent(
+    [company, review.address || review.city].filter(Boolean).join(" "),
+  )}`;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -321,12 +332,20 @@ function ReviewRow({ review }: { review: Review }) {
   return (
     <li className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
       <p>
-        Where is the office of <span className="font-medium">{company || "this company"}</span>?{" "}
+        Where is the office of <span className="font-medium">{company || "this company"}</span>
+        {review.city && ` in ${review.city}`}?{" "}
         <span className="text-muted-foreground">
-          {review.posting.title}
-          {review.detail && ` names ${review.detail}`}. Without it the commute is not scored.
+          {review.postings.length > 1
+            ? `${review.postings.length} postings wait on it: ${postingTitles(review)}.`
+            : `${review.posting.title}${review.detail ? ` names ${review.detail}` : ""}.`}{" "}
+          Without it the commute is not scored.
         </span>
       </p>
+      {review.address && (
+        <p className="text-muted-foreground">
+          One of its postings gives the address; only the coordinates are missing.
+        </p>
+      )}
       {canWrite && (
         <form onSubmit={submit} className="grid gap-2 sm:grid-cols-4">
           <div className="flex flex-col gap-1 sm:col-span-2">
@@ -370,7 +389,11 @@ function ReviewRow({ review }: { review: Review }) {
           </div>
           <p className="text-xs text-muted-foreground sm:col-span-4">
             The office is added for everyone here. Without coordinates it is used once it has
-            been placed on the map.
+            been placed on the map.{" "}
+            <a className="underline" href={lookup} target="_blank" rel="noreferrer noopener">
+              Look it up on OpenStreetMap
+            </a>
+            .
           </p>
           {error && (
             <p role="alert" className="text-destructive sm:col-span-4">

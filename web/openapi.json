@@ -4447,7 +4447,16 @@
         "type": "object"
       },
       "ReviewOut": {
+        "description": "One question for the person. An office is asked about once per company and city, with\nevery posting that waits on it, and with what is already known filled in.",
         "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -4467,6 +4476,13 @@
           },
           "posting": {
             "$ref": "#/components/schemas/PostingBrief"
+          },
+          "postings": {
+            "items": {
+              "$ref": "#/components/schemas/PostingBrief"
+            },
+            "title": "Postings",
+            "type": "array"
           }
         },
         "required": [
@@ -4474,6 +4490,9 @@
           "kind",
           "detail",
           "posting",
+          "postings",
+          "city",
+          "address",
           "created_at"
         ],
         "title": "ReviewOut",
@@ -9700,6 +9719,7 @@
     },
     "/api/reviews/{review_id}/dismiss": {
       "post": {
+        "description": "Skip the question: for every posting it was asked for, not only this one.",
         "operationId": "apps_ranking_api_dismiss_review",
         "parameters": [
           {
@@ -9730,7 +9750,7 @@
     },
     "/api/reviews/{review_id}/office": {
       "post": {
-        "description": "Give the company an office, for everyone, and close the review.",
+        "description": "Give the company an office, for everyone, and close every question it answers.",
         "operationId": "apps_ranking_api_add_office",
         "parameters": [
           {

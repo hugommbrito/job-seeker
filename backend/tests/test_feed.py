@@ -12,7 +12,7 @@ from apps.profiles.models import Profile, Watch
 from apps.ranking import judging, pipeline
 from apps.ranking.models import HiddenCompany, NeedsReview, PostingScore
 from apps.tenancy.context import tenant_context
-from tests.ranking_fixtures import TEXT, make_posting, rank_and_judge
+from tests.ranking_fixtures import TEXT, extracted, make_posting, rank_and_judge
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("no_waiting")]
 
@@ -273,6 +273,110 @@ def test_a_review_can_be_dismissed_and_is_nobody_elses(
     assert client.get("/api/reviews").json() == []
     with tenant_context(person.pk):
         assert NeedsReview.objects.get().resolved_at is not None
+
+
+def test_an_office_is_asked_about_once_for_every_posting_in_its_city(
+    client,
+    person,
+    company,
+    gateway,
+):
+    for n in range(3):
+        make_posting(company, text=f"{TEXT}\nRole {n}.", workplace_type="hybrid")
+    make_posting(
+        company, text=f"{TEXT}\nWest.", location_text="Vancouver, BC", workplace_type="onsite"
+    )
+    rank_and_judge(person)
+
+    questions = client.get("/api/reviews").json()
+    assert sorted((q["city"], len(q["postings"])) for q in questions) == [
+        ("Toronto", 3),
+        ("Vancouver", 1),
+    ]
+    toronto = next(q for q in questions if q["city"] == "Toronto")
+    assert toronto["address"] == ""
+
+    office = {"address": "100 Example Street", "city": "Toronto"}
+    url = f"/api/reviews/{toronto['id']}/office"
+    assert client.post(url, data=office, content_type=JSON).status_code == 204
+    # One answer settles the three postings, and not the one in another city.
+    (left,) = client.get("/api/reviews").json()
+    assert left["city"] == "Vancouver"
+    with tenant_context(person.pk):
+        assert NeedsReview.objects.filter(resolved_at__isnull=False).count() == 3
+
+    # Skipping is for the whole question too.
+    assert client.post(f"/api/reviews/{left['id']}/dismiss").status_code == 204
+    assert client.get("/api/reviews").json() == []
+
+
+def test_an_address_another_posting_quotes_is_used_before_the_person_is_asked(
+    client,
+    person,
+    company,
+    gateway,
+    settings,
+):
+    address = "100 Example Street, Toronto, ON"
+    gateway.extraction = extracted(office_address=address)
+    make_posting(company, text=f"{TEXT}\nOur office: {address}.", workplace_type="hybrid")
+    make_posting(company, text=f"{TEXT}\nAnother role.", workplace_type="hybrid")
+    rank_and_judge(person)
+
+    # The quoted address became the company's office in that city, once, for the geocoder.
+    stored = CompanyOffice.objects.get()
+    assert (stored.address, stored.city, stored.latitude, stored.geocode_source) == (
+        address,
+        "Toronto",
+        None,
+        "",
+    )
+    # With no geocoder, only coordinates are missing: the question comes with the address.
+    settings.GEOCODER = ""
+    (question,) = client.get("/api/reviews").json()
+    assert (question["address"], question["city"], len(question["postings"])) == (
+        address,
+        "Toronto",
+        2,
+    )
+    # With one, the office is being placed and nobody is asked.
+    settings.GEOCODER = "nominatim"
+    assert client.get("/api/reviews").json() == []
+
+    # An answer completes that office instead of adding a second one in the same city.
+    settings.GEOCODER = ""
+    office = {"address": address, "city": "Toronto", "latitude": "43.6452", "longitude": "-79.3806"}
+    url = f"/api/reviews/{question['id']}/office"
+    assert client.post(url, data=office, content_type=JSON).status_code == 204
+    stored = CompanyOffice.objects.get()
+    assert (stored.latitude is not None, stored.geocode_source) == (True, "manual")
+
+
+def test_an_address_for_another_city_is_not_taken_for_the_postings_office(
+    client,
+    person,
+    company,
+    gateway,
+):
+    address = "1 Head Office Road, Montreal, QC"
+    gateway.extraction = extracted(office_address=address)
+    make_posting(company, text=f"{TEXT}\nHead office: {address}.", workplace_type="hybrid")
+    rank_and_judge(person)
+    assert not CompanyOffice.objects.exists()
+    (question,) = client.get("/api/reviews").json()
+    assert (question["city"], question["address"]) == ("Toronto", "")
+
+
+def test_a_question_answered_elsewhere_is_no_longer_asked(client, person, company, gateway):
+    make_posting(company, workplace_type="onsite")
+    rank_and_judge(person)
+    assert len(client.get("/api/reviews").json()) == 1
+    # The owner placed the office in the admin, or another person answered.
+    CompanyOffice.objects.create(
+        company=company, address="100 Example Street", city="Toronto",
+        latitude=43.6452, longitude=-79.3806, geocode_source="manual",
+    )  # fmt: skip
+    assert client.get("/api/reviews").json() == []
 
 
 def test_another_persons_feed_is_out_of_reach_and_the_guests_is_empty(

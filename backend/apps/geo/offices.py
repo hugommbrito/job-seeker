@@ -43,6 +43,48 @@ def office_in(company: Company, places: Iterable[str]) -> CompanyOffice | None:
     return matches[0] if len(matches) == 1 else None
 
 
+def names_city(places: Iterable[str], city: str) -> bool:
+    """Whether one of the places names this city, word for word."""
+    wanted = _words(city)
+    return wanted.strip() != "" and any(wanted in _words(place) for place in places if place)
+
+
+def cities_named(places: Iterable[str]) -> list[str]:
+    """The cities the places name, read as the part before the first comma ("Toronto, ON")."""
+    cities = [place.split(",")[0].strip() for place in places if place]
+    return list(dict.fromkeys(city for city in cities if city))
+
+
+def unlocated_office_in(company: Company, places: Iterable[str]) -> CompanyOffice | None:
+    """An office of the company, in a city the places name, that has no coordinates yet."""
+    named = list(places)
+    for office in company.offices.all():
+        if office.latitude is None and office.city and names_city(named, office.city):
+            return office
+    return None
+
+
+def office_from_address(
+    company: Company, address: str, places: Iterable[str]
+) -> CompanyOffice | None:
+    """Record an address a posting of the company quotes, as its office in the posting's city.
+
+    Only when the address itself names a city the posting names, and the company has no office
+    there yet: an address quoted for a head office in another city is not this one. The office
+    has no coordinates; the geocoder, when one is switched on, places it like any other.
+    """
+    named = list(places)
+    for city in cities_named(named):
+        if not names_city([address], city):
+            continue
+        # Read afresh, not from a prefetch: a sibling posting may have recorded it this run.
+        known = CompanyOffice.objects.filter(company=company).exclude(city="")
+        if any(names_city(named, office.city) for office in known):
+            return None
+        return CompanyOffice.objects.create(company=company, address=address[:300], city=city)
+    return None
+
+
 def point_of(office: CompanyOffice) -> Point | None:
     if office.latitude is None or office.longitude is None:
         return None
