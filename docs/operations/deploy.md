@@ -1155,3 +1155,81 @@ docker exec $(docker ps -qf name=worker-) entrypoint manage eval_rewriting --set
 cases, three repeats) and prints the share of lines that may stand, the share that claim more
 than their sources, the bullets left without a proposal, and each problem with its count. That
 run is yours to decide; nothing in the deploy needs it.
+
+## 11. Phase 4: email reading
+
+**Status on 2026-12-01: written, not deployed.** Every step below is marked **verify** until it
+has been run on the server. Phase 4 adds one service to the compose file, `mail-reader`: the
+only one that can open a stored mailbox password, and the only one that talks to a mail server
+([ADR 0038](../adr/0038-mailbox-passwords-are-sealed-for-the-mail-reader-alone.md)).
+
+| Section | What it turns on | What it needs from you |
+| --- | --- | --- |
+| 11.1 | The mail reader and the key that seals mailbox passwords | A file on the server, then one variable |
+| 11.2 | Connecting a mailbox | An app password from Zoho or Google |
+
+Before deploying a commit that carries a migration, run a backup by hand (section 6.2), as in
+9.1. Each Phase 4 migration only adds a table, and its commit message says so.
+
+### 11.1 The mail reader and its key
+
+A mailbox password is sealed by the api with a public key and opened only by `mail-reader`,
+which holds the private key as a file mounted into it alone. Coolify gives every variable to
+every service (ADR 0013), so the private key must never be a variable: a service that sees it
+as one refuses to start (`mail.E001`), and so does any service other than `mail-reader` that has
+the file (`mail.E002`).
+
+| Variable | Value |
+| --- | --- |
+| `MAIL_SEAL_PUBLIC_KEY` | What `mail_key` prints in step 3. Empty: no mailbox can be connected, and nothing else changes |
+
+1. **Verify**, before deploying: make the private key on the server, readable only by the
+   containers' user (uid 999). It is 32 random bytes in base64 and is never printed:
+
+   ```sh
+   sudo install -d -m 700 -o 999 -g 999 /data/job-seeker/mail-key
+   sudo sh -c 'umask 077; openssl rand -base64 32 > /data/job-seeker/mail-key/private_key'
+   sudo chown 999:999 /data/job-seeker/mail-key/private_key
+   sudo chmod 400 /data/job-seeker/mail-key/private_key
+   ```
+
+2. Deploy. The directory is mounted, not the file, so a deploy before step 1 starts the mail
+   reader with no key instead of failing; do step 1 and redeploy.
+3. **Verify**: print the public half and set it as `MAIL_SEAL_PUBLIC_KEY`, then redeploy:
+
+   ```sh
+   docker exec $(docker ps -qf name=mail-reader-) entrypoint manage mail_key
+   ```
+
+   Run again after the redeploy, it ends with `The variable already set matches.`
+4. **Verify** the api cannot open a password: this prints `0`, and then an error that the
+   directory does not exist.
+
+   ```sh
+   docker exec $(docker ps -qf name=api-) sh -c 'env | grep -c MAIL_SEAL_PRIVATE; ls /run/secrets/mail'
+   ```
+
+Keep the key file with the server's other secrets. A new key means every connected mailbox has
+to be given its app password again: what was sealed with the old one no longer opens, and the
+account says so.
+
+### 11.2 Connecting a mailbox
+
+**Settings → Email reading.** Pick the provider, give the address and an app password, and the
+mail reader logs in once to check it. Nothing is read yet in this step: it opens each folder
+read-only and logs out.
+
+- **Zoho Mail.** Turn on IMAP access in Zoho Mail's settings (Mail Accounts). With two-factor
+  authentication on, make an application-specific password in the Zoho account's security
+  settings. A paid organisation on its own domain uses `imappro.zoho.com`, a personal or free
+  account `imap.zoho.com`. Zoho runs other data centres with other host names; only those two
+  are on the list the mail reader connects to. If your Zoho settings (Mail Accounts → server
+  details) show another host, it has to be added in the code first.
+- **Gmail.** An app password needs 2-Step Verification on the Google Account; make one at
+  `myaccount.google.com/apppasswords`. A work or school account, or one with Advanced
+  Protection, may not offer them.
+
+1. **Verify**: the account shows **Connected** within a minute. A wrong password shows
+   **Failed** with the reason in words; enter a new one with **Change password**.
+2. **Verify** nothing was marked as read: a message unread in the mailbox before connecting is
+   still unread after.

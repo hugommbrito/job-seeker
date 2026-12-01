@@ -1,0 +1,83 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { MailboxSection } from "@/components/settings/MailboxSection";
+import { renderPage } from "@/test/render";
+import { json, serve } from "@/test/server";
+
+const PROVIDERS = [
+  { key: "zoho_paid", label: "Zoho Mail, paid organisation", host: "imappro.zoho.com", help: "Turn on IMAP." },
+  { key: "gmail", label: "Gmail", host: "imap.gmail.com", help: "Needs 2-Step Verification." },
+];
+
+const FAILED = {
+  id: 7,
+  provider: "gmail",
+  address: "person@example.test",
+  folders: ["INBOX"],
+  status: "failed",
+  last_error: "auth_failed",
+  error_text: "The server refused the address or the app password.",
+  connected_at: null,
+  checked_at: "2026-12-01T15:00:00Z",
+  backfill_done_at: null,
+  suggest_senders: false,
+};
+
+describe("email reading", () => {
+  it("says what an app password gives away and connects a mailbox", async () => {
+    document.cookie = "csrftoken=token";
+    const requests = serve({
+      "GET /api/mail/setup": () => json(200, { available: true, providers: PROVIDERS }),
+      "GET /api/mail/accounts": () => json(200, []),
+      "POST /api/mail/accounts": () => json(201, { ...FAILED, status: "connecting", last_error: "", error_text: "" }),
+    });
+    const user = userEvent.setup();
+    renderPage(<MailboxSection />, { route: "/settings", path: "/settings" });
+    expect(await screen.findByText(/gives whoever holds it full access to your mailbox/)).toBeInTheDocument();
+    expect(screen.getByText(/Server: imappro.zoho.com/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Address"), "person@example.test");
+    await user.type(screen.getByLabelText("App password"), "app-password");
+    await user.clear(screen.getByLabelText("Folders to read"));
+    await user.type(screen.getByLabelText("Folders to read"), "INBOX, Jobs");
+    await user.click(screen.getByRole("button", { name: "Connect the mailbox" }));
+    const sent = requests.find((request) => request.method === "POST");
+    expect(await sent?.json()).toEqual({
+      provider: "zoho_paid",
+      address: "person@example.test",
+      password: "app-password",
+      folders: ["INBOX", "Jobs"],
+    });
+    // Not kept in the page once sent.
+    expect(screen.getByLabelText("App password")).toHaveValue("");
+  });
+
+  it("shows why a mailbox failed and takes a new password", async () => {
+    document.cookie = "csrftoken=token";
+    const requests = serve({
+      "GET /api/mail/setup": () => json(200, { available: true, providers: PROVIDERS }),
+      "GET /api/mail/accounts": () => json(200, [FAILED]),
+      "PATCH /api/mail/accounts/7": () => json(200, { ...FAILED, status: "connecting" }),
+    });
+    const user = userEvent.setup();
+    renderPage(<MailboxSection />, { route: "/settings", path: "/settings" });
+    expect(await screen.findByText("The server refused the address or the app password.")).toBeInTheDocument();
+    expect(screen.getByText("Failed")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Change password" }));
+    await user.type(screen.getByLabelText("New app password"), "new-password");
+    await user.click(screen.getByRole("button", { name: "Save the password" }));
+    const sent = requests.find((request) => request.method === "PATCH");
+    expect(await sent?.json()).toEqual({ password: "new-password" });
+  });
+
+  it("says when the server cannot store a mailbox password", async () => {
+    serve({
+      "GET /api/mail/setup": () => json(200, { available: false, providers: PROVIDERS }),
+      "GET /api/mail/accounts": () => json(200, []),
+    });
+    renderPage(<MailboxSection />, { route: "/settings", path: "/settings" });
+    expect(await screen.findByText("Email reading is not set up on this server.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("App password")).not.toBeInTheDocument();
+  });
+});

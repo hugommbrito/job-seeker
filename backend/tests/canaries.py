@@ -40,6 +40,7 @@ from apps.experience.models import (
     ImportStatus,
 )
 from apps.llm.models import CallOutcome, LlmCall
+from apps.mail.models import MailAccount
 from apps.notifications.models import (
     ChannelKind,
     Delivery,
@@ -164,6 +165,17 @@ def _cover_letters(user: User, canary: str) -> None:
 @seeds(Answer)
 def _answers(user: User, canary: str) -> None:
     Answer.objects.create(question=canary, text=canary)
+
+
+@seeds(MailAccount)
+def _mail_accounts(user: User, canary: str) -> None:
+    MailAccount.objects.create(
+        provider="gmail",
+        address=f"{canary}@example.test",
+        sealed_credential=canary.encode(),
+        folders=[canary],
+        last_error=canary[:32],
+    )
 
 
 @seeds(CvDetails)

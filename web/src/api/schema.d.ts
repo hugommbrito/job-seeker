@@ -1162,6 +1162,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mail/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Accounts */
+        get: operations["apps_mail_api_list_accounts"];
+        put?: never;
+        /**
+         * Connect
+         * @description Store the login sealed, and have the mail reader try it.
+         */
+        post: operations["apps_mail_api_connect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect
+         * @description The sealed login is deleted and the mailbox is not read again. What was already read
+         *     stays, with the applications it was attached to.
+         */
+        delete: operations["apps_mail_api_disconnect"];
+        options?: never;
+        head?: never;
+        /** Change */
+        patch: operations["apps_mail_api_change"];
+        trace?: never;
+    };
+    "/api/mail/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Setup
+         * @description Whether a mailbox can be connected here, and to which providers.
+         */
+        get: operations["apps_mail_api_setup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -1406,6 +1469,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccountStatus
+         * @enum {string}
+         */
+        AccountStatus: "connecting" | "connected" | "failed";
         /** AnalysedRequirementOut */
         AnalysedRequirementOut: {
             /** Bullets */
@@ -2672,6 +2740,57 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MailAccountIn */
+        MailAccountIn: {
+            /** Address */
+            address: string;
+            /** Folders */
+            folders?: string[];
+            /** Password */
+            password: string;
+            /** Provider */
+            provider: string;
+        };
+        /** MailAccountOut */
+        MailAccountOut: {
+            /** Address */
+            address: string;
+            /** Backfill Done At */
+            backfill_done_at: string | null;
+            /** Checked At */
+            checked_at: string | null;
+            /** Connected At */
+            connected_at: string | null;
+            /** Error Text */
+            error_text: string;
+            /** Folders */
+            folders: string[];
+            /** Id */
+            id: number;
+            /** Last Error */
+            last_error: string;
+            /** Provider */
+            provider: string;
+            status: components["schemas"]["AccountStatus"];
+            /** Suggest Senders */
+            suggest_senders: boolean;
+        };
+        /** MailAccountPatch */
+        MailAccountPatch: {
+            /** Folders */
+            folders?: string[] | null;
+            /** Password */
+            password?: string | null;
+            /** Suggest Senders */
+            suggest_senders?: boolean | null;
+        };
+        /** MailSetupOut */
+        MailSetupOut: {
+            /** Available */
+            available: boolean;
+            /** Providers */
+            providers: components["schemas"]["ProviderOut"][];
+        };
         /** MustHave */
         MustHave: {
             /** Id */
@@ -2933,6 +3052,17 @@ export interface components {
              * @enum {string}
              */
             workplace_type: "remote" | "hybrid" | "onsite" | "unknown";
+        };
+        /** ProviderOut */
+        ProviderOut: {
+            /** Help */
+            help: string;
+            /** Host */
+            host: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
         };
         /**
          * QuietHours
@@ -5615,6 +5745,116 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    apps_mail_api_list_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAccountOut"][];
+                };
+            };
+        };
+    };
+    apps_mail_api_connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAccountOut"];
+                };
+            };
+        };
+    };
+    apps_mail_api_disconnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_mail_api_change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailAccountPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAccountOut"];
+                };
+            };
+        };
+    };
+    apps_mail_api_setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSetupOut"];
+                };
             };
         };
     };

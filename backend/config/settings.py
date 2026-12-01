@@ -82,6 +82,7 @@ INSTALLED_APPS = [
     "apps.documents",
     "apps.llm",
     "apps.notifications",
+    "apps.mail",
     "apps.demo",
     "apps.operations",
 ]
@@ -219,6 +220,10 @@ CELERY_TASK_TIME_LIMIT = 5 * 60
 CELERY_TIMEZONE = "UTC"
 CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER")
 CELERY_TASK_EAGER_PROPAGATES = CELERY_TASK_ALWAYS_EAGER
+# Tasks that open a mailbox (named mailbox.*) go to their own queue, which only the mail reader
+# reads: it is the one service that holds the key a stored mailbox password opens with (ADR
+# 0038).
+CELERY_TASK_ROUTES = {"mailbox.*": {"queue": "mail"}}
 # What beat runs, and how often. `interval` is also how /api/operations decides that a task is
 # overdue, so it is kept next to the schedule it describes.
 SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
@@ -395,6 +400,13 @@ DEMO_EMAIL = env("DEMO_EMAIL", "guest@demo.invalid")
 DEMO_LOGIN_ENABLED = env_bool("DEMO_LOGIN_ENABLED")
 DEMO_SESSION_SECONDS = 2 * 60 * 60
 DEMO_LOGINS_PER_ADDRESS = 10
+
+# --- Email reading (apps.mail)
+# The public half of the key pair that seals each mailbox password. The api seals with it;
+# only the mail reader holds the private half, as a file mounted into it alone
+# (MAIL_SEAL_PRIVATE_KEY_FILE, read when a password is opened). Empty: no mailbox can be
+# connected, and nothing else changes.
+MAIL_SEAL_PUBLIC_KEY = env("MAIL_SEAL_PUBLIC_KEY", "").strip()
 
 # --- Documents
 # Where uploaded documents' bytes are kept (apps.documents.store), and the largest accepted.

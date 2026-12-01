@@ -182,6 +182,11 @@ def test_the_expected_decisions():
         "POST api/channels/webpush/unsubscribe": DemoAccess.DENIED,
         "DELETE api/channels/webpush": DemoAccess.DENIED,
         "POST api/channels/test": DemoAccess.DENIED,
+        "GET api/mail/setup": DemoAccess.READABLE,
+        "GET api/mail/accounts": DemoAccess.READABLE,
+        "POST api/mail/accounts": DemoAccess.DENIED,
+        "PATCH api/mail/accounts/<int:account_id>": DemoAccess.DENIED,
+        "DELETE api/mail/accounts/<int:account_id>": DemoAccess.DENIED,
         "GET api/operations": DemoAccess.DENIED,
         "* ^(?!api/|static/).*$": DemoAccess.READABLE,
     }

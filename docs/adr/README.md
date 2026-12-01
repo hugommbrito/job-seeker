@@ -45,6 +45,7 @@ added and the old one gets a line pointing to it.
 | [0035](0035-the-first-pass-filters-on-a-postings-reading-once-there-is-one.md) | The first pass filters on a posting's reading once there is one | Accepted; changes stage 1 of 0021 |
 | [0036](0036-an-office-is-asked-about-once-per-company-and-city.md) | An office is asked about once per company and city, after what is known is used | Accepted; adds to 0020 |
 | [0037](0037-a-company-shown-again-has-its-postings-back-at-once.md) | A company shown again has its postings back at once, with the scores they had | Accepted; changes part of 0023 |
+| [0038](0038-mailbox-passwords-are-sealed-for-the-mail-reader-alone.md) | Mailbox passwords are sealed for the mail reader alone | Accepted; adds to 0013 |
 
 ## Format
 

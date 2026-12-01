@@ -22,6 +22,13 @@ case "${1:-api}" in
     exec celery -A config worker --loglevel=INFO \
       --concurrency "${WORKER_CONCURRENCY:-2}" --queues default
     ;;
+  mail-reader)
+    # Reads mailboxes, read-only. The one service the key that opens a stored mailbox password
+    # is mounted into (ADR 0038), so it alone takes the `mail` queue, one task at a time.
+    export SERVICE_NAME=mail-reader
+    python manage.py check --database default
+    exec celery -A config worker --loglevel=INFO --concurrency 1 --queues mail
+    ;;
   beat)
     # Only schedules: it enqueues and reads no tenant data. Run exactly one.
     export SERVICE_NAME=beat

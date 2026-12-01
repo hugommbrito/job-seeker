@@ -7,6 +7,7 @@ ran one side at a time. These read the files as text and compare the names in th
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -71,6 +72,74 @@ def test_the_api_is_told_whether_a_geocoder_is_on():
     text = APP_COMPOSE.read_text()
     api = text[text.index("\n  api:\n") : text.index("\n  worker:\n")]
     assert "GEOCODER: ${GEOCODER:-}" in api
+
+
+def _service(name: str) -> str:
+    """One service's block of the app's compose file."""
+    text = APP_COMPOSE.read_text()
+    start = text.index(f"\n  {name}:\n")
+    following = re.search(r"\n  [a-z][a-z-]*:\n", text[start + 1 :])
+    return text[start : start + 1 + following.start()] if following else text[start:]
+
+
+def test_only_the_mail_worker_holds_the_key_that_opens_mailbox_passwords():
+    # ADR 0038: the private key is a file mounted into mail-reader alone, and only mail-reader
+    # takes the queue whose tasks open a password. Anywhere else it is one more place to steal
+    # it from, and `mail.E002` would refuse to start that service.
+    assert "MAIL_SEAL_PRIVATE_KEY_FILE: /run/secrets/mail/private_key" in _service("mail-reader")
+    assert "/data/job-seeker/mail-key:/run/secrets/mail:ro" in _service("mail-reader")
+    for other in ("migrate", "api", "worker", "beat"):
+        assert "mail-key" not in _service(other), other
+        assert "MAIL_SEAL_PRIVATE_KEY" not in _service(other), other
+    # Never a variable from the platform: Coolify gives those to every service (ADR 0013).
+    assert not {name for name in compose_inputs(APP_COMPOSE) if "PRIVATE_KEY" in name} - {
+        "VAPID_PRIVATE_KEY"
+    }
+    entrypoint = ENTRYPOINT.read_text()
+    mail_worker = entrypoint[entrypoint.index("  mail-reader)") : entrypoint.index("  beat)")]
+    assert "export SERVICE_NAME=mail-reader" in mail_worker
+    assert "--queues mail" in mail_worker
+    worker = entrypoint[entrypoint.index("  worker)") : entrypoint.index("  mail-reader)")]
+    assert "--queues default" in worker
+    # Every task that opens a mailbox is named mailbox.*, and those go to that queue. A task
+    # opens one when it calls into the modules that log in.
+    assert settings.CELERY_TASK_ROUTES == {"mailbox.*": {"queue": "mail"}}
+    from apps.mail import tasks
+
+    tree = ast.parse(Path(tasks.__file__).read_text())
+    opening = []
+    for function in tree.body:
+        if not isinstance(function, ast.FunctionDef):
+            continue
+        name = next(
+            keyword.value.value
+            for decorator in function.decorator_list
+            if isinstance(decorator, ast.Call)
+            for keyword in decorator.keywords
+            if keyword.arg == "name"
+        )
+        logs_in = any(
+            isinstance(node, ast.Name) and node.id in {"accounts", "fetching", "suggesting"}
+            for node in ast.walk(function)
+        )
+        if logs_in:
+            opening.append(name)
+            assert name.startswith("mailbox."), name
+    assert opening, "no task that opens a mailbox was found"
+
+
+def test_every_container_the_runbook_looks_up_is_found_alone():
+    # The runbook's commands find a container with `docker ps -qf name=worker-`, a substring of
+    # Coolify's "<service>-<id>" names. A service whose name also contains it (a "mail-worker")
+    # would make every such command name two containers and fail.
+    services = set()
+    for compose in (APP_COMPOSE, GATEWAY_COMPOSE):
+        services |= set(re.findall(r"^  ([a-z][a-z-]*):$", compose.read_text(), flags=re.M))
+    filters = set(re.findall(r"docker ps -qf name=([a-z][a-z-]*-)", RUNBOOK.read_text()))
+    assert {"api-", "worker-"} <= filters
+    for name in filters:
+        found = [service for service in services if name in f"{service}-"]
+        assert len(found) == 1, (name, found)
 
 
 def test_every_variable_in_the_runbook_exists_somewhere():

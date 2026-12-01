@@ -1,6 +1,15 @@
 {
   "components": {
     "schemas": {
+      "AccountStatus": {
+        "enum": [
+          "connecting",
+          "connected",
+          "failed"
+        ],
+        "title": "AccountStatus",
+        "type": "string"
+      },
       "AnalysedRequirementOut": {
         "properties": {
           "bullets": {
@@ -3630,6 +3639,193 @@
         "title": "LoginIn",
         "type": "object"
       },
+      "MailAccountIn": {
+        "properties": {
+          "address": {
+            "maxLength": 254,
+            "title": "Address",
+            "type": "string"
+          },
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Folders",
+            "type": "array"
+          },
+          "password": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "address",
+          "password"
+        ],
+        "title": "MailAccountIn",
+        "type": "object"
+      },
+      "MailAccountOut": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "backfill_done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backfill Done At"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "error_text": {
+            "title": "Error Text",
+            "type": "string"
+          },
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Folders",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_error": {
+            "title": "Last Error",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatus"
+          },
+          "suggest_senders": {
+            "title": "Suggest Senders",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "address",
+          "folders",
+          "status",
+          "last_error",
+          "error_text",
+          "connected_at",
+          "checked_at",
+          "backfill_done_at",
+          "suggest_senders"
+        ],
+        "title": "MailAccountOut",
+        "type": "object"
+      },
+      "MailAccountPatch": {
+        "properties": {
+          "folders": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folders"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "suggest_senders": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggest Senders"
+          }
+        },
+        "title": "MailAccountPatch",
+        "type": "object"
+      },
+      "MailSetupOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderOut"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "providers"
+        ],
+        "title": "MailSetupOut",
+        "type": "object"
+      },
       "MustHave": {
         "properties": {
           "id": {
@@ -4332,6 +4528,34 @@
           "issues"
         ],
         "title": "Proposal",
+        "type": "object"
+      },
+      "ProviderOut": {
+        "properties": {
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "host",
+          "help"
+        ],
+        "title": "ProviderOut",
         "type": "object"
       },
       "QuietHours": {
@@ -9537,6 +9761,177 @@
         "summary": "Give Label",
         "tags": [
           "labels"
+        ]
+      }
+    },
+    "/api/mail/accounts": {
+      "get": {
+        "operationId": "apps_mail_api_list_accounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MailAccountOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Accounts",
+        "tags": [
+          "email"
+        ]
+      },
+      "post": {
+        "description": "Store the login sealed, and have the mail reader try it.",
+        "operationId": "apps_mail_api_connect",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailAccountOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Connect",
+        "tags": [
+          "email"
+        ]
+      }
+    },
+    "/api/mail/accounts/{account_id}": {
+      "delete": {
+        "description": "The sealed login is deleted and the mailbox is not read again. What was already read\nstays, with the applications it was attached to.",
+        "operationId": "apps_mail_api_disconnect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Disconnect",
+        "tags": [
+          "email"
+        ]
+      },
+      "patch": {
+        "operationId": "apps_mail_api_change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailAccountPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailAccountOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Change",
+        "tags": [
+          "email"
+        ]
+      }
+    },
+    "/api/mail/setup": {
+      "get": {
+        "description": "Whether a mailbox can be connected here, and to which providers.",
+        "operationId": "apps_mail_api_setup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSetupOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Setup",
+        "tags": [
+          "email"
         ]
       }
     },

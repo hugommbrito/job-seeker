@@ -12,6 +12,7 @@ from apps.cv.api import details_router as cv_details_router
 from apps.cv.api import router as application_help_router
 from apps.documents.api import router as documents_router
 from apps.experience.api import router as experience_router
+from apps.mail.api import router as mail_router
 from apps.notifications.api import channels_router
 from apps.notifications.api import router as notifications_router
 from apps.operations.api import router as operations_router
@@ -54,4 +55,5 @@ api.add_router("/cv", cv_details_router)
 api.add_router("/captures", captures_router)
 api.add_router("/notifications", notifications_router)
 api.add_router("/channels", channels_router)
+api.add_router("/mail", mail_router)
 api.add_router("/operations", operations_router)

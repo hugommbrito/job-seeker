@@ -12,6 +12,7 @@ import {
 import { AnswersSection } from "@/components/settings/AnswersSection";
 import { CvDetailsSection } from "@/components/settings/CvDetailsSection";
 import { EmailSection } from "@/components/settings/EmailSection";
+import { MailboxSection } from "@/components/settings/MailboxSection";
 import { PushSection } from "@/components/settings/PushSection";
 import { RankingSection } from "@/components/settings/RankingSection";
 import { SearchesSection } from "@/components/settings/SearchesSection";
@@ -76,6 +77,9 @@ export function SettingsPage() {
       </Section>
       <Section title="This browser">
         <PushSection />
+      </Section>
+      <Section title="Email reading">
+        <MailboxSection />
       </Section>
       <Section title="Home">
         <HomeSection profile={profile.data} />

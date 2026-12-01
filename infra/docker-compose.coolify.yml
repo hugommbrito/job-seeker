@@ -14,6 +14,8 @@
 #            the server, mounted into this service alone.
 #   api      serves the app as the `app` role, which row-level security binds.
 #   worker   runs background tasks as the `app` role (Phase 1).
+#   mail-reader  reads mailboxes, read-only, and alone holds the key that opens their passwords
+#            (Phase 4).
 #   beat     schedules them; exactly one instance (Phase 1).
 #   jobseeker-redis  the task broker; internal, password protected, nothing on disk (Phase 1).
 
@@ -45,6 +47,9 @@ x-django-env: &django-env
   # who a push service may write to about this server. Empty leaves them off.
   VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
   VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+  # Email reading: the public half of the key that seals each mailbox password. The api seals
+  # with it; only mail-reader holds the private half. Empty: no mailbox can be connected.
+  MAIL_SEAL_PUBLIC_KEY: ${MAIL_SEAL_PUBLIC_KEY:-}
 
 services:
   migrate:
@@ -120,6 +125,28 @@ services:
       # Names the app to every source it asks. Empty keeps the default; add a contact address.
       HTTP_USER_AGENT: ${HTTP_USER_AGENT:-}
     # The image's health check calls /health, which only the api serves.
+    healthcheck:
+      disable: true
+
+  # Reads mailboxes, read-only (Phase 4), and takes only the `mail` queue. The key that opens a
+  # stored mailbox password is mounted into this service alone, as a file: a variable would be
+  # given to every service, the api included (ADR 0038). The directory is mounted rather than
+  # the file, so that a deploy before the key exists mounts an empty directory instead of
+  # making one where the file should go.
+  mail-reader:
+    build: *build
+    command: ["mail-reader"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      jobseeker-redis:
+        condition: service_healthy
+    environment:
+      <<: *django-env
+      MAIL_SEAL_PRIVATE_KEY_FILE: /run/secrets/mail/private_key
+    volumes:
+      - /data/job-seeker/mail-key:/run/secrets/mail:ro
     healthcheck:
       disable: true
 
