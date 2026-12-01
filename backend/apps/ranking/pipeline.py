@@ -175,6 +175,16 @@ def facts_with(
     return facts
 
 
+def facts_now(
+    posting: JobPosting, reading: dict[str, Any] | None, default_currency: str
+) -> PostingFacts:
+    """What the filters go on today: the posting's reading once it has one, its own fields
+    until then."""
+    if reading is None:
+        return with_office(facts_of(posting, default_currency=default_currency), posting)
+    return facts_with(posting, reading, default_currency)
+
+
 def filter_for(person: Person, facts: PostingFacts) -> tuple[filters.FilterResult, list[int]]:
     """Run the hard filters once per active track; return the outcome and the tracks it passed.
 
@@ -350,11 +360,7 @@ def rank(user_id: int, embedder: Embedder | None) -> dict[str, int]:
     currency = settings.DEFAULT_CURRENCY
     decisions: dict[int, tuple[filters.FilterResult, list[int]]] = {}
     for posting in postings:
-        reading = readings.get(posting.pk)
-        if reading is None:
-            facts = with_office(facts_of(posting, default_currency=currency), posting)
-        else:
-            facts = facts_with(posting, reading, currency)
+        facts = facts_now(posting, readings.get(posting.pk), currency)
         decisions[posting.pk] = filter_for(person, facts)
     counts["postings"] = len(decisions)
     passed = [

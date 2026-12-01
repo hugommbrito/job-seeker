@@ -58,3 +58,5 @@ the first other person's row.
   demo gets synthetic postings of its own.
 - Hiding by name means two different employers with the same normalised name are hidden
   together.
+- Since [ADR 0037](0037-a-company-shown-again-has-its-postings-back-at-once.md), showing a company again takes effect at
+  once and gives a judged posting its score back.

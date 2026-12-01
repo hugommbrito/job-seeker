@@ -1116,7 +1116,7 @@ export interface paths {
         post?: never;
         /**
          * Show Company Again
-         * @description Its postings come back at the next ranking run, filtered like any other.
+         * @description Its postings come back at once, filtered like any other, with the score they had.
          */
         delete: operations["apps_ranking_api_show_company_again"];
         options?: never;

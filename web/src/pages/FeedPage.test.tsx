@@ -196,8 +196,14 @@ describe("FeedPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Hide Example Corp" }));
     expect(requests.some((r) => r.url.endsWith("/api/feed/41/hide-company"))).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Show Hidden Ltd again" }));
+    // What was hidden is listed with what was ruled out, above the postings, and nowhere else.
+    expect(screen.queryByText("Companies you hid")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /Ruled out/ }));
+    await user.click(await screen.findByRole("button", { name: "Show Hidden Ltd again" }));
     expect(requests.some((r) => r.method === "DELETE")).toBe(true);
+    const hidden = screen.getByText("Companies you hid");
+    const posting = screen.getByText("Data Analyst");
+    expect(hidden.compareDocumentPosition(posting) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("links a saved posting to its place on the board", async () => {

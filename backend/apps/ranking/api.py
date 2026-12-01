@@ -15,6 +15,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
+import pydantic
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import F, QuerySet
@@ -33,7 +34,7 @@ from apps.companies.models import CompanyOffice
 from apps.geo.offices import cities_named, names_city, office_in, unlocated_office_in
 from apps.postings.models import JobPosting
 from apps.ranking.extraction import PROMPT_VERSION as EXTRACTION_VERSION
-from apps.ranking.judging import OFFICE_UNKNOWN
+from apps.ranking.judging import OFFICE_UNKNOWN, back_in_play
 from apps.ranking.models import (
     HiddenCompany,
     NeedsReview,
@@ -41,8 +42,9 @@ from apps.ranking.models import (
     PostingScore,
     ScoreStage,
 )
-from apps.ranking.pipeline import within_reach
+from apps.ranking.pipeline import load_person, within_reach
 from apps.sources.linking import name_key
+from apps.tenancy.context import current_user_id
 
 router = Router(tags=["feed"])
 hidden_router = Router(tags=["feed"])
@@ -366,8 +368,25 @@ def hidden_companies(request: HttpRequest) -> list[HiddenCompany]:
 @hidden_router.delete("/{int:hidden_id}", response={204: None})
 @demo_denied
 def show_company_again(request: HttpRequest, hidden_id: int) -> Status[None]:
-    """Its postings come back at the next ranking run, filtered like any other."""
+    """Its postings come back at once, filtered like any other, with the score they had."""
     get_object_or_404(HiddenCompany, pk=hidden_id).delete()
+    # Hiding was undone, so what it ruled out is looked at again now, as hiding ruled it out
+    # at once. Every posting ruled out for a hidden company: one of a company still hidden is
+    # ruled out again for the same reason.
+    hidden = [
+        score
+        for score in PostingScore.objects.filter(eliminated=True).select_related(
+            "posting", "posting__company"
+        )
+        if any(entry.get("reason") == "hidden_company" for entry in score.eliminations)
+    ]
+    try:
+        person = load_person(current_user_id())
+    except pydantic.ValidationError:
+        # Stored weights the scorer does not know: nothing is ranked until the person fixes
+        # them in Settings, and these postings wait with everything else.
+        return Status(204, None)
+    back_in_play(person, hidden, settings.DEFAULT_CURRENCY)
     return Status(204, None)
 
 

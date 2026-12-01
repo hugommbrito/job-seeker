@@ -469,7 +469,7 @@ function Hidden() {
           ))}
         </ul>
         <p className="mt-2 text-xs text-muted-foreground">
-          A company shown again comes back the next time postings are ranked.
+          A company shown again has its postings back at once, with the scores they had.
         </p>
       </CardContent>
     </Card>
@@ -522,12 +522,13 @@ export function FeedPage() {
       {feed.isSuccess && feed.data.items.length === 0 && (
         <p className="text-sm text-muted-foreground">{current?.empty}</p>
       )}
+      {/* Above the list, where what was hidden is listed: under it, nobody scrolls that far. */}
+      {view === "ruled_out" && <Hidden />}
       <ul className="flex flex-col gap-2">
         {feed.data?.items.map((item) => (
           <Item key={item.id} item={item} />
         ))}
       </ul>
-      <Hidden />
     </div>
   );
 }

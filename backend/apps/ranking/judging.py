@@ -39,6 +39,7 @@ from apps.ranking.facts import PostingFacts
 from apps.ranking.models import NeedsReview, PostingScore, ScoreStage
 from apps.ranking.pipeline import (
     Person,
+    facts_now,
     facts_with,
     filter_for,
     load_person,
@@ -525,6 +526,52 @@ def judge(user_id: int, http: PoliteClient, default_currency: str = "CAD") -> di
                 counts["alerts"] += _alert(posting, scored.score)
         counts["judged"] += 1
     return counts
+
+
+def back_in_play(person: Person, scores: list[PostingScore], default_currency: str) -> int:
+    """In a tenant context: filter these postings again now, and give one that passes the
+    score its stored verdicts make. Returns how many got a score back.
+
+    For what the person's own change may have put back in play, such as a company shown again.
+    Left to the next run, a posting that had been judged would come back with no score and
+    wait its turn to be judged a second time, on verdicts that are still here.
+    """
+    skills = person_skills(person)
+    readings = extracting.stored_for([score.posting for score in scores])
+    restored = 0
+    for score in scores:
+        posting = score.posting
+        reading = readings.get(posting.pk)
+        facts = facts_now(posting, reading, default_currency)
+        outcome, _passing = filter_for(person, facts)
+        score.eliminated = bool(outcome.rejections)
+        score.eliminations = outcome.rejections
+        score.reviews = outcome.reviews
+        # Verdicts made at this prompt version, on a posting whose present text has a reading.
+        stands = (
+            reading is not None
+            and score.verdicts is not None
+            and score.judged_at is not None
+            and score.prompt_version == PROMPT_VERSION
+            and score.not_evaluated == ""
+        )
+        if score.eliminated:
+            score.stage, score.score = ScoreStage.FILTERED, None
+        elif stands:
+            scored = scoring.score(
+                scoring_context(person, posting, facts, reading, score.verdicts, skills)
+            )
+            score.stage = ScoreStage.JUDGED
+            score.components, score.breakdown, score.score = (
+                scored.components,
+                scored.breakdown,
+                scored.score,
+            )
+            restored += 1
+        elif score.stage == ScoreStage.FILTERED and score.similarity is not None:
+            score.stage = ScoreStage.EMBEDDED
+        score.save()
+    return restored
 
 
 def rescore(

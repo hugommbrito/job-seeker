@@ -44,6 +44,7 @@ added and the old one gets a line pointing to it.
 | [0034](0034-the-cv-writer-is-measured-with-the-apps-own-checks.md) | The CV writer is measured with the app's own checks, and a verb the sources use may stay | Accepted; refines 0032 |
 | [0035](0035-the-first-pass-filters-on-a-postings-reading-once-there-is-one.md) | The first pass filters on a posting's reading once there is one | Accepted; changes stage 1 of 0021 |
 | [0036](0036-an-office-is-asked-about-once-per-company-and-city.md) | An office is asked about once per company and city, after what is known is used | Accepted; adds to 0020 |
+| [0037](0037-a-company-shown-again-has-its-postings-back-at-once.md) | A company shown again has its postings back at once, with the scores they had | Accepted; changes part of 0023 |
 
 ## Format
 

@@ -826,8 +826,11 @@ with a default, and one new per-user table.
 
 The **Feed** page lists, for the person signed in, what was ranked, what is not judged yet and
 why, and what their filters ruled out and on which fact. A posting can be saved to the board,
-given a thumb, or its company hidden. **Waiting for you** asks for the office of a company
-whose office nobody could locate; an office given there is the company's for every member
+given a thumb, or its company hidden. The companies a person hid are listed at the top of
+**Ruled out**, each with **Show again**, which gives its postings back at once with the scores
+they had ([ADR 0037](../adr/0037-a-company-shown-again-has-its-postings-back-at-once.md)).
+**Waiting for you** asks for the office of a company whose office nobody could locate; an
+office given there is the company's for every member
 ([ADR 0023](../adr/0023-the-feed-and-what-a-person-can-do-with-a-posting.md)).
 
 A company cannot be deleted in the admin, only switched off (**Active**): other people's rows
@@ -842,6 +845,9 @@ point at it.
 3. **Save to board** puts the posting on the board as *Saved*; the application's page shows the
    posting's text.
 4. As the demo account the feed is empty and offers nothing to press.
+5. **Hide this company** on a ranked posting moves the company's postings to **Ruled out** at
+   once, and the company is listed at the top of that view. **Show again** puts them back
+   where they were, scores included, without waiting for a ranking run.
 
 ### 9.11 Calibration: labels and the evaluation
 

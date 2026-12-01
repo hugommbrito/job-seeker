@@ -6,13 +6,14 @@ import pytest
 
 from apps.accounts.models import Role
 from apps.applications.models import Application
-from apps.companies.models import CompanyOffice
+from apps.companies.models import Company, CompanyOffice
+from apps.llm.models import LlmCall
 from apps.postings.models import JobPosting
 from apps.profiles.models import Profile, Watch
 from apps.ranking import judging, pipeline
 from apps.ranking.models import HiddenCompany, NeedsReview, PostingScore
 from apps.tenancy.context import tenant_context
-from tests.ranking_fixtures import TEXT, extracted, make_posting, rank_and_judge
+from tests.ranking_fixtures import TEXT, extracted, make_posting, nowhere, rank_and_judge
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("no_waiting")]
 
@@ -220,6 +221,89 @@ def test_hiding_a_company_removes_its_postings_at_once_and_only_for_that_person(
     assert _feed(client, "ruled_out")["ruled_out"] == 0
     with tenant_context(person.pk):
         assert not HiddenCompany.objects.exists()
+
+
+def test_a_company_shown_again_gives_its_postings_back_at_once_with_their_scores(
+    client, person, company, gateway
+):
+    with tenant_context(person.pk):
+        Profile.objects.create(soft={"judged_per_day": 2})
+    for number in range(3):
+        make_posting(company, text=TEXT + f"\nPosting number {number}.")
+    rank_and_judge(person)
+    before = _feed(client)
+    assert (before["ranked"], before["waiting"]) == (2, 1)
+    scores = {item["id"]: item["score"] for item in before["items"]}
+    with tenant_context(person.pk):
+        judged_at = dict(PostingScore.objects.values_list("pk", "judged_at"))
+        calls = LlmCall.objects.count()
+
+    assert client.post(f"/api/feed/{before['items'][0]['id']}/hide-company").status_code == 201
+    # A ranking run while the company is hidden takes the score off what is ruled out.
+    pipeline.rank(person.pk, None)
+    hidden = _feed(client, "ruled_out")
+    assert (hidden["ranked"], hidden["waiting"], hidden["ruled_out"]) == (0, 0, 3)
+    assert all(item["score"] is None for item in hidden["items"])
+
+    (listed,) = client.get("/api/hidden-companies").json()
+    assert client.delete(f"/api/hidden-companies/{listed['id']}").status_code == 204
+    # No ranking run since, and no model call: the verdicts were still here.
+    after = _feed(client)
+    assert (after["ranked"], after["waiting"], after["ruled_out"]) == (2, 1, 0)
+    assert {item["id"]: item["score"] for item in after["items"]} == pytest.approx(scores)
+    assert all(item["stage"] == "judged" for item in after["items"])
+    with tenant_context(person.pk):
+        assert LlmCall.objects.count() == calls
+        # Nor a turn of the day's allowance: nothing was judged a second time.
+        assert dict(PostingScore.objects.values_list("pk", "judged_at")) == judged_at
+    assert judging.judge(person.pk, nowhere())["judged"] == 0, "the day's two are still used"
+
+
+def test_a_company_shown_again_is_filtered_like_any_other_and_another_stays_hidden(
+    client, person, company, gateway
+):
+    second = Company.objects.create(
+        name="Second Example Ltd", ats_type="lever", ats_slug="secondexample"
+    )
+    with tenant_context(person.pk):
+        Watch.objects.create(company=second)
+    junior = make_posting(company, text=TEXT + "\nThis is a junior position.")
+    theirs = make_posting(second, text=TEXT + "\nAt the second company.")
+    gateway.extraction = extracted(seniority="junior", seniority_quote="This is a junior position.")
+    rank_and_judge(person)
+    rows = {item["posting"]["id"]: item["id"] for item in _feed(client)["items"]}
+    for posting in (junior, theirs):
+        assert client.post(f"/api/feed/{rows[posting.pk]}/hide-company").status_code == 201
+    # Meanwhile the person narrowed their filters, and the first posting's reading says junior.
+    with tenant_context(person.pk):
+        Profile.objects.create(hard={"seniority": ["senior"]})
+
+    hidden = {entry["name"]: entry["id"] for entry in client.get("/api/hidden-companies").json()}
+    assert client.delete(f"/api/hidden-companies/{hidden['Example Corp']}").status_code == 204
+    after = _feed(client, "ruled_out")
+    assert {
+        item["posting"]["id"]: [entry["reason"] for entry in item["eliminations"]]
+        for item in after["items"]
+    } == {junior.pk: ["seniority"], theirs.pk: ["hidden_company"]}
+    assert _feed(client)["ranked"] == 0
+
+
+def test_showing_a_company_again_does_not_fail_on_weights_the_scorer_does_not_know(
+    client, person, company, gateway
+):
+    make_posting(company)
+    rank_and_judge(person)
+    (item,) = _feed(client)["items"]
+    assert client.post(f"/api/feed/{item['id']}/hide-company").status_code == 201
+    with tenant_context(person.pk):
+        Profile.objects.create(soft={"weights": {"vibes": 10}})
+
+    (listed,) = client.get("/api/hidden-companies").json()
+    assert client.delete(f"/api/hidden-companies/{listed['id']}").status_code == 204
+    # No longer hidden; its posting waits, like everything else, for settings that can be read.
+    assert client.get("/api/hidden-companies").json() == []
+    with tenant_context(person.pk):
+        assert PostingScore.objects.get().eliminated is True
 
 
 def test_an_office_nobody_could_locate_is_settled_by_the_person(
