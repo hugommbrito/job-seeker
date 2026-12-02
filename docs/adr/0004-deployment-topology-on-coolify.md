@@ -1,8 +1,9 @@
 # 0004. Deployment topology on Coolify
 
-2026-11-21. **Proposed**: designed from Coolify's documentation and rehearsed locally with
-Docker, not yet run on the server. To be confirmed or replaced after the first deploy. Refines
-the implementation plan, section 3.2.
+2026-11-21. Accepted on 2026-12-02, after the deploys confirmed it (see "Seen on the server"
+below). Designed from Coolify's documentation and rehearsed locally with Docker. Refines the
+implementation plan, section 3.2. The bucket is named by
+[ADR 0012](0012-off-host-backups-on-oci-object-storage.md).
 
 ## Context
 
@@ -42,4 +43,17 @@ how this can be arranged:
 - Not verified until the first deploy: that Coolify honours `depends_on` with
   `service_completed_successfully`, that it passes an absolute bind mount through unchanged, and
   the exact hostname of the database on the predefined network. The runbook lists a fallback for
-  each.
+  each. None was needed.
+
+## Seen on the server (2026-12-02, Coolify 4.3.23)
+
+Read from the containers of the deploy then running, with no fallback in use:
+
+- `migrate` exited with code 0 and `api` started about 1.5 seconds later, so Coolify honours
+  `depends_on` with `service_completed_successfully`. The finished `migrate` container is kept
+  and did not mark the deployment unhealthy; `api` reports healthy.
+- The absolute bind mount reached `migrate` unchanged:
+  `/data/job-seeker/secrets/migrator_database_url` on `/run/secrets/migrator_database_url`.
+- No variable inside `api` names the schema owner's credential.
+- The database's hostname on the predefined network is the identifier Coolify generates for the
+  resource, as its **internal URL** shows; it is not the resource's display name.

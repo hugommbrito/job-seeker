@@ -110,7 +110,8 @@ sudo chmod 400 /data/job-seeker/secrets/migrator_database_url
 5. Deploy. `migrate` runs and exits; `api` starts after it and becomes healthy when `/health`
    answers.
 
-**Verify on the first deploy**, and use the fallback if it does not hold:
+**Seen on the server on 2026-12-02** (ADR 0004): every assumption below held and no fallback
+was needed. On a new server, check them again, and use the fallback if one does not hold:
 
 | Assumption | How to check | Fallback |
 | --- | --- | --- |
