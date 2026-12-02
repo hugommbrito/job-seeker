@@ -144,6 +144,32 @@ def test_a_posting_with_no_text_is_not_sent_anywhere(
     assert gateway.requests == []
 
 
+def test_a_text_that_asks_for_nothing_says_so_and_is_not_judged(
+    client, person, gateway, django_capture_on_commit_callbacks
+):
+    closed = (
+        "This job posting is no longer active. Please explore our current openings or join our "
+        "talent network to be told about new roles at Example Corp."
+    )
+    gateway.extraction = gateway.extraction.model_copy(update={"requirements": [], "stack": []})
+    application = _application(person, description=closed)
+    _analyse(client, django_capture_on_commit_callbacks, application)
+    body = client.get(f"/api/applications/{application.pk}/analysis").json()
+    assert (body["status"], body["error"]) == ("not_evaluated", "no_requirements")
+    assert body["requirements"] == []
+    assert len(gateway.requests) == 1
+
+
+def test_requirements_whose_quotes_are_not_in_the_text_say_so(
+    client, person, gateway, django_capture_on_commit_callbacks
+):
+    application = _application(person, description="A posting that words everything otherwise.")
+    _analyse(client, django_capture_on_commit_callbacks, application)
+    body = client.get(f"/api/applications/{application.pk}/analysis").json()
+    assert (body["status"], body["error"]) == ("not_evaluated", "quotes_not_found")
+    assert len(gateway.requests) == 1
+
+
 def test_an_analysis_needs_a_track_of_ones_own(client, person, django_capture_on_commit_callbacks):
     application = _application(person)
     assert (

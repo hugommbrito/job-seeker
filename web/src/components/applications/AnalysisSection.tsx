@@ -26,6 +26,10 @@ const REASONS: Record<string, string> = {
   error: "The model could not be reached. Try again later.",
   no_text: "This application keeps no text of the posting, so there is nothing to read.",
   no_tracks: "Add a track first: requirements are judged against its evidence.",
+  no_requirements:
+    "The saved text asks for nothing to judge. Open the posting as it was saved: it may be a closed posting's page or only the frame of a careers page.",
+  quotes_not_found:
+    "The model's quotes of the requirements were not in the saved text, so none could be kept. Try again.",
 };
 
 function percent(value: number | null): string {

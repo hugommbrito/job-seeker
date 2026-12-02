@@ -82,6 +82,21 @@ def analyse_posting(user_id: int, analysis_id: int) -> None:
             **facts,
         )
         return
+    if not requirements.data.get("requirements"):
+        # Nothing to judge, and "ready" with nothing in it would say nothing at all (rule 2).
+        # Either the text asks for nothing (a closed posting's page, a careers page's frame), or
+        # every quote the model gave was missing from the text and was dropped.
+        dropped = "requirements" in requirements.data.get("issues", [])
+        _finish(
+            user_id,
+            analysis_id,
+            status=AnalysisStatus.NOT_EVALUATED,
+            error="quotes_not_found" if dropped else "no_requirements",
+            extraction=requirements.data,
+            requirements_from=requirements.source,
+            **facts,
+        )
+        return
     verdicts = analysing.reusable_verdicts(score, requirements, track_id)
     error = ""
     if verdicts is None:

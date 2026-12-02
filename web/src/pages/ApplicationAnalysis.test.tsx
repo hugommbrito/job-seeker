@@ -150,4 +150,16 @@ describe("the posting against the bank", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Read it again" })).toBeInTheDocument();
   });
+
+  it("says so when the saved text asks for nothing", async () => {
+    serve({
+      "GET /api/applications/5": () => json(200, DETAIL),
+      "GET /api/applications/5/analysis": () =>
+        json(200, { ...READY, status: "not_evaluated", error: "no_requirements", requirements: [] }),
+      "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/applications/5/cv-builds": () => json(200, []),
+    });
+    page();
+    expect(await screen.findByText(/The saved text asks for nothing to judge/)).toBeInTheDocument();
+  });
 });
