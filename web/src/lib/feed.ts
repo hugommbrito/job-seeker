@@ -25,6 +25,7 @@ export const NOT_EVALUATED_LABELS: Record<string, string> = {
   no_tracks: "You have no active track with experience to judge it against.",
   unavailable: "This server has no model set up yet. It will be judged once it has.",
   over_budget: "Today's limit on model calls is used up. It will be tried again tomorrow.",
+  paused: "Judging is paused (AI usage). It will be judged once it is resumed.",
   denied: "Your account is not allowed model calls.",
   refused: "The model declined to read this posting.",
   truncated: "The model's answer was cut short. It is asked again only when the judging prompt changes.",

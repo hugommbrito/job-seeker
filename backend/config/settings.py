@@ -249,6 +249,8 @@ SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     # Only asks whose untagged companies are due: a call waits for twenty of them or for the
     # first to have waited twelve hours, so most runs make no call (apps.profiles.tagging).
     "profiles.suggest_tags": {"interval": timedelta(hours=1)},
+    # Asks the gateway what the worker's key has spent of its budget (apps.llm.budget).
+    "llm.check_budget": {"interval": timedelta(minutes=30)},
     # Linking a chat waits for this; a minute is the longest a person should have to wait.
     "notifications.poll_telegram": {"interval": timedelta(minutes=1)},
     "notifications.deliver": {"interval": timedelta(minutes=5)},

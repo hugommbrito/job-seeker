@@ -1,0 +1,126 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { AiPage } from "@/pages/AiPage";
+import { AiTaskPage } from "@/pages/AiTaskPage";
+import { aiTask, overview } from "@/test/ai";
+import { OWNER, renderPage } from "@/test/render";
+import { json, serve } from "@/test/server";
+
+const SETTINGS = {
+  tasks: [
+    {
+      name: "fit-judge",
+      label: "Judging a posting against your experience",
+      alias: "fit-judge",
+      effort: "medium",
+      paused: false,
+      default_alias: "fit-judge",
+      default_effort: "medium",
+      evaluations: {
+        "candidate-haiku": {
+          decision: "keep",
+          undecided: ["precision@10"],
+          max_drop: 0.05,
+          cases: 40,
+          set_name: "v1",
+          ran_at: "2026-12-01T12:00:00Z",
+        },
+      },
+    },
+  ],
+  aliases: [
+    { alias: "fit-judge", model: "claude-opus-5-5", allowed: true },
+    { alias: "candidate-sonnet", model: "claude-sonnet-5-5", allowed: false },
+    { alias: "candidate-haiku", model: "claude-haiku-5-5", allowed: true },
+  ],
+  efforts: ["low", "medium", "high", "xhigh", "max"],
+  limits: { daily_calls: 100, mail_reads: 40, default_daily_calls: 100, default_mail_reads: 40 },
+  changes: [],
+};
+
+const HISTORY = {
+  task: "fit-judge",
+  days: [],
+  changes: [{ key: "task:fit-judge", field: "alias", before: null, after: "candidate-haiku", changed_at: "2026-12-01T13:00:00Z" }],
+};
+
+function owned(extra: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
+  return serve({
+    "GET /api/ai": () => json(200, overview({ can_configure: true, tasks: [aiTask()] })),
+    "GET /api/ai/history": () => json(200, HISTORY),
+    "GET /api/ai/calls": () => json(200, { items: [], next_before: null }),
+    "GET /api/ai/settings": () => json(200, SETTINGS),
+    "GET /api/ai/settings/rejudge": () =>
+      json(200, { postings: 12, alias: "fit-judge", model: "claude-opus-5-5", estimated_cost_usd: "1.80", days: 1 }),
+    ...extra,
+  });
+}
+
+async function bodies(requests: Request[], method: string) {
+  return Promise.all(requests.filter((request) => request.method === method).map((request) => request.clone().json()));
+}
+
+describe("the owner's model settings", () => {
+  it("asks before changing the model, with the last evaluation of the one chosen", async () => {
+    document.cookie = "csrftoken=token";
+    const requests = owned({ "PATCH /api/ai/settings/tasks": () => json(200, SETTINGS) });
+    const user = userEvent.setup();
+    renderPage(<AiTaskPage />, { path: "/operations/ai/fit-judge", route: "/operations/ai/:task", user: OWNER });
+
+    const model = await screen.findByLabelText("Model");
+    expect(within(model).getByRole("option", { name: /claude-sonnet-5-5.*not allowed by the key/ })).toBeInTheDocument();
+    await user.selectOptions(model, "candidate-haiku");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/From claude-opus-5-5 to claude-haiku-5-5/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/keep the current model.*precision@10/)).toBeInTheDocument();
+    expect(await bodies(requests, "PATCH")).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Change the model" }));
+    expect(await bodies(requests, "PATCH")).toEqual([{ task: "fit-judge", alias: "candidate-haiku", effort: "" }]);
+
+    // The change is in the audit trail, beside the history.
+    expect(screen.getByText("alias: the default → candidate-haiku")).toBeInTheDocument();
+  });
+
+  it("pauses only once asked, and judges again only once the count and the cost are agreed", async () => {
+    document.cookie = "csrftoken=token";
+    const requests = owned({
+      "PATCH /api/ai/settings/tasks": () => json(200, SETTINGS),
+      "POST /api/ai/settings/rejudge": () => json(200, { queued: 12 }),
+    });
+    const user = userEvent.setup();
+    renderPage(<AiTaskPage />, { path: "/operations/ai/fit-judge", route: "/operations/ai/:task", user: OWNER });
+
+    await user.click(await screen.findByRole("button", { name: "Pause this task" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Pause" }));
+    expect(await bodies(requests, "PATCH")).toEqual([{ task: "fit-judge", paused: true }]);
+
+    expect(await screen.findByText(/12 judged posting\(s\) got their verdicts from another model/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Judge them again…" }));
+    const dialog = await screen.findByRole("dialog");
+    const confirm = within(dialog).getByRole("button", { name: "Judge 12 again" });
+    expect(confirm).toBeDisabled();
+    await user.click(within(dialog).getByLabelText(/I understand this spends about US\$ 1\.80/));
+    await user.click(confirm);
+    expect(await bodies(requests, "POST")).toEqual([{ postings: 12 }]);
+    expect(await screen.findByText(/12 posting\(s\) put back in line/)).toBeInTheDocument();
+  });
+
+  it("shows a member the budget and no settings", async () => {
+    serve({
+      "GET /api/ai": () =>
+        json(
+          200,
+          overview({
+            budget: { spend_usd: "17.5", max_budget_usd: "20", resets_at: "2026-12-29T00:00:00Z", checked_at: "2026-12-02T14:00:00Z", error: "" },
+          }),
+        ),
+    });
+    renderPage(<AiPage />, { path: "/operations/ai", route: "/operations/ai" });
+    const meter = await screen.findByRole("meter", { name: "The gateway's budget, every member together" });
+    expect(meter).toHaveAttribute("aria-valuenow", "17.5");
+    expect(screen.queryByText("Change the daily limits")).not.toBeInTheDocument();
+  });
+});

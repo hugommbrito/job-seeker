@@ -85,6 +85,8 @@ def test_nothing_is_sent_without_run(monkeypatch):
     assert fake.requests == []
 
 
+# A call reads the task's model settings from the database (apps.llm.config).
+@pytest.mark.django_db
 def test_a_run_reports_what_may_stand_and_what_over_claims(monkeypatch):
     cases = {case.id: case for case in _set().cases}
 
@@ -111,6 +113,7 @@ def test_a_run_reports_what_may_stand_and_what_over_claims(monkeypatch):
     assert "verb_not_allowed: 3" in said
 
 
+@pytest.mark.django_db
 def test_a_failed_call_is_counted_and_never_scored(monkeypatch):
     fake = FakeGateway(answer=lambda request: GatewayResult(CallOutcome.ERROR, error="http_500"))
     monkeypatch.setattr(gateway_module, "get_gateway", lambda: fake)

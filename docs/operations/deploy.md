@@ -1503,6 +1503,34 @@ labels (9.11) before any task is moved.
    ```
 
    Without `--run` it prints the calls it would make. The report gives each candidate's numbers
-   beside the current model's, its cost, and a decision. A candidate that passes is adopted by
-   pointing the task's alias (`extractor`, `fit-judge`) at its model in
-   `infra/litellm/config.yaml`, in a commit of its own, and redeploying the gateway.
+   beside the current model's, its cost, and a decision, and keeps the decision for the app:
+   **AI usage → a task → Settings** shows it when that model is chosen. The owner switches a
+   task to a candidate there, with no deploy (12.3). Pointing the task's own alias at the model in
+   `infra/litellm/config.yaml` and redeploying the gateway does the same for good.
+
+### 12.3 AI usage and the model settings
+
+Every member sees their own model calls under **AI usage** (`/operations/ai`): each task's last
+day and month, thirty days of history, each call with what it sent (built again from its source
+and checked against the call) and what came back
+([ADR 0048](../adr/0048-a-persons-model-calls-are-theirs-to-see-task-by-task.md),
+[ADR 0049](../adr/0049-what-a-call-sent-is-rebuilt-and-proven-by-its-hash.md)). The owner also
+sets each task's model, effort and pause, the daily limits, and judges again with a new model
+([ADR 0050](../adr/0050-the-owner-sets-the-models-in-the-app-and-every-change-is-recorded.md)).
+No variable: the limits of 12.1 become the defaults the owner's settings override.
+
+1. The commit carries a migration that adds a column to the model calls (with a default) and
+   four small shared tables. Take a manual backup before deploying it, as for any migration.
+2. **Verify** the gateway's budget is read. `llm.check_budget` runs every 30 minutes on the
+   worker and asks LiteLLM `GET /key/info` with the worker's own key. **AI usage** then shows
+   "The gateway's budget" with its spend. If it says the budget could not be read, the reason
+   is beside it: `http_401` or `http_403` means this LiteLLM version does not answer a key about
+   itself, and the gauge stays empty (nothing else depends on it). The key is read for its spend,
+   budget, reset and aliases and never stored; its owner is told once per budget period at 80%.
+3. **Verify** a change takes effect without a deploy: on **AI usage → Reading a posting →
+   Settings**, pause it, wait for the next `ranking.rank` (30 minutes), and see its calls listed
+   as "Paused by the owner" and nothing judged; resume it. Every change is listed under
+   "Changes to this task" and marked on the chart.
+4. Choosing a candidate model asks first and shows its last evaluation (12.2), or that it was
+   never evaluated. A model the worker's key may not call is marked as such: allow it first
+   (12.2, step 2), or its calls fail and the work waits.

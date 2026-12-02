@@ -12,6 +12,20 @@
       },
       "AiOut": {
         "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_configure": {
+            "title": "Can Configure",
+            "type": "boolean"
+          },
           "last_day": {
             "$ref": "#/components/schemas/TotalsOut"
           },
@@ -35,9 +49,41 @@
           "now",
           "last_day",
           "limits",
-          "tasks"
+          "tasks",
+          "budget",
+          "can_configure"
         ],
         "title": "AiOut",
+        "type": "object"
+      },
+      "AliasOut": {
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alias",
+          "model",
+          "allowed"
+        ],
+        "title": "AliasOut",
         "type": "object"
       },
       "AnalysedRequirementOut": {
@@ -1326,6 +1372,63 @@
         "title": "BankImportSummary",
         "type": "object"
       },
+      "BudgetOut": {
+        "description": "The gateway key's spend against its budget: shared by everyone, since the key is.",
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "max_budget_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Budget Usd"
+          },
+          "resets_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resets At"
+          },
+          "spend_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spend Usd"
+          }
+        },
+        "required": [
+          "spend_usd",
+          "max_budget_usd",
+          "resets_at",
+          "checked_at",
+          "error"
+        ],
+        "title": "BudgetOut",
+        "type": "object"
+      },
       "BuildStatus": {
         "enum": [
           "drafting",
@@ -1764,7 +1867,8 @@
           "duplicate",
           "unavailable",
           "over_budget",
-          "denied"
+          "denied",
+          "paused"
         ],
         "title": "CallOutcome",
         "type": "string"
@@ -2078,6 +2182,38 @@
         ],
         "title": "CaptureSource",
         "type": "string"
+      },
+      "ChangeOut": {
+        "properties": {
+          "after": {
+            "title": "After"
+          },
+          "before": {
+            "title": "Before"
+          },
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "field",
+          "before",
+          "after",
+          "changed_at"
+        ],
+        "title": "ChangeOut",
+        "type": "object"
       },
       "ChannelsOut": {
         "properties": {
@@ -3191,6 +3327,48 @@
         "title": "ErrorOut",
         "type": "object"
       },
+      "EvalOut": {
+        "properties": {
+          "cases": {
+            "title": "Cases",
+            "type": "integer"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "max_drop": {
+            "title": "Max Drop",
+            "type": "number"
+          },
+          "ran_at": {
+            "format": "date-time",
+            "title": "Ran At",
+            "type": "string"
+          },
+          "set_name": {
+            "title": "Set Name",
+            "type": "string"
+          },
+          "undecided": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Undecided",
+            "type": "array"
+          }
+        },
+        "required": [
+          "decision",
+          "undecided",
+          "max_drop",
+          "cases",
+          "set_name",
+          "ran_at"
+        ],
+        "title": "EvalOut",
+        "type": "object"
+      },
       "EventIn": {
         "properties": {
           "kind": {
@@ -3913,6 +4091,13 @@
       },
       "HistoryOut": {
         "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/DayOut"
@@ -3934,7 +4119,8 @@
         },
         "required": [
           "task",
-          "days"
+          "days",
+          "changes"
         ],
         "title": "HistoryOut",
         "type": "object"
@@ -4164,6 +4350,62 @@
           }
         },
         "title": "LetterRenderIn",
+        "type": "object"
+      },
+      "LimitSettingsOut": {
+        "properties": {
+          "daily_calls": {
+            "title": "Daily Calls",
+            "type": "integer"
+          },
+          "default_daily_calls": {
+            "title": "Default Daily Calls",
+            "type": "integer"
+          },
+          "default_mail_reads": {
+            "title": "Default Mail Reads",
+            "type": "integer"
+          },
+          "mail_reads": {
+            "title": "Mail Reads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "daily_calls",
+          "mail_reads",
+          "default_daily_calls",
+          "default_mail_reads"
+        ],
+        "title": "LimitSettingsOut",
+        "type": "object"
+      },
+      "LimitsIn": {
+        "properties": {
+          "daily_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Calls"
+          },
+          "mail_reads": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mail Reads"
+          }
+        },
+        "title": "LimitsIn",
         "type": "object"
       },
       "LimitsOut": {
@@ -5533,6 +5775,19 @@
         "title": "ProviderOut",
         "type": "object"
       },
+      "QueuedOut": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "QueuedOut",
+        "type": "object"
+      },
       "QuietHours": {
         "additionalProperties": false,
         "description": "No pushed notification between these times, in the user's timezone. May wrap midnight.",
@@ -5664,6 +5919,66 @@
         ],
         "title": "ReadingStatus",
         "type": "string"
+      },
+      "RejudgeIn": {
+        "properties": {
+          "postings": {
+            "title": "Postings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "postings"
+        ],
+        "title": "RejudgeIn",
+        "type": "object"
+      },
+      "RejudgeOut": {
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "estimated_cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost Usd"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "postings": {
+            "title": "Postings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "postings",
+          "alias",
+          "model",
+          "estimated_cost_usd",
+          "days"
+        ],
+        "title": "RejudgeOut",
+        "type": "object"
       },
       "RequirementIn": {
         "properties": {
@@ -6596,6 +6911,50 @@
         "title": "SenderStatus",
         "type": "string"
       },
+      "SettingsOut": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/AliasOut"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "efforts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Efforts",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitSettingsOut"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskSettingOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks",
+          "aliases",
+          "efforts",
+          "limits",
+          "changes"
+        ],
+        "title": "SettingsOut",
+        "type": "object"
+      },
       "SoftSettings": {
         "additionalProperties": false,
         "description": "What a person prefers, as opposed to what rules a posting out. All of it has a default,\nso a profile written before this existed reads as the defaults.",
@@ -6923,6 +7282,103 @@
           "last_month"
         ],
         "title": "TaskOut",
+        "type": "object"
+      },
+      "TaskSettingIn": {
+        "properties": {
+          "alias": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias"
+          },
+          "effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort"
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "title": "TaskSettingIn",
+        "type": "object"
+      },
+      "TaskSettingOut": {
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "default_alias": {
+            "title": "Default Alias",
+            "type": "string"
+          },
+          "default_effort": {
+            "title": "Default Effort",
+            "type": "string"
+          },
+          "effort": {
+            "title": "Effort",
+            "type": "string"
+          },
+          "evaluations": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EvalOut"
+            },
+            "title": "Evaluations",
+            "type": "object"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "alias",
+          "effort",
+          "paused",
+          "default_alias",
+          "default_effort",
+          "evaluations"
+        ],
+        "title": "TaskSettingOut",
         "type": "object"
       },
       "TaskStatus": {
@@ -7890,6 +8346,173 @@
           }
         ],
         "summary": "History",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/ai/settings": {
+      "get": {
+        "operationId": "apps_llm_settings_api_read_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Read Settings",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/ai/settings/limits": {
+      "put": {
+        "description": "Set the daily limits for everyone; an empty value goes back to the default.",
+        "operationId": "apps_llm_settings_api_change_limits",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LimitsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Change Limits",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/ai/settings/rejudge": {
+      "get": {
+        "description": "How many of the person's judged postings another model judged, and what judging them\nagain would cost. Asks nothing.",
+        "operationId": "apps_llm_settings_api_rejudge_preview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RejudgeOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Rejudge Preview",
+        "tags": [
+          "ai"
+        ]
+      },
+      "post": {
+        "description": "Put those postings back in line to be judged by the model set now. They keep their\nscore until then, and go through the daily number like any other.",
+        "operationId": "apps_llm_settings_api_rejudge",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejudgeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuedOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Rejudge",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/ai/settings/tasks": {
+      "patch": {
+        "description": "Change a task's alias, effort or pause. Takes effect at its next call.",
+        "operationId": "apps_llm_settings_api_change_task",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskSettingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Change Task",
         "tags": [
           "ai"
         ]

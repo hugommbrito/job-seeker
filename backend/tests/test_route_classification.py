@@ -201,6 +201,12 @@ def test_the_expected_decisions():
         "GET api/ai/history": DemoAccess.READABLE,
         "GET api/ai/calls": DemoAccess.READABLE,
         "GET api/ai/calls/<int:call_id>": DemoAccess.READABLE,
+        # The owner's settings; never the guest's.
+        "GET api/ai/settings": DemoAccess.DENIED,
+        "PATCH api/ai/settings/tasks": DemoAccess.DENIED,
+        "PUT api/ai/settings/limits": DemoAccess.DENIED,
+        "GET api/ai/settings/rejudge": DemoAccess.DENIED,
+        "POST api/ai/settings/rejudge": DemoAccess.DENIED,
         "* ^(?!api/|static/).*$": DemoAccess.READABLE,
     }
 

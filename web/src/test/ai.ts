@@ -45,6 +45,8 @@ export function overview(overrides: Record<string, unknown> = {}) {
     last_day: totals(),
     limits: { daily_calls: 100, daily_calls_used: 0, mail_reads: 40, mail_reads_used: 0, judged_per_day: 20 },
     tasks: [aiTask()],
+    budget: null,
+    can_configure: false,
     ...overrides,
   };
 }

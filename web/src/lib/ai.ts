@@ -1,3 +1,19 @@
+import type { TaskSetting } from "@/api/ai";
+import { formatInstant } from "@/lib/dates";
+
+/** What the last evaluation said of an alias for a task, in a sentence, or that there was none. */
+export function evaluationText(task: TaskSetting, alias: string): string {
+  const result = task.evaluations[alias];
+  if (!result) {
+    return "Never evaluated on your labels. The evaluation (Feed → Label a sample, then eval_ranking, runbook 12.2) is what says whether it judges as well as the current model.";
+  }
+  const when = formatInstant(result.ran_at);
+  if (result.decision === "may_replace") {
+    return `Evaluated ${when} on ${result.cases} labelled postings: it may replace the current model (no drop larger than ${result.max_drop} on any measure).`;
+  }
+  return `Evaluated ${when} on ${result.cases} labelled postings: keep the current model. A drop larger than ${result.max_drop} could not be ruled out on ${result.undecided.join(", ")}.`;
+}
+
 /** How a model call ended, in words. */
 export const OUTCOME_LABELS: Record<string, string> = {
   ok: "Answered",

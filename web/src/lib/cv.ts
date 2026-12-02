@@ -30,6 +30,7 @@ export const RENDER_PROBLEMS: Record<string, string> = {
 export const MODEL_OUTCOMES: Record<string, string> = {
   unavailable: "The model is not set up on this instance, so every line is in your own words.",
   over_budget: "Today's model calls are used up, so every line is in your own words.",
+  paused: "The owner has paused the writer, so every line is in your own words.",
   refused: "The model declined, so every line is in your own words.",
   invalid: "The model's answer could not be used, so every line is in your own words.",
   truncated: "The model's answer was cut off, so every line is in your own words.",

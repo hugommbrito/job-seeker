@@ -14,7 +14,7 @@ from apps.companies.models import CompanyOffice
 from apps.geo.index import stop_index
 from apps.llm import gateway as gateway_module
 from apps.llm.gateway import GatewayResult, Usage
-from apps.llm.models import CallOutcome, LlmCall
+from apps.llm.models import CallOutcome, EvalResult, LlmCall
 from apps.profiles.models import Profile, Watch
 from apps.ranking import evaluation
 from apps.ranking.evaluation import CaseRun, FrozenSet, Variant
@@ -390,6 +390,15 @@ def test_the_run_prints_its_numbers_with_their_intervals_and_a_decision(frozen, 
     assert "Rated 4 or 5 and ruled out by a filter: 1 of 4." in said
     assert "Answered as: extractor=claude-opus-5-5, fit-judge=claude-opus-5-5." in said
     assert "Decision for small: it may replace the baseline." in said
+    # Kept for the AI usage page, to show beside a change of model: numbers and names only.
+    (kept,) = EvalResult.objects.all()
+    assert (kept.task, kept.alias, kept.decision, kept.undecided, kept.max_drop) == (
+        "fit-judge",
+        "fit-judge-small",
+        "may_replace",
+        [],
+        0.05,
+    )
     # The candidate's judge was asked under its own alias, and the reading under the app's.
     asked = {request.model for request in fake.requests}
     assert asked == {"extractor", "fit-judge", "fit-judge-small"}

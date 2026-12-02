@@ -15,6 +15,7 @@ from django.conf import settings
 from django.db.models import Avg, Count, Max, Sum
 from django.db.models.functions import TruncDate
 
+from apps.llm.config import daily_calls_per_user, mail_reads_per_day
 from apps.llm.models import BILLED, CallOutcome, LlmCall
 from apps.profiles.models import Profile
 
@@ -22,7 +23,9 @@ from apps.profiles.models import Profile
 FAILED = frozenset(
     {CallOutcome.REFUSED, CallOutcome.TRUNCATED, CallOutcome.INVALID, CallOutcome.ERROR}
 )
-NOT_SENT = frozenset({CallOutcome.UNAVAILABLE, CallOutcome.OVER_BUDGET, CallOutcome.DENIED})
+NOT_SENT = frozenset(
+    {CallOutcome.UNAVAILABLE, CallOutcome.OVER_BUDGET, CallOutcome.DENIED, CallOutcome.PAUSED}
+)
 
 
 @dataclass
@@ -176,8 +179,8 @@ def limits(now: datetime) -> Limits:
     since = now - timedelta(days=1)
     billed = LlmCall.objects.filter(created_at__gte=since, outcome__in=BILLED)
     return Limits(
-        daily_calls=settings.LLM_DAILY_CALLS_PER_USER,
+        daily_calls=daily_calls_per_user(),
         daily_calls_used=billed.count(),
-        mail_reads=settings.MAIL_READS_PER_DAY,
+        mail_reads=mail_reads_per_day(),
         mail_reads_used=billed.filter(task="email-classifier").count(),
     )

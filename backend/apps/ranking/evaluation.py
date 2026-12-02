@@ -35,6 +35,7 @@ from django.utils import timezone
 
 from apps.geo.distance import Point
 from apps.geo.index import StopIndex
+from apps.llm.config import Spec, spec_for
 from apps.llm.gateway import GatewayResult
 from apps.llm.models import BILLED, CallOutcome
 from apps.llm.pricing import estimate
@@ -337,6 +338,9 @@ class World:
     skills: frozenset[str]
     evidence: dict[int, tuple[str, list[RoleEvidence]]]
     stops: StopIndex | None
+    # How each task is asked of the model, read once here: the cases run in threads that must
+    # touch no database.
+    specs: dict[str, Spec] = field(default_factory=dict)
 
 
 def world_of(frozen: FrozenSet, stops: StopIndex | None) -> World:
@@ -368,7 +372,8 @@ def world_of(frozen: FrozenSet, stops: StopIndex | None) -> World:
         )
         for track in frozen.person.tracks
     }
-    return World(frozen, person, frozenset(frozen.person.skills), evidence, stops)
+    specs = {task: spec_for(task) for task in ("extractor", "fit-judge")}
+    return World(frozen, person, frozenset(frozen.person.skills), evidence, stops, specs)
 
 
 def _posting(frozen: FrozenPosting) -> JobPosting:
@@ -425,6 +430,7 @@ def run_case(world: World, case: FrozenCase, variant: Variant) -> CaseRun:
         extracting.POSTING_EXTRACTION,
         extracting.model_input(posting),
         model=variant.models.get("extractor"),
+        spec=world.specs.get("extractor"),
     )
     calls.append(_call("extractor", read))
     if read.outcome != CallOutcome.OK or not isinstance(read.output, extracting.Extracted):
@@ -445,6 +451,7 @@ def run_case(world: World, case: FrozenCase, variant: Variant) -> CaseRun:
         ),
         judging.judge_input(posting, reading),
         model=variant.models.get("fit-judge"),
+        spec=world.specs.get("fit-judge"),
     )
     calls.append(_call("fit-judge", answer))
     if answer.outcome != CallOutcome.OK or not isinstance(answer.output, judging.FitVerdict):
@@ -785,13 +792,15 @@ class Reading:
         return self.data is not None
 
 
-def read_case(case: ReadingCase, variant: Variant) -> Reading:
-    """One posting through the app's own reading and its checks in code. Nothing is stored."""
+def read_case(case: ReadingCase, variant: Variant, spec: Spec | None = None) -> Reading:
+    """One posting through the app's own reading and its checks in code. Nothing is stored.
+    ``spec`` is read beforehand when this runs in a thread, which must touch no database."""
     posting = JobPosting(title=case.title, description_text=case.text)
     result = ask(
         extracting.POSTING_EXTRACTION,
         extracting.model_input(posting),
         model=variant.models.get("extractor"),
+        spec=spec,
     )
     calls = (_call("extractor", result),)
     if result.outcome != CallOutcome.OK or not isinstance(result.output, extracting.Extracted):
@@ -806,8 +815,9 @@ def read_variant(
     workers: int,
     first: Reading | None = None,
 ) -> list[list[Reading]]:
+    spec = spec_for("extractor")
     return _spread(
-        len(cases), repeats, workers, lambda index: read_case(cases[index], variant), first
+        len(cases), repeats, workers, lambda index: read_case(cases[index], variant, spec), first
     )
 
 

@@ -19,6 +19,7 @@ const VERDICT_LABELS: Record<string, string> = {
 const REASONS: Record<string, string> = {
   unavailable: "The model is not set up on this instance yet.",
   over_budget: "Today's model calls are used up. Try again tomorrow.",
+  paused: "The owner has paused this model task. Try again once it is resumed.",
   denied: "The guest account cannot ask the model.",
   refused: "The model declined to judge this posting.",
   invalid: "The model's answer could not be used.",

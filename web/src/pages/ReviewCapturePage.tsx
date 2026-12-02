@@ -94,6 +94,7 @@ const REASONS: Record<string, string> = {
   invalid: "the model's answer was not usable",
   error: "the model could not be reached",
   over_budget: "today's limit of model calls has been reached",
+  paused: "the owner has paused reading postings",
   denied: "this account cannot use the model",
   stalled: "it was never picked up by the background worker",
   // An address that could not be read. For these there is no text either: paste it.

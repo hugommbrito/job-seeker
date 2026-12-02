@@ -13,6 +13,7 @@ from apps.cv.api import router as application_help_router
 from apps.documents.api import router as documents_router
 from apps.experience.api import router as experience_router
 from apps.llm.api import router as ai_router
+from apps.llm.settings_api import router as ai_settings_router
 from apps.mail.api import router as mail_router
 from apps.mail.inbox import router as inbox_router
 from apps.notifications.api import channels_router
@@ -62,3 +63,4 @@ api.add_router("/mail", mail_router)
 api.add_router("/mail", inbox_router)
 api.add_router("/operations", operations_router)
 api.add_router("/ai", ai_router)
+api.add_router("/ai/settings", ai_settings_router)

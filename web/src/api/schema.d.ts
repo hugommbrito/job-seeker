@@ -84,6 +84,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Settings */
+        get: operations["apps_llm_settings_api_read_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/settings/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Limits
+         * @description Set the daily limits for everyone; an empty value goes back to the default.
+         */
+        put: operations["apps_llm_settings_api_change_limits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/settings/rejudge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rejudge Preview
+         * @description How many of the person's judged postings another model judged, and what judging them
+         *     again would cost. Asks nothing.
+         */
+        get: operations["apps_llm_settings_api_rejudge_preview"];
+        put?: never;
+        /**
+         * Rejudge
+         * @description Put those postings back in line to be judged by the model set now. They keep their
+         *     score until then, and go through the daily number like any other.
+         */
+        post: operations["apps_llm_settings_api_rejudge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/settings/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Task
+         * @description Change a task's alias, effort or pause. Takes effect at its next call.
+         */
+        patch: operations["apps_llm_settings_api_change_task"];
+        trace?: never;
+    };
     "/api/applications": {
         parameters: {
             query?: never;
@@ -1690,6 +1773,9 @@ export interface components {
         AccountStatus: "connecting" | "connected" | "failed";
         /** AiOut */
         AiOut: {
+            budget: components["schemas"]["BudgetOut"] | null;
+            /** Can Configure */
+            can_configure: boolean;
             last_day: components["schemas"]["TotalsOut"];
             limits: components["schemas"]["LimitsOut"];
             /**
@@ -1699,6 +1785,15 @@ export interface components {
             now: string;
             /** Tasks */
             tasks: components["schemas"]["TaskOut"][];
+        };
+        /** AliasOut */
+        AliasOut: {
+            /** Alias */
+            alias: string;
+            /** Allowed */
+            allowed: boolean | null;
+            /** Model */
+            model: string;
         };
         /** AnalysedRequirementOut */
         AnalysedRequirementOut: {
@@ -2141,6 +2236,25 @@ export interface components {
             status: components["schemas"]["ImportStatus"];
         };
         /**
+         * BudgetOut
+         * @description The gateway key's spend against its budget: shared by everyone, since the key is.
+         */
+        BudgetOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Error */
+            error: string;
+            /** Max Budget Usd */
+            max_budget_usd: string | null;
+            /** Resets At */
+            resets_at: string | null;
+            /** Spend Usd */
+            spend_usd: string | null;
+        };
+        /**
          * BuildStatus
          * @enum {string}
          */
@@ -2278,7 +2392,7 @@ export interface components {
          * CallOutcome
          * @enum {string}
          */
-        CallOutcome: "ok" | "refused" | "truncated" | "invalid" | "error" | "duplicate" | "unavailable" | "over_budget" | "denied";
+        CallOutcome: "ok" | "refused" | "truncated" | "invalid" | "error" | "duplicate" | "unavailable" | "over_budget" | "denied" | "paused";
         /** CallsOut */
         CallsOut: {
             /** Items */
@@ -2387,6 +2501,22 @@ export interface components {
          * @enum {string}
          */
         CaptureSource: "paste" | "url";
+        /** ChangeOut */
+        ChangeOut: {
+            /** After */
+            after: unknown;
+            /** Before */
+            before: unknown;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Field */
+            field: string;
+            /** Key */
+            key: string;
+        };
         /** ChannelsOut */
         ChannelsOut: {
             email: components["schemas"]["EmailOut"];
@@ -2805,6 +2935,24 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** EvalOut */
+        EvalOut: {
+            /** Cases */
+            cases: number;
+            /** Decision */
+            decision: string;
+            /** Max Drop */
+            max_drop: number;
+            /**
+             * Ran At
+             * Format: date-time
+             */
+            ran_at: string;
+            /** Set Name */
+            set_name: string;
+            /** Undecided */
+            undecided: string[];
+        };
         /** EventIn */
         EventIn: {
             /**
@@ -3045,6 +3193,8 @@ export interface components {
         };
         /** HistoryOut */
         HistoryOut: {
+            /** Changes */
+            changes: components["schemas"]["ChangeOut"][];
             /** Days */
             days: components["schemas"]["DayOut"][];
             /** Task */
@@ -3143,6 +3293,24 @@ export interface components {
              * @default false
              */
             acknowledged: boolean;
+        };
+        /** LimitSettingsOut */
+        LimitSettingsOut: {
+            /** Daily Calls */
+            daily_calls: number;
+            /** Default Daily Calls */
+            default_daily_calls: number;
+            /** Default Mail Reads */
+            default_mail_reads: number;
+            /** Mail Reads */
+            mail_reads: number;
+        };
+        /** LimitsIn */
+        LimitsIn: {
+            /** Daily Calls */
+            daily_calls?: number | null;
+            /** Mail Reads */
+            mail_reads?: number | null;
         };
         /** LimitsOut */
         LimitsOut: {
@@ -3625,6 +3793,11 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** QueuedOut */
+        QueuedOut: {
+            /** Queued */
+            queued: number;
+        };
         /**
          * QuietHours
          * @description No pushed notification between these times, in the user's timezone. May wrap midnight.
@@ -3676,6 +3849,24 @@ export interface components {
          * @enum {string}
          */
         ReadingStatus: "pending" | "read" | "not_evaluated" | "skipped";
+        /** RejudgeIn */
+        RejudgeIn: {
+            /** Postings */
+            postings: number;
+        };
+        /** RejudgeOut */
+        RejudgeOut: {
+            /** Alias */
+            alias: string;
+            /** Days */
+            days: number | null;
+            /** Estimated Cost Usd */
+            estimated_cost_usd: string | null;
+            /** Model */
+            model: string;
+            /** Postings */
+            postings: number;
+        };
         /** RequirementIn */
         RequirementIn: {
             /** Requirement Id */
@@ -4016,6 +4207,18 @@ export interface components {
          * @enum {string}
          */
         SenderStatus: "suggested" | "approved" | "declined";
+        /** SettingsOut */
+        SettingsOut: {
+            /** Aliases */
+            aliases: components["schemas"]["AliasOut"][];
+            /** Changes */
+            changes: components["schemas"]["ChangeOut"][];
+            /** Efforts */
+            efforts: string[];
+            limits: components["schemas"]["LimitSettingsOut"];
+            /** Tasks */
+            tasks: components["schemas"]["TaskSettingOut"][];
+        };
         /**
          * SoftSettings
          * @description What a person prefers, as opposed to what rules a posting out. All of it has a default,
@@ -4126,6 +4329,38 @@ export interface components {
             paused: boolean;
             /** Purpose */
             purpose: string;
+        };
+        /** TaskSettingIn */
+        TaskSettingIn: {
+            /** Alias */
+            alias?: string | null;
+            /** Effort */
+            effort?: string | null;
+            /** Paused */
+            paused?: boolean | null;
+            /** Task */
+            task: string;
+        };
+        /** TaskSettingOut */
+        TaskSettingOut: {
+            /** Alias */
+            alias: string;
+            /** Default Alias */
+            default_alias: string;
+            /** Default Effort */
+            default_effort: string;
+            /** Effort */
+            effort: string;
+            /** Evaluations */
+            evaluations: {
+                [key: string]: components["schemas"]["EvalOut"];
+            };
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Paused */
+            paused: boolean;
         };
         /** TaskStatus */
         TaskStatus: {
@@ -4468,6 +4703,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HistoryOut"];
+                };
+            };
+        };
+    };
+    apps_llm_settings_api_read_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+        };
+    };
+    apps_llm_settings_api_change_limits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LimitsIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+        };
+    };
+    apps_llm_settings_api_rejudge_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RejudgeOut"];
+                };
+            };
+        };
+    };
+    apps_llm_settings_api_rejudge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejudgeIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuedOut"];
+                };
+            };
+        };
+    };
+    apps_llm_settings_api_change_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskSettingIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
                 };
             };
         };

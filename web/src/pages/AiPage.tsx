@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { type AiTask, useAiOverview } from "@/api/ai";
+import { BudgetLine, LimitsEditor } from "@/components/ai/BudgetCard";
 import { Meter } from "@/components/ai/Meter";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,7 +63,7 @@ export function AiPage() {
       </p>
     );
   }
-  const { limits, tasks, last_day: day } = overview.data;
+  const { limits, tasks, last_day: day, budget, can_configure: canConfigure } = overview.data;
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
@@ -86,6 +87,15 @@ export function AiPage() {
               : `Up to ${limits.judged_per_day} postings are judged a day (Settings → Ranking).`}{" "}
             A call over a limit is not sent; what it was for waits for the next day.
           </p>
+          <BudgetLine budget={budget ?? null} />
+          {canConfigure && (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-muted-foreground">Change the daily limits</summary>
+              <div className="mt-2">
+                <LimitsEditor />
+              </div>
+            </details>
+          )}
         </CardContent>
       </Card>
       <ul className="flex flex-col gap-2">

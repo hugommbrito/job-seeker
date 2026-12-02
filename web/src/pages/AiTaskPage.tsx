@@ -1,8 +1,20 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { type AiCall, type AiCallDetail, type Totals, useAiCall, useAiCalls, useAiHistory, useAiOverview } from "@/api/ai";
+import {
+  type AiCall,
+  type AiCallDetail,
+  type Change,
+  type Totals,
+  useAiCall,
+  useAiCalls,
+  useAiHistory,
+  useAiOverview,
+  useAiSettings,
+} from "@/api/ai";
 import { DailyCharts } from "@/components/ai/DailyCharts";
+import { RejudgeCard } from "@/components/ai/RejudgeCard";
+import { TaskSettings } from "@/components/ai/TaskSettings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -198,6 +210,58 @@ function CallsTable({ task }: { task: string }) {
   );
 }
 
+function shownValue(value: unknown): string {
+  if (value === null || value === undefined) return "the default";
+  return String(value);
+}
+
+/** The audit trail: each change of a setting, newest last. */
+export function Changes({ changes }: { changes: Change[] }) {
+  return (
+    <ul className="flex flex-col text-sm">
+      {changes.map((change) => (
+        <li key={`${change.changed_at}-${change.key}-${change.field}`} className="flex justify-between gap-2 border-b py-1">
+          <span>
+            {change.field}: {shownValue(change.before)} → {shownValue(change.after)}
+          </span>
+          <span className="text-muted-foreground">{formatInstant(change.changed_at)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What only the owner sees: the task's model, effort and pause, and judging again. */
+function OwnerSettings({ name }: { name: string }) {
+  const settings = useAiSettings(true);
+  const task = settings.data?.tasks.find((entry) => entry.name === name);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Settings</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {settings.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {settings.error.message}
+          </p>
+        )}
+        {settings.data && task ? (
+          <TaskSettings key={`${task.alias}-${task.effort}`} settings={settings.data} task={task} />
+        ) : (
+          !settings.isError && <p className="text-sm text-muted-foreground">Loading…</p>
+        )}
+        {name === "fit-judge" && (
+          <section className="flex flex-col gap-2 border-t pt-3">
+            <h3 className="text-sm font-medium">Judge again with the model set now</h3>
+            <RejudgeCard />
+          </section>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function AiTaskPage() {
   const { task: name = "" } = useParams();
   const overview = useAiOverview();
@@ -252,18 +316,29 @@ export function AiTaskPage() {
           </CardContent>
         </Card>
       )}
+      {overview.data.can_configure && task.configurable && <OwnerSettings name={name} />}
       <Card>
         <CardHeader>
           <CardTitle>The last 30 days</CardTitle>
         </CardHeader>
         <CardContent>
           {history.data ? (
-            <DailyCharts days={history.data} />
+            <DailyCharts days={history.data.days} changes={history.data.changes} />
           ) : (
             <p className="text-sm text-muted-foreground">{history.isError ? history.error.message : "Loading…"}</p>
           )}
         </CardContent>
       </Card>
+      {history.data && history.data.changes.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Changes to this task</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Changes changes={history.data.changes} />
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Calls</CardTitle>

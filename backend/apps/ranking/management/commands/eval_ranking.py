@@ -33,6 +33,7 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from apps.geo.index import stop_index
 from apps.llm import gateway as gateway_module
+from apps.llm.models import EvalOutcome, EvalResult
 from apps.llm.pricing import PRICES
 from apps.ranking import evaluation
 from apps.ranking.evaluation import (
@@ -131,6 +132,29 @@ def describe_decision(name: str, open_questions: list[str], threshold: float) ->
     )
 
 
+def record_decisions(
+    variants: list[Variant],
+    open_questions: dict[str, list[str]],
+    max_drop: float,
+    cases: int,
+    set_name: str,
+) -> None:
+    """Keep each candidate's decision for each task it was tried on, so that the AI usage page
+    can show it beside a change of model. Numbers and names only."""
+    for variant in variants:
+        undecided = open_questions[variant.name]
+        for task, alias in variant.models.items():
+            EvalResult.objects.create(
+                task=task,
+                alias=alias,
+                decision=EvalOutcome.KEEP if undecided else EvalOutcome.MAY_REPLACE,
+                undecided=undecided,
+                max_drop=max_drop,
+                cases=cases,
+                set_name=set_name[:100],
+            )
+
+
 class Command(BaseCommand):
     help = "Measure the ranking against a frozen set of labels. Sends nothing without --run."
 
@@ -196,6 +220,7 @@ class Command(BaseCommand):
             variant.name: evaluation.undecided(measured[variant.name], options["max_drop"])
             for variant in variants[1:]
         }
+        record_decisions(variants[1:], open_questions, options["max_drop"], len(cases), frozen.name)
 
         if options["json"]:
             self.stdout.write(

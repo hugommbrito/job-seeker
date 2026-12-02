@@ -1,0 +1,254 @@
+"""The owner's settings for model tasks, judging again with a new model, and the budget."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import httpx2
+import pytest
+
+from apps.accounts.models import Role
+from apps.llm import budget
+from apps.llm.models import AiSettingChange, GatewayBudget, LlmCall
+from apps.notifications.models import Notification
+from apps.profiles.models import Profile
+from apps.ranking.models import PostingScore
+from apps.tenancy.context import tenant_context
+from tests import test_mail_reading as mail_tests
+from tests.mail_fixtures import SYNTHETIC
+from tests.ranking_fixtures import make_posting, rank_and_judge, score_of
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("no_waiting")]
+
+JSON = "application/json"
+
+
+@pytest.fixture
+def owner(person):
+    """The ranking fixtures' member, made the owner: the one who may change the settings."""
+    person.role = Role.OWNER
+    person.save(update_fields=["role"])
+    return person
+
+
+def patch_task(client, **body):
+    return client.patch("/api/ai/settings/tasks", data=body, content_type=JSON)
+
+
+def asked(gateway, task_output_name):
+    return [
+        request.model for request in gateway.requests if request.output.__name__ == task_output_name
+    ]
+
+
+def test_only_the_owner_changes_a_model_and_each_change_is_recorded(owner, make_user, client_for):
+    client = client_for(owner)
+    settings_now = client.get("/api/ai/settings").json()
+    judge = next(task for task in settings_now["tasks"] if task["name"] == "fit-judge")
+    assert (judge["alias"], judge["default_alias"], judge["evaluations"]) == (
+        "fit-judge",
+        "fit-judge",
+        {},
+    )
+    assert "embedder" not in [task["name"] for task in settings_now["tasks"]]
+    assert {alias["alias"] for alias in settings_now["aliases"]} >= {"candidate-sonnet"}
+
+    changed = patch_task(client, task="fit-judge", alias="candidate-sonnet", effort="low")
+    assert changed.status_code == 200
+    judge = next(task for task in changed.json()["tasks"] if task["name"] == "fit-judge")
+    assert (judge["alias"], judge["effort"]) == ("candidate-sonnet", "low")
+    log = list(AiSettingChange.objects.order_by("field").values_list("field", "before", "after"))
+    assert log == [("alias", None, "candidate-sonnet"), ("effort", None, "low")]
+    # Back to the default: an empty value.
+    patch_task(client, task="fit-judge", effort="")
+    assert AiSettingChange.objects.filter(field="effort", after__isnull=True).exists()
+
+    for refused in (
+        {"task": "fit-judge", "alias": "embedder"},
+        {"task": "fit-judge", "alias": "anything-at-all"},
+        {"task": "fit-judge", "effort": "enormous"},
+    ):
+        assert patch_task(client, **refused).status_code == 422
+    assert patch_task(client, task="embedder", paused=True).status_code == 404
+    member = client_for(make_user())
+    assert member.get("/api/ai/settings").status_code == 403
+    assert patch_task(member, task="fit-judge", paused=True).status_code == 403
+    guest = client_for(make_user(role=Role.DEMO))
+    assert guest.get("/api/ai/settings").status_code == 403
+
+
+def test_the_next_call_asks_the_alias_chosen_and_a_paused_task_sends_nothing(
+    owner, company, gateway, client_for
+):
+    client = client_for(owner)
+    patch_task(client, task="fit-judge", paused=True)
+    make_posting(company)
+    rank_and_judge(owner)
+    assert asked(gateway, "FitVerdict") == []
+    score = score_of(owner, company.postings.get())
+    assert score.not_evaluated == "paused"
+    with tenant_context(owner.pk):
+        assert LlmCall.objects.filter(task="fit-judge", outcome="paused").count() == 1
+
+    patch_task(client, task="fit-judge", paused=False, alias="candidate-sonnet")
+    rank_and_judge(owner)
+    assert asked(gateway, "FitVerdict") == ["candidate-sonnet"]
+    assert score_of(owner, company.postings.get()).stage == "judged"
+    with tenant_context(owner.pk):
+        assert LlmCall.objects.get(task="fit-judge", outcome="ok").alias == "candidate-sonnet"
+
+
+def test_an_email_that_waited_while_paused_is_read_once_resumed(mailbox, imap, mail_model):
+    from apps.llm import config
+    from apps.mail.models import MailReading, ReadingStatus
+
+    user, _ = mailbox
+    [message_id] = mail_tests.fetch(mailbox, imap, SYNTHETIC[1])
+    config.change("task:email-classifier", config.TaskSetting, {"paused": True})
+    # More runs than a failed reading is retried for: a pause is not a failure.
+    for _run in range(mail_tests.reading.RETRY_AFTER_ATTEMPTS + 2):
+        mail_tests.reading.read_waiting(user.pk)
+    with tenant_context(user.pk):
+        waited = MailReading.objects.get(message_id=message_id)
+    assert (waited.status, waited.not_evaluated) == (ReadingStatus.NOT_EVALUATED, "paused")
+    assert mail_model.requests == []
+
+    config.change("task:email-classifier", config.TaskSetting, {"paused": False})
+    mail_tests.reading.read_waiting(user.pk)
+    with tenant_context(user.pk):
+        assert MailReading.objects.get(message_id=message_id).status == ReadingStatus.READ
+
+
+def test_the_daily_limit_is_the_owners_to_set_and_empty_is_the_default(owner, client_for, settings):
+    client = client_for(owner)
+    body = client.put(
+        "/api/ai/settings/limits", data={"daily_calls": 3, "mail_reads": 1}, content_type=JSON
+    ).json()
+    assert (body["limits"]["daily_calls"], body["limits"]["mail_reads"]) == (3, 1)
+    assert client.get("/api/ai").json()["limits"]["daily_calls"] == 3
+    body = client.put("/api/ai/settings/limits", data={}, content_type=JSON).json()
+    assert body["limits"]["daily_calls"] == settings.LLM_DAILY_CALLS_PER_USER
+    bad = client.put("/api/ai/settings/limits", data={"daily_calls": 0}, content_type=JSON)
+    assert bad.status_code == 422
+
+
+def test_judging_again_asks_the_new_model_only_after_confirming_the_count(
+    owner, company, gateway, client_for
+):
+    client = client_for(owner)
+    with tenant_context(owner.pk):
+        Profile.objects.create(soft={"judged_per_day": 5})
+    make_posting(company)
+    rank_and_judge(owner)
+    assert asked(gateway, "FitVerdict") == ["fit-judge"]
+    # Same model: nothing to judge again.
+    assert client.get("/api/ai/settings/rejudge").json()["postings"] == 0
+
+    patch_task(client, task="fit-judge", alias="candidate-haiku")
+    preview = client.get("/api/ai/settings/rejudge").json()
+    assert (preview["postings"], preview["alias"], preview["model"], preview["days"]) == (
+        1,
+        "candidate-haiku",
+        "claude-haiku-5-5",
+        1,
+    )
+    assert Decimal(preview["estimated_cost_usd"]) >= 0
+    # Nothing moves until the count is confirmed, and a count that no longer holds is refused.
+    rank_and_judge(owner)
+    assert asked(gateway, "FitVerdict") == ["fit-judge"]
+    wrong = client.post("/api/ai/settings/rejudge", data={"postings": 7}, content_type=JSON)
+    assert wrong.status_code == 409
+    done = client.post("/api/ai/settings/rejudge", data={"postings": 1}, content_type=JSON)
+    assert done.json() == {"queued": 1}
+    # Until it is judged again it keeps its score; then the new model gave it.
+    assert score_of(owner, company.postings.get()).score is not None
+    with tenant_context(owner.pk):
+        PostingScore.objects.update(judged_at=None)  # a new day's allowance
+    rank_and_judge(owner)
+    assert asked(gateway, "FitVerdict") == ["fit-judge", "candidate-haiku"]
+    assert client.get("/api/ai/settings/rejudge").json()["postings"] == 0
+
+
+def test_an_answer_recorded_before_aliases_were_is_reused_by_the_default_alias(
+    owner, company, gateway
+):
+    make_posting(company)
+    rank_and_judge(owner)
+    with tenant_context(owner.pk):
+        LlmCall.objects.update(alias="")
+        PostingScore.objects.update(prompt_version="", judged_at=None)
+    rank_and_judge(owner)
+    # Judged again, but the stored answer from the same alias was used: no new call.
+    assert asked(gateway, "FitVerdict") == ["fit-judge"]
+
+
+def info(spend, max_budget=20, **extra):
+    payload = {
+        "key": "sk-the-workers-own-key",
+        "info": {
+            "spend": spend,
+            "max_budget": max_budget,
+            "budget_reset_at": "2026-12-29T00:00:00Z",
+            "models": ["extractor", "fit-judge"],
+            **extra,
+        },
+    }
+    return httpx2.MockTransport(lambda request: httpx2.Response(200, json=payload))
+
+
+@pytest.fixture
+def gateway_configured(settings, monkeypatch):
+    settings.LLM_GATEWAY_URL = "http://litellm:4000/anthropic"
+    monkeypatch.setenv("LLM_GATEWAY_KEY", "sk-the-workers-own-key")
+
+
+def test_the_budget_is_read_from_the_gateway_and_the_key_is_never_kept(
+    gateway_configured, make_user, client_for
+):
+    seen = []
+
+    def answer(request):
+        seen.append((str(request.url), request.headers["authorization"]))
+        return info(4.5).handle_request(request)
+
+    assert budget.check(httpx2.MockTransport(answer)) == {"read": 1, "warned": 0}
+    # The gateway's own address, not the Anthropic route the app calls the model on.
+    assert seen == [("http://litellm:4000/key/info", "Bearer sk-the-workers-own-key")]
+    row = GatewayBudget.objects.get()
+    assert (row.spend_usd, row.max_budget_usd, row.aliases, row.error) == (
+        Decimal("4.5"),
+        Decimal("20"),
+        ["extractor", "fit-judge"],
+        "",
+    )
+    stored = str(list(GatewayBudget.objects.values()))
+    assert "sk-the-workers-own-key" not in stored
+    shown = client_for(make_user()).get("/api/ai").json()["budget"]
+    assert (Decimal(shown["spend_usd"]), Decimal(shown["max_budget_usd"])) == (Decimal("4.5"), 20)
+
+
+def test_owners_are_told_once_when_four_fifths_of_the_budget_are_spent(
+    gateway_configured, owner, make_user
+):
+    member = make_user()
+    assert budget.check(info(15.9))["warned"] == 0
+    assert budget.check(info(16.0))["warned"] == 1
+    assert budget.check(info(18.0))["warned"] == 0, "once per budget period"
+    with tenant_context(owner.pk):
+        (told,) = Notification.objects.filter(kind="gateway_budget")
+        assert told.link == "/operations/ai"
+    with tenant_context(member.pk):
+        assert not Notification.objects.filter(kind="gateway_budget").exists()
+
+
+def test_a_budget_that_cannot_be_read_says_why_and_keeps_the_last_reading(
+    gateway_configured, settings
+):
+    budget.check(info(3))
+    failing = httpx2.MockTransport(lambda request: httpx2.Response(401, json={}))
+    assert budget.check(failing) == {"read": 0, "warned": 0}
+    row = GatewayBudget.objects.get()
+    assert (row.error, row.spend_usd) == ("http_401", Decimal("3"))
+    settings.LLM_GATEWAY_URL = ""
+    budget.check(info(3))
+    assert GatewayBudget.objects.get().error == "no_gateway"

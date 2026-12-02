@@ -22,7 +22,7 @@ from apps.accounts.demo import demo_readable
 from apps.accounts.models import Role, User
 from apps.llm import usage
 from apps.llm.config import spec_for
-from apps.llm.models import CallOutcome, LlmCall
+from apps.llm.models import AiSettingChange, CallOutcome, GatewayBudget, LlmCall
 from apps.llm.rebuild import rebuild
 from apps.llm.registry import AI_TASKS
 from apps.profiles.models import Profile
@@ -76,11 +76,34 @@ class LimitsOut(Schema):
     judged_per_day: int | None
 
 
+class BudgetOut(Schema):
+    """The gateway key's spend against its budget: shared by everyone, since the key is."""
+
+    spend_usd: Decimal | None
+    max_budget_usd: Decimal | None
+    resets_at: datetime | None
+    checked_at: datetime
+    # Why the last check could not read it, machine-readable; empty when it did.
+    error: str
+
+
+class ChangeOut(Schema):
+    key: str
+    field: str
+    before: Any
+    after: Any
+    changed_at: datetime
+
+
 class AiOut(Schema):
     now: datetime
     last_day: TotalsOut
     limits: LimitsOut
     tasks: list[TaskOut]
+    # None until the worker has asked the gateway once.
+    budget: BudgetOut | None
+    # Whether the person may change the settings: the owner only.
+    can_configure: bool
 
 
 class DayOut(Schema):
@@ -96,6 +119,18 @@ class DayOut(Schema):
 class HistoryOut(Schema):
     task: str | None
     days: list[DayOut]
+    # The task's setting changes in the same days, to read the history beside them.
+    changes: list[ChangeOut]
+
+
+def change_out(change: AiSettingChange) -> ChangeOut:
+    return ChangeOut(
+        key=change.key,
+        field=change.field,
+        before=change.before,
+        after=change.after,
+        changed_at=change.changed_at,
+    )
 
 
 class CallOut(Schema):
@@ -235,6 +270,21 @@ def overview(request: HttpRequest) -> AiOut:
             judged_per_day=_judged_per_day(),
         ),
         tasks=[_task_out(name, now) for name in AI_TASKS],
+        budget=_budget(),
+        can_configure=is_owner(request),
+    )
+
+
+def _budget() -> BudgetOut | None:
+    row = GatewayBudget.objects.first()
+    if row is None:
+        return None
+    return BudgetOut(
+        spend_usd=row.spend_usd,
+        max_budget_usd=row.max_budget_usd,
+        resets_at=row.resets_at,
+        checked_at=row.checked_at,
+        error=row.error,
     )
 
 
@@ -247,9 +297,16 @@ def history(
 ) -> HistoryOut:
     """The person's calls a day at a time, in their own time zone, for one task or all."""
     known = _known(task)
+    listed = usage.history(known, days, timezone.now())
+    changes = AiSettingChange.objects.filter(
+        changed_at__date__gte=listed[0].day - timedelta(days=1)
+    ).order_by("changed_at")
+    if known:
+        changes = changes.filter(key=f"task:{known}")
     return HistoryOut(
         task=known,
-        days=[DayOut(**vars(day)) for day in usage.history(known, days, timezone.now())],
+        days=[DayOut(**vars(day)) for day in listed],
+        changes=[change_out(change) for change in changes],
     )
 
 

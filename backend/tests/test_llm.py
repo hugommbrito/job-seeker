@@ -383,6 +383,8 @@ def test_a_concurrent_duplicate_keeps_its_cost_and_the_first_answer(make_user, f
                 input_hash=_hash("The office is in Toronto."),
                 outcome=CallOutcome.OK,
                 response={"city": "First"},
+                # The other run asked for the same alias, as any run of this task does.
+                alias="extractor",
             )
         return ok("Second")
 

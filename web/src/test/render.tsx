@@ -9,6 +9,7 @@ import { LocationProbe } from "@/test/LocationProbe";
 
 export const MEMBER: User = { email: "person@example.test", role: "member" };
 export const GUEST: User = { email: "guest@example.test", role: "demo" };
+export const OWNER: User = { email: "owner@example.test", role: "owner" };
 
 /** Render a page as the signed-in `user`, at `path`, matched against `route`. */
 export function renderPage(

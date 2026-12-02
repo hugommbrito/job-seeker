@@ -65,7 +65,11 @@ describe("AiTaskPage", () => {
     serve({
       "GET /api/ai": () => json(200, overview({ tasks: [aiTask({ last_month: totals({ errors: { cyber: 2 } }) })] })),
       "GET /api/ai/history": () =>
-        json(200, { task: "fit-judge", days: [day("2026-12-01", { answered: 3, failed: 1, cost_usd: "0.05" }), day("2026-12-02")] }),
+        json(200, {
+          task: "fit-judge",
+          days: [day("2026-12-01", { answered: 3, failed: 1, cost_usd: "0.05" }), day("2026-12-02")],
+          changes: [],
+        }),
       "GET /api/ai/calls": () => json(200, { items: [CALL], next_before: null }),
       "GET /api/ai/calls/77": () =>
         json(200, {

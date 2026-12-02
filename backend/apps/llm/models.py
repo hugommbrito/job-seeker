@@ -11,7 +11,7 @@ from typing import ClassVar
 
 from django.db import models
 
-from apps.tenancy.models import TenantModel
+from apps.tenancy.models import CatalogModel, TenantModel
 
 
 class CallOutcome(models.TextChoices):
@@ -27,6 +27,8 @@ class CallOutcome(models.TextChoices):
     UNAVAILABLE = "unavailable", "No gateway configured"
     OVER_BUDGET = "over_budget", "Daily limit reached"
     DENIED = "denied", "Not available to this account"
+    # The owner paused the task: nothing was sent, and the work waits (project rule 8).
+    PAUSED = "paused", "Paused by the owner"
 
 
 # Outcomes that reached the model and were billed, which is what the daily limit counts.
@@ -47,6 +49,9 @@ class LlmCall(TenantModel):
     input_hash = models.CharField(max_length=64)
     # The model the gateway reports, which may be an alias.
     model = models.CharField(max_length=100, blank=True, default="")
+    # The gateway alias the call asked for. Empty on calls made before it was recorded, which
+    # all asked for their task's default alias.
+    alias = models.CharField(max_length=64, blank=True, default="", db_default="")
     outcome = models.CharField(max_length=16, choices=CallOutcome.choices)
     response = models.JSONField(null=True, blank=True)
     # A machine-readable reason for a failure (an HTTP status, a refusal category), never text
@@ -67,12 +72,100 @@ class LlmCall(TenantModel):
             ),
             # One stored answer per input: what makes a retried task free.
             models.UniqueConstraint(
-                fields=["user", "task", "entity_type", "entity_id", "prompt_version", "input_hash"],
+                fields=[
+                    "user",
+                    "task",
+                    "entity_type",
+                    "entity_id",
+                    "prompt_version",
+                    "input_hash",
+                    "alias",
+                ],
                 condition=models.Q(outcome="ok"),
-                name="llm_call_one_answer_per_input",
+                name="llm_call_one_answer_per_input_and_alias",
             ),
         ]
         indexes: ClassVar = [models.Index(fields=["user", "created_at"])]
 
     def __str__(self) -> str:
         return f"{self.task} call {self.pk} ({self.outcome})"
+
+
+# --- What the owner sets, what it was before, and what the gateway and the evaluation report.
+# Shared rows: one gateway, one set of model settings for the household. No user column: only
+# the owner may change them, and the change log says what changed, not who among one owner.
+
+
+class AiSetting(CatalogModel):
+    """A setting the owner changed in the app, over its default from the environment.
+
+    `task:<name>` holds a model task's alias, effort and pause; `limits` the daily limits. The
+    value is validated by its Pydantic shape when read (apps.llm.config): a row that does not
+    fit is ignored, with a log line, and the default holds.
+    """
+
+    key = models.CharField(max_length=64, unique=True)
+    value = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"ai setting {self.key}"
+
+
+class AiSettingChange(CatalogModel):
+    """One change of one setting: the audit trail, and the marks on a task's history."""
+
+    key = models.CharField(max_length=64)
+    field = models.CharField(max_length=32)
+    before = models.JSONField(null=True, blank=True)
+    after = models.JSONField(null=True, blank=True)
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes: ClassVar = [models.Index(fields=["key", "-changed_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.key}.{self.field} changed"
+
+
+class GatewayBudget(CatalogModel):
+    """What the gateway says of the worker's key: its spend against its budget, and the aliases
+    it may call. Read by the worker, which alone holds the key; one row, replaced each time."""
+
+    spend_usd = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
+    max_budget_usd = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    resets_at = models.DateTimeField(null=True, blank=True)
+    # The aliases the key may call; empty when the key may call every alias.
+    aliases = models.JSONField(default=list, blank=True)
+    checked_at = models.DateTimeField()
+    # Why the last check could not read the budget, machine-readable; empty when it did.
+    error = models.CharField(max_length=32, blank=True, default="")
+
+    def __str__(self) -> str:
+        return "gateway budget"
+
+
+class EvalOutcome(models.TextChoices):
+    MAY_REPLACE = "may_replace", "May replace the current model"
+    KEEP = "keep", "Keep the current model"
+
+
+class EvalResult(CatalogModel):
+    """The decision of an `eval_ranking` run for one task on one candidate alias. Numbers and
+    names only: nothing of a posting or of anyone's evidence."""
+
+    task = models.CharField(max_length=32)
+    alias = models.CharField(max_length=64)
+    decision = models.CharField(max_length=16, choices=EvalOutcome.choices)
+    # The measures whose drop could not be excluded, when the decision is to keep.
+    undecided = models.JSONField(default=list, blank=True)
+    max_drop = models.FloatField()
+    cases = models.PositiveIntegerField()
+    set_name = models.CharField(max_length=100, blank=True, default="")
+    ran_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes: ClassVar = [models.Index(fields=["task", "alias", "-ran_at"])]
+
+    def __str__(self) -> str:
+        return f"eval of {self.alias} for {self.task}: {self.decision}"

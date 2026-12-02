@@ -24,13 +24,12 @@ from datetime import timedelta
 from typing import cast
 
 import pydantic
-from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.accounts.models import Role, User
 from apps.llm import gateway as gateway_module
-from apps.llm.config import spec_for
+from apps.llm.config import Spec, daily_calls_per_user, spec_for
 from apps.llm.gateway import Gateway, GatewayRequest, GatewayResult
 from apps.llm.models import BILLED, CallOutcome, LlmCall
 from apps.llm.pricing import estimate
@@ -80,7 +79,7 @@ def _refusal(user_id: int) -> CallOutcome | None:
         return CallOutcome.DENIED
     since = timezone.now() - timedelta(days=1)
     recent = LlmCall.objects.filter(created_at__gte=since, outcome__in=BILLED).count()
-    if recent >= settings.LLM_DAILY_CALLS_PER_USER:
+    if recent >= daily_calls_per_user():
         return CallOutcome.OVER_BUDGET
     return None
 
@@ -90,6 +89,7 @@ def _store(
     entity: tuple[str, int],
     digest: str,
     result: GatewayResult,
+    alias: str,
 ) -> LlmCall:
     usage = result.usage
     call = LlmCall(
@@ -99,6 +99,7 @@ def _store(
         prompt_version=task.prompt_version,
         input_hash=digest,
         model=result.model,
+        alias=alias,
         outcome=result.outcome,
         response=result.output.model_dump(mode="json") if result.output is not None else None,
         error=result.error,
@@ -136,12 +137,18 @@ def _store(
             prompt_version=task.prompt_version,
             input_hash=digest,
             outcome=CallOutcome.OK,
+            alias=alias,
         )
     return call
 
 
 def ask(
-    task: ModelTask, content: str, *, model: str | None = None, gateway: Gateway | None = None
+    task: ModelTask,
+    content: str,
+    *,
+    model: str | None = None,
+    gateway: Gateway | None = None,
+    spec: Spec | None = None,
 ) -> GatewayResult:
     """One call to the gateway for ``task``: nothing is read, stored or counted here.
 
@@ -154,7 +161,7 @@ def ask(
     gateway = gateway or gateway_module.get_gateway()
     if gateway is None:
         return GatewayResult(CallOutcome.UNAVAILABLE, error="no_gateway")
-    spec = spec_for(task.name)
+    spec = spec or spec_for(task.name)
     return gateway.run(
         GatewayRequest(
             model=model or spec.alias,
@@ -182,8 +189,13 @@ def run_task[OutputT: pydantic.BaseModel](
     limit and the record of the call included, is the same."""
     digest = input_hash(task, content)
     output_type = cast(type[OutputT], task.output)
+    # Read once, so that what is asked and what is recorded agree if the owner changes it now.
+    spec = spec_for(task.name)
 
     with tenant_context(user_id):
+        # An answer to the same input from the same alias costs nothing to use again. One from
+        # another alias is not reused: after the owner changes a task's model, judging a posting
+        # again asks the new model.
         stored = LlmCall.objects.filter(
             task=task.name,
             entity_type=entity[0],
@@ -191,20 +203,23 @@ def run_task[OutputT: pydantic.BaseModel](
             prompt_version=task.prompt_version,
             input_hash=digest,
             outcome=CallOutcome.OK,
+            alias__in=spec.aliases_of_record,
         ).first()
         if stored is not None and stored.response is not None:
             return TaskResult(
                 CallOutcome.OK, output_type.model_validate(stored.response), stored.pk, reused=True
             )
-        refusal = _refusal(user_id)
+        refusal = CallOutcome.PAUSED if spec.paused else _refusal(user_id)
         if refusal is not None:
-            call = _store(task, entity, digest, GatewayResult(refusal, error=refusal.value))
+            call = _store(
+                task, entity, digest, GatewayResult(refusal, error=refusal.value), spec.alias
+            )
             return TaskResult(refusal, None, call.pk)
 
-    result = ask(task, content, gateway=gateway)
+    result = ask(task, content, gateway=gateway, spec=spec)
 
     with tenant_context(user_id):
-        call = _store(task, entity, digest, result)
+        call = _store(task, entity, digest, result, spec.alias)
     # The task, the outcome and the reason only: never the content or the answer.
     logger.info("llm call %s: %s %s %s", call.pk, task.name, call.outcome, call.error)
     output = output_type.model_validate(call.response) if call.outcome == CallOutcome.OK else None

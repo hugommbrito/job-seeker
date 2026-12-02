@@ -19,10 +19,10 @@ from datetime import date, timedelta
 from typing import Literal
 
 import pydantic
-from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.llm.config import mail_reads_per_day
 from apps.llm.gateway import Gateway
 from apps.llm.models import BILLED, CallOutcome, LlmCall
 from apps.llm.service import ModelTask, TaskResult, run_task
@@ -204,7 +204,12 @@ def waiting(user_id: int) -> list[int]:
         )
         | Q(
             reading__status=ReadingStatus.NOT_EVALUATED,
-            reading__not_evaluated__in=[CallOutcome.UNAVAILABLE, CallOutcome.OVER_BUDGET],
+            # Never sent: asked again however many times it waited.
+            reading__not_evaluated__in=[
+                CallOutcome.UNAVAILABLE,
+                CallOutcome.OVER_BUDGET,
+                CallOutcome.PAUSED,
+            ],
         )
     )
     return list(unread.order_by("-sent_at", "-pk").values_list("pk", flat=True)[:READS_PER_RUN])
@@ -263,7 +268,7 @@ def left_today() -> int:
     used = LlmCall.objects.filter(
         task=MAIL_CLASSIFICATION.name, created_at__gte=since, outcome__in=BILLED
     ).count()
-    return max(0, settings.MAIL_READS_PER_DAY - used)
+    return max(0, mail_reads_per_day() - used)
 
 
 def read_waiting(user_id: int) -> dict[str, int]:
@@ -281,8 +286,14 @@ def read_waiting(user_id: int) -> dict[str, int]:
         if status == ReadingStatus.NOT_EVALUATED:
             with tenant_context(user_id):
                 reason = MailReading.objects.get(message_id=message_id).not_evaluated
-            # No gateway or no allowance left: every other message would end the same way.
-            if reason in {CallOutcome.UNAVAILABLE, CallOutcome.OVER_BUDGET, CallOutcome.DENIED}:
+            # No gateway, no allowance left or paused: every other message would end the same
+            # way.
+            if reason in {
+                CallOutcome.UNAVAILABLE,
+                CallOutcome.OVER_BUDGET,
+                CallOutcome.DENIED,
+                CallOutcome.PAUSED,
+            }:
                 break
     return counts
 

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { errorMessage } from "@/api/applications";
 import { api, ApiError } from "@/api/client";
@@ -10,6 +10,11 @@ export type Totals = components["schemas"]["TotalsOut"];
 export type Day = components["schemas"]["DayOut"];
 export type AiCall = components["schemas"]["CallOut"];
 export type AiCallDetail = components["schemas"]["CallDetail"];
+export type AiSettings = components["schemas"]["SettingsOut"];
+export type TaskSetting = components["schemas"]["TaskSettingOut"];
+export type Change = components["schemas"]["ChangeOut"];
+export type Budget = components["schemas"]["BudgetOut"];
+export type Rejudge = components["schemas"]["RejudgeOut"];
 
 export const AI_KEY = ["ai"] as const;
 
@@ -33,12 +38,12 @@ export function useAiOverview() {
 export function useAiHistory(task: string, days = 30) {
   return useQuery({
     queryKey: [...AI_KEY, "history", task, days],
-    queryFn: async (): Promise<Day[]> => {
+    queryFn: async () => {
       const { data, error, response } = await api.GET("/api/ai/history", {
         params: { query: { task, days } },
       });
       if (!data) fail(response, error, "Could not load the history.");
-      return data.days;
+      return data;
     },
   });
 }
@@ -69,6 +74,78 @@ export function useAiCall(id: number | null) {
       });
       if (!data) fail(response, error, "Could not load the call.");
       return data;
+    },
+  });
+}
+
+/** The owner's settings for the model tasks. Asked only when the person may change them. */
+export function useAiSettings(enabled: boolean) {
+  return useQuery({
+    queryKey: [...AI_KEY, "settings"],
+    enabled,
+    queryFn: async (): Promise<AiSettings> => {
+      const { data, error, response } = await api.GET("/api/ai/settings");
+      if (!data) fail(response, error, "Could not load the model settings.");
+      return data;
+    },
+  });
+}
+
+function useRefreshAi() {
+  const queryClient = useQueryClient();
+  return () => void queryClient.invalidateQueries({ queryKey: AI_KEY });
+}
+
+/** Change a task's alias, effort or pause. An empty alias or effort is the default. */
+export function useChangeTask() {
+  const refresh = useRefreshAi();
+  return useMutation({
+    mutationFn: async (change: { task: string; alias?: string; effort?: string; paused?: boolean }) => {
+      const { data, error, response } = await api.PATCH("/api/ai/settings/tasks", { body: change });
+      if (!data) fail(response, error, "Could not save the change.");
+      return data;
+    },
+    onSuccess: refresh,
+  });
+}
+
+export function useChangeLimits() {
+  const refresh = useRefreshAi();
+  return useMutation({
+    mutationFn: async (limits: { daily_calls: number | null; mail_reads: number | null }) => {
+      const { data, error, response } = await api.PUT("/api/ai/settings/limits", { body: limits });
+      if (!data) fail(response, error, "Could not save the limits.");
+      return data;
+    },
+    onSuccess: refresh,
+  });
+}
+
+export function useRejudgePreview(enabled: boolean) {
+  return useQuery({
+    queryKey: [...AI_KEY, "rejudge"],
+    enabled,
+    queryFn: async (): Promise<Rejudge> => {
+      const { data, error, response } = await api.GET("/api/ai/settings/rejudge");
+      if (!data) fail(response, error, "Could not count the postings.");
+      return data;
+    },
+  });
+}
+
+export function useRejudge() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (postings: number) => {
+      const { data, error, response } = await api.POST("/api/ai/settings/rejudge", {
+        body: { postings },
+      });
+      if (!data) fail(response, error, "Could not put them back in line.");
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: AI_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["feed"] });
     },
   });
 }

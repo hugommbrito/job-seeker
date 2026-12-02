@@ -62,6 +62,7 @@ const IMPORT_ERRORS: Record<string, string> = {
   encrypted: "The file is protected by a password.",
   unavailable: "No model is set up on this server, so nothing was proposed.",
   over_budget: "Today's limit of model calls has been reached. Try again tomorrow.",
+  paused: "The owner has paused reading CVs. Try again once it is resumed.",
   denied: "This account cannot have documents read.",
   refused: "The model declined to read this document.",
   truncated: "The document was too long to read in one go.",

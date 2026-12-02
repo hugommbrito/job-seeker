@@ -26,6 +26,7 @@ import {
 const LETTER_OUTCOMES: Record<string, string> = {
   unavailable: "The model is not set up on this instance: write the letter here.",
   over_budget: "Today's model calls are used up: write the letter here, or try tomorrow.",
+  paused: "The owner has paused the writer: write the letter here, or try once it is resumed.",
   refused: "The model declined: write the letter here.",
   error: "The model could not be reached: write the letter here.",
   stalled: "The model did not answer in time: write the letter here.",

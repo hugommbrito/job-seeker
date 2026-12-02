@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { Day } from "@/api/ai";
+import type { Change, Day } from "@/api/ai";
 import { shortDay, usd } from "@/lib/ai";
 
 /** The three ways a call ends, in the dataviz palette's fixed order (index.css, --viz-*). */
@@ -51,6 +51,16 @@ interface Bar {
   parts: { key: string; label: string; color: string; value: number }[];
   total: number;
   text: string;
+  // A setting of the task changed that day: marked, to read the bars beside it.
+  changed?: boolean;
+}
+
+/** An instant as the day it fell on here, as the API names days ("2026-12-02"). */
+function localDay(instant: string): string {
+  const date = new Date(instant);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 /** Bars over days, one axis, a tooltip on each bar's hover or focus. */
@@ -90,6 +100,17 @@ function BarChart({ title, bars, format }: { title: string; bars: Bar[]; format:
           const drawn = bar.parts.filter((part) => part.value > 0);
           return (
             <g key={bar.day}>
+              {bar.changed && (
+                <line
+                  x1={x + barWidth / 2}
+                  x2={x + barWidth / 2}
+                  y1={TOP}
+                  y2={TOP + plotHeight}
+                  stroke="var(--muted-foreground)"
+                  strokeWidth={1}
+                  opacity={0.6}
+                />
+              )}
               {drawn.map((part, partIndex) => {
                 const bottom = y(base);
                 base += part.value;
@@ -137,6 +158,7 @@ function BarChart({ title, bars, format }: { title: string; bars: Bar[]; format:
           style={{ left: `${((LEFT + (hovered + 0.5) * band) / WIDTH) * 100}%` }}
         >
           <div className="font-medium">{shortDay(shown.day)}</div>
+          {shown.changed && <div className="text-muted-foreground">Settings changed this day</div>}
           {shown.parts.map((part) => (
             <div key={part.key} className="flex items-center gap-1.5">
               <LineKey color={part.color} />
@@ -151,7 +173,8 @@ function BarChart({ title, bars, format }: { title: string; bars: Bar[]; format:
 }
 
 /** Calls a day by how they ended, and what each day cost: two charts, never two scales on one. */
-export function DailyCharts({ days }: { days: Day[] }) {
+export function DailyCharts({ days, changes = [] }: { days: Day[]; changes?: Change[] }) {
+  const changed = new Set(changes.map((change) => localDay(change.changed_at)));
   const calls: Bar[] = days.map((day) => {
     const parts = SERIES.map((series) => ({ ...series, value: day[series.key as SeriesKey] }));
     return {
@@ -159,6 +182,7 @@ export function DailyCharts({ days }: { days: Day[] }) {
       parts,
       total: parts.reduce((sum, part) => sum + part.value, 0),
       text: parts.map((part) => `${part.value} ${part.label.toLowerCase()}`).join(", "),
+      changed: changed.has(day.day),
     };
   });
   const costs: Bar[] = days.map((day) => {
@@ -168,6 +192,7 @@ export function DailyCharts({ days }: { days: Day[] }) {
       parts: [{ key: "cost", label: "Cost", color: "var(--viz-answered)", value }],
       total: value,
       text: usd(value),
+      changed: changed.has(day.day),
     };
   });
 
@@ -197,6 +222,7 @@ export function DailyCharts({ days }: { days: Day[] }) {
                 </th>
               ))}
               <th className="py-1 text-right font-normal">Cost</th>
+              <th className="py-1 text-right font-normal">Settings</th>
             </tr>
           </thead>
           <tbody>
@@ -209,6 +235,7 @@ export function DailyCharts({ days }: { days: Day[] }) {
                   </td>
                 ))}
                 <td className="py-1 text-right">{usd(day.cost_usd)}</td>
+                <td className="py-1 text-right">{changed.has(day.day) ? "changed" : ""}</td>
               </tr>
             ))}
           </tbody>
