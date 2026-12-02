@@ -472,6 +472,21 @@ def test_an_empty_set_says_so(tmp_path):
         call_command("eval_ranking", set=str(empty), stdout=io.StringIO())
 
 
+def test_a_trial_takes_cases_from_each_stratum_judged_first():
+    from apps.ranking.management.commands.eval_ranking import trial_cases
+
+    frozen = FrozenSet.model_validate_json(
+        (SETS / "ranking" / "synthetic-v1.json").read_text()
+    ).cases
+    # In posting order the set could open with ruled-out cases only: a trial of no calls.
+    ruled_out_first = sorted(frozen, key=lambda case: case.stratum != "ruled_out")
+    picked = trial_cases(ruled_out_first, 3)
+    assert [case.stratum for case in picked] == ["judged", "not_judged", "ruled_out"]
+    assert len(trial_cases(ruled_out_first, 100)) == len(frozen)
+    only_ruled_out = [case for case in frozen if case.stratum == "ruled_out"]
+    assert len(trial_cases(only_ruled_out, 3)) == 3
+
+
 # --- The reading on its own
 
 READING = SETS / "extraction" / "synthetic-v1.json"

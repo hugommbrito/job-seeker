@@ -913,8 +913,10 @@ it would send.
    docker exec -i $(docker ps -qf name=worker-) entrypoint manage eval_ranking --set - --run --json < ~/labels-v1.json > ~/run-v1.json
    ```
 
-   The three-case trial prints the cost of three cases; the full run is that, times the cases
-   over three, times three repeats. The kept file has numbers and ids only.
+   The trial takes its cases from each stratum in turn, judged first, since a case a filter
+   rules out makes no call. It prints its calls and their cost: the full run costs at most that
+   cost per call times the "at most N model call(s)" the plan printed. The kept file has numbers
+   and ids only.
 
 **Comparing a cheaper model** needs an alias for it, and an alias needs three things
 (section 7.3): an entry in `infra/litellm/config.yaml`, the provider's key in the gateway's own

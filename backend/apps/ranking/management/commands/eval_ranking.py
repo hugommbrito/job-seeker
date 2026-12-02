@@ -155,6 +155,23 @@ def record_decisions(
             )
 
 
+# A trial takes its cases from these in turn. Ruled out last: a filter decides those with no
+# model call, so a trial of them alone costs nothing and says nothing about the cost.
+TRIAL_ORDER = (Stratum.JUDGED, Stratum.NOT_JUDGED, Stratum.RULED_OUT)
+
+
+def trial_cases(cases: list[Any], limit: int) -> list[Any]:
+    """`limit` cases taken in turn from each stratum. The set is in posting order, so its first
+    cases can all come from one stratum, and three ruled-out cases made a trial of no calls."""
+    queues = [[case for case in cases if case.stratum == stratum] for stratum in TRIAL_ORDER]
+    chosen: list[Any] = []
+    while len(chosen) < limit and any(queues):
+        for queue in queues:
+            if queue and len(chosen) < limit:
+                chosen.append(queue.pop(0))
+    return chosen
+
+
 class Command(BaseCommand):
     help = "Measure the ranking against a frozen set of labels. Sends nothing without --run."
 
@@ -164,7 +181,11 @@ class Command(BaseCommand):
         parser.add_argument("--repeats", type=int, default=3)
         parser.add_argument("--k", type=int, default=10, help="How many count as the top.")
         parser.add_argument("--max-drop", type=float, help="Fixed before the run; see above.")
-        parser.add_argument("--limit", type=int, help="The first N cases only: a trial run.")
+        parser.add_argument(
+            "--limit",
+            type=int,
+            help="N cases only, taken in turn from each stratum, judged first: a trial run.",
+        )
         parser.add_argument("--workers", type=int, default=4, help="Calls in flight at once.")
         parser.add_argument("--draws", type=int, default=2000, help="Bootstrap resamples.")
         parser.add_argument("--seed", type=int, default=0)
@@ -173,7 +194,7 @@ class Command(BaseCommand):
 
     def handle(self, *args: Any, **options: Any) -> None:
         frozen = self._read(options["set"])
-        cases = frozen.cases[: options["limit"]] if options["limit"] else frozen.cases
+        cases = trial_cases(frozen.cases, options["limit"]) if options["limit"] else frozen.cases
         variants = [Variant(BASELINE), *map(parse_variant, options["variant"])]
         if len({variant.name for variant in variants}) != len(variants):
             raise CommandError("Two variants share a name.")
