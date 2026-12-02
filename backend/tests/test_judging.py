@@ -342,10 +342,13 @@ def test_the_score_is_the_weighted_average_of_what_is_known():
         verdicts=verdicts("met", "missing", seniority="match"),
     )
     scored = scoring.score(given)
-    # Coverage 0.5 at weight 60 and seniority 1 at weight 20; the other two had nothing to go on.
+    # Coverage 0.5 at weight 60 and seniority 1 at weight 20; the other two had nothing to go on,
+    # nor had the company's focus, which a stored set of weights that lacks it reads at its
+    # default, and which is nothing at normal focus.
     assert scored.score == pytest.approx((0.5 * 60 + 1.0 * 20) / 80 * 100)
     assert scored.components == {
         "mustHaveCoverage": 0.5, "seniorityFit": 1.0, "stackOverlap": None, "domainMatch": None,
+        "companyFocus": None,
     }  # fmt: skip
     assert scored.breakdown == {"mustHaveCoverage": 37.5, "seniorityFit": 25.0}
     assert sum(scored.breakdown.values()) == pytest.approx(scored.score, abs=0.02)
@@ -357,6 +360,34 @@ def test_the_score_is_the_weighted_average_of_what_is_known():
     assert set(everything.components) == set(COMPONENTS)
     assert sum(everything.breakdown.values()) == pytest.approx(everything.score, abs=0.05)
     assert scoring.score(context(soft=SoftSettings(weights={"mustHaveCoverage": 1}))).score == 0
+
+
+def test_more_focus_on_a_company_lifts_its_score_and_less_lowers_it():
+    def scored(focus):
+        return scoring.score(
+            context(
+                soft=SoftSettings(weights={"mustHaveCoverage": 40, "companyFocus": 10}),
+                extraction=requirements("must", "must"),
+                verdicts=verdicts("met", "missing"),
+                focus=focus,
+            )
+        )
+
+    # Normal is no lean either way: the component has nothing, and the score is coverage alone.
+    assert scored("normal").score == 50.0
+    assert scored("normal").components["companyFocus"] is None
+    assert scored("more").score == pytest.approx((0.5 * 40 + 1.0 * 10) / 50 * 100)
+    assert scored("less").score == pytest.approx((0.5 * 40) / 50 * 100)
+    assert scored("less").breakdown == {"mustHaveCoverage": 40.0, "companyFocus": 0.0}
+
+
+def test_a_stored_set_of_weights_from_before_the_focus_reads_it_at_its_default():
+    from apps.profiles.settings import ADDED_LATER
+
+    old = SoftSettings.model_validate({"weights": {"mustHaveCoverage": 30}})
+    assert old.weights == {"mustHaveCoverage": 30, **ADDED_LATER}
+    # One the person saved with a weight of their own keeps it, zero included.
+    assert SoftSettings(weights={"companyFocus": 0}).weights == {"companyFocus": 0}
 
 
 def test_a_weight_the_scorer_does_not_know_is_an_error():

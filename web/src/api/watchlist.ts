@@ -74,6 +74,28 @@ export function useAddCompany() {
   });
 }
 
+export type Focus = Watch["focus"];
+export type WatchChange = { focus?: Focus; tags?: string[]; note?: string };
+
+/** Change how closely a company is followed, its own tags or its note. Scores and the feed
+ * depend on the first two, so both are asked for again. */
+export function useChangeWatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: number; change: WatchChange }): Promise<void> => {
+      const { error, response } = await api.PATCH("/api/watchlist/{watch_id}", {
+        params: { path: { watch_id: input.id } },
+        body: input.change,
+      });
+      if (!response.ok) fail(response, error, "Could not save the change.");
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: WATCHLIST_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["feed"] });
+    },
+  });
+}
+
 export function useUnfollow() {
   const refresh = useRefresh();
   return useMutation({

@@ -3463,6 +3463,15 @@
         "title": "FeedbackIn",
         "type": "object"
       },
+      "Focus": {
+        "enum": [
+          "more",
+          "normal",
+          "less"
+        ],
+        "title": "Focus",
+        "type": "string"
+      },
       "HardFilters": {
         "additionalProperties": false,
         "description": "What eliminates a posting outright. An empty list means \"any\"; nothing is assumed.",
@@ -6852,6 +6861,14 @@
         "title": "WatchIn",
         "type": "object"
       },
+      "WatchOrigin": {
+        "enum": [
+          "manual",
+          "auto"
+        ],
+        "title": "WatchOrigin",
+        "type": "string"
+      },
       "WatchOut": {
         "properties": {
           "company": {
@@ -6861,6 +6878,9 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "focus": {
+            "$ref": "#/components/schemas/Focus"
           },
           "id": {
             "title": "Id",
@@ -6895,12 +6915,38 @@
           "open_postings": {
             "title": "Open Postings",
             "type": "integer"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/WatchOrigin"
+          },
+          "suggested_quote": {
+            "title": "Suggested Quote",
+            "type": "string"
+          },
+          "suggested_tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Tags",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
           }
         },
         "required": [
           "id",
           "company",
           "note",
+          "origin",
+          "focus",
+          "tags",
+          "suggested_tags",
+          "suggested_quote",
           "open_postings",
           "last_read_at",
           "last_read_outcome",
@@ -6911,15 +6957,47 @@
       },
       "WatchPatch": {
         "properties": {
+          "focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Focus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "note": {
-            "maxLength": 300,
-            "title": "Note",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 30,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9 &+./-]*$",
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
           }
         },
-        "required": [
-          "note"
-        ],
         "title": "WatchPatch",
         "type": "object"
       },
@@ -11591,6 +11669,7 @@
         ]
       },
       "patch": {
+        "description": "Change the note, the focus or the tags. A judged posting of the company has its score\nmade again at once: focus and tags count in it, and neither needs the model.",
         "operationId": "apps_profiles_watchlist_annotate",
         "parameters": [
           {

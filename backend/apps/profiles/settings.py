@@ -140,6 +140,7 @@ COMPONENTS = (
     "ghostRisk",
     "commuteDistance",
     "officeTransit",
+    "companyFocus",
 )
 
 Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
@@ -163,7 +164,14 @@ def _default_weights() -> dict[str, float]:
         "ghostRisk": 5,
         "commuteDistance": 6,
         "officeTransit": 4,
+        **ADDED_LATER,
     }
+
+
+# Components that came after people could save their weights, with the weight a stored set
+# that lacks them reads as. Read as zero, a new component would be off for everyone who had
+# ever pressed save, and nothing would say so.
+ADDED_LATER: dict[str, float] = {"companyFocus": 10}
 
 
 class SoftSettings(Strict):
@@ -194,7 +202,7 @@ class SoftSettings(Strict):
             raise ValueError(
                 f"unknown components: {', '.join(unknown)}. Known: {', '.join(COMPONENTS)}"
             )
-        return weights
+        return {**ADDED_LATER, **weights}
 
 
 class TrackFilters(Strict):

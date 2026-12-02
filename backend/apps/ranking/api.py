@@ -36,7 +36,7 @@ from apps.postings.models import JobPosting
 from apps.profiles.models import Profile
 from apps.profiles.settings import SoftSettings
 from apps.ranking.extraction import PROMPT_VERSION as EXTRACTION_VERSION
-from apps.ranking.judging import OFFICE_UNKNOWN, QUEUE_ORDER, back_in_play, queue
+from apps.ranking.judging import OFFICE_UNKNOWN, back_in_play, in_queue_order, queue
 from apps.ranking.models import (
     HiddenCompany,
     NeedsReview,
@@ -209,7 +209,7 @@ def _view(view: str) -> QuerySet[PostingScore]:
     scores = scores.filter(eliminated=False, application__isnull=True)
     if view == "waiting":
         # The queue's own order, so that the numbers in line read down the list.
-        return scores.exclude(stage=ScoreStage.JUDGED).order_by(*QUEUE_ORDER)
+        return in_queue_order(scores.exclude(stage=ScoreStage.JUDGED))
     return scores.filter(stage=ScoreStage.JUDGED).order_by(F("score").desc(nulls_last=True), "-id")
 
 

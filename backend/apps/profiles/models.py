@@ -123,10 +123,28 @@ class SearchMatch(TenantModel):
         return f"match {self.pk} of search {self.saved_search_id}"
 
 
+# What a person's own tag on a company may be: a sector, a word or two. Capitals are accepted
+# and stored in lower case: the pattern is checked before the lowering.
+TAG_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9 &+./-]*$"
+MAX_TAGS = 5
+
+
+class WatchOrigin(models.TextChoices):
+    MANUAL = "manual", "Added by the person"
+    AUTO = "auto", "Followed because a saved search found it"
+
+
+class Focus(models.TextChoices):
+    MORE = "more", "More"
+    NORMAL = "normal", "Normal"
+    LESS = "less", "Less"
+
+
 class Watch(TenantModel):
     """A company the person follows. Its board's postings reach their feed.
 
-    The company is shared; that this person follows it is theirs alone.
+    The company is shared; that this person follows it, how closely, and how they tag it, are
+    theirs alone.
     """
 
     company = models.ForeignKey(
@@ -134,6 +152,25 @@ class Watch(TenantModel):
     )
     # Why they follow it, in their own words.
     note = models.CharField(max_length=300, blank=True, default="")
+    origin = models.CharField(
+        max_length=8, choices=WatchOrigin.choices, default=WatchOrigin.MANUAL, db_default="manual"
+    )
+    # More: its postings are judged first and the score leans toward it. Less: the opposite.
+    focus = models.CharField(
+        max_length=8, choices=Focus.choices, default=Focus.NORMAL, db_default="normal"
+    )
+    # The person's own sector tags, which count for the domain match with the catalog's.
+    tags = models.JSONField(
+        default=list, blank=True, db_default=models.Value([], models.JSONField())
+    )
+    # What the model proposed, waiting for the person, with the words it rested on. Never
+    # counted until accepted (project rule 4).
+    suggested_tags = models.JSONField(
+        default=list, blank=True, db_default=models.Value([], models.JSONField())
+    )
+    suggested_quote = models.CharField(max_length=300, blank=True, default="", db_default="")
+    # When the model was last asked about this company, whatever it answered.
+    tags_asked_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

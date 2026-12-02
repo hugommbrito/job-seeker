@@ -1,7 +1,9 @@
 import { type FormEvent, useState } from "react";
 
 import {
+  type Focus,
   useAddCompany,
+  useChangeWatch,
   useCompanySearch,
   useFollow,
   useUnfollow,
@@ -15,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatInstant } from "@/lib/dates";
+import { splitList } from "@/lib/lists";
 
 /** How the company's board is doing, in a few words. */
 function boardState(watch: Watch): string {
@@ -28,10 +31,208 @@ function boardState(watch: Watch): string {
   return `The last reading failed (${when}). Check the board's address.`;
 }
 
-function Following() {
+const FOCUS: { value: Focus; label: string }[] = [
+  { value: "less", label: "Less" },
+  { value: "normal", label: "Normal" },
+  { value: "more", label: "More" },
+];
+
+/** Every tag a company carries for this person: their own first, then the catalog's. */
+function tagsOf(watch: Watch): string[] {
+  return [...new Set([...watch.tags, ...watch.company.tags.map((tag) => tag.toLowerCase())])];
+}
+
+const NO_TAGS = "\u0000none";
+
+function FocusControl({ watch }: { watch: Watch }) {
+  const change = useChangeWatch();
+  return (
+    <div role="group" aria-label={`Focus on ${watch.company.name}`} className="flex gap-1">
+      {FOCUS.map((option) => (
+        <Button
+          key={option.value}
+          size="sm"
+          variant={watch.focus === option.value ? "default" : "outline"}
+          aria-pressed={watch.focus === option.value}
+          disabled={change.isPending}
+          onClick={() => change.mutate({ id: watch.id, change: { focus: option.value } })}
+        >
+          {option.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** The person's own tags, edited as a list separated by commas. */
+function TagEditor({ watch, onDone }: { watch: Watch; onDone: () => void }) {
+  const change = useChangeWatch();
+  const [text, setText] = useState(watch.tags.join(", "));
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    change.mutate({ id: watch.id, change: { tags: splitList(text) } }, { onSuccess: onDone });
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
+      <Label htmlFor={`tags-${watch.id}`} className="sr-only">
+        Tags for {watch.company.name}
+      </Label>
+      <Input
+        id={`tags-${watch.id}`}
+        className="h-8 max-w-xs"
+        placeholder="fintech, payments"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <Button type="submit" size="sm" disabled={change.isPending}>
+        Save tags
+      </Button>
+      <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+        Cancel
+      </Button>
+      {change.isError && (
+        <p role="alert" className="w-full text-destructive">
+          {change.error.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** What the model proposed, with the words it rested on. Nothing counts until accepted. */
+function Suggestion({ watch }: { watch: Watch }) {
+  const change = useChangeWatch();
+  if (watch.suggested_tags.length === 0) return null;
+  const accepted = [...new Set([...watch.tags, ...watch.suggested_tags])];
+  return (
+    <div className="flex flex-col gap-1 rounded-md bg-muted p-2 text-xs">
+      <span>
+        Suggested tags: <span className="font-medium">{watch.suggested_tags.join(", ")}</span>
+      </span>
+      {/* The posting's own words: text, never markup. */}
+      {watch.suggested_quote && (
+        <span className="text-muted-foreground">From its postings: “{watch.suggested_quote}”</span>
+      )}
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={change.isPending}
+          onClick={() => change.mutate({ id: watch.id, change: { tags: accepted } })}
+        >
+          Accept
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={change.isPending}
+          onClick={() => change.mutate({ id: watch.id, change: { tags: watch.tags } })}
+        >
+          Not these
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function WatchRow({ watch }: { watch: Watch }) {
   const canWrite = useCanWrite();
-  const watchlist = useWatchlist();
   const unfollow = useUnfollow();
+  const [editing, setEditing] = useState(false);
+  const own = new Set(watch.tags);
+
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border p-2">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-medium">
+            {watch.company.name}{" "}
+            {tagsOf(watch).map((tag) => (
+              <Badge key={tag} variant={own.has(tag) ? "secondary" : "outline"} className="ml-1">
+                {tag}
+              </Badge>
+            ))}
+          </span>
+          <span className="text-muted-foreground">{boardState(watch)}</span>
+          {watch.note && <span className="text-xs text-muted-foreground">{watch.note}</span>}
+        </div>
+        {canWrite && (
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`Stop following ${watch.company.name}`}
+            onClick={() => unfollow.mutate(watch.id)}
+          >
+            Unfollow
+          </Button>
+        )}
+      </div>
+      {canWrite && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <FocusControl watch={watch} />
+            {!editing && (
+              <Button size="sm" variant="link" className="px-0" onClick={() => setEditing(true)}>
+                {watch.tags.length ? "Edit tags" : "Add tags"}
+              </Button>
+            )}
+          </div>
+          {editing && <TagEditor watch={watch} onDone={() => setEditing(false)} />}
+          <Suggestion watch={watch} />
+        </>
+      )}
+    </li>
+  );
+}
+
+function WatchList({ watches, empty }: { watches: Watch[]; empty: string }) {
+  if (watches.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
+  return (
+    <ul className="flex flex-col gap-2 text-sm">
+      {watches.map((watch) => (
+        <WatchRow key={watch.id} watch={watch} />
+      ))}
+    </ul>
+  );
+}
+
+/** One tag to narrow both lists to, or none. */
+function TagFilter({
+  tags,
+  chosen,
+  onChoose,
+}: {
+  tags: string[];
+  chosen: string | null;
+  onChoose: (tag: string | null) => void;
+}) {
+  const options: { value: string | null; label: string }[] = [
+    { value: null, label: "All" },
+    ...tags.map((tag) => ({ value: tag, label: tag })),
+    { value: NO_TAGS, label: "No tags" },
+  ];
+  return (
+    <div role="group" aria-label="Show companies tagged" className="flex flex-wrap gap-1">
+      {options.map((option) => (
+        <Button
+          key={option.label}
+          size="sm"
+          variant={chosen === option.value ? "default" : "outline"}
+          aria-pressed={chosen === option.value}
+          onClick={() => onChoose(option.value)}
+        >
+          {option.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function Following() {
+  const watchlist = useWatchlist();
+  const [tag, setTag] = useState<string | null>(null);
 
   if (watchlist.isError) {
     return (
@@ -40,38 +241,38 @@ function Following() {
       </p>
     );
   }
-  if (watchlist.isSuccess && watchlist.data.length === 0) {
-    return <p className="text-sm text-muted-foreground">You follow no company yet.</p>;
-  }
+  if (!watchlist.data) return null;
+  const all = watchlist.data;
+  const tags = [...new Set(all.flatMap(tagsOf))].sort();
+  const shown = all.filter((watch) =>
+    tag === null ? true : tag === NO_TAGS ? tagsOf(watch).length === 0 : tagsOf(watch).includes(tag),
+  );
+  const manual = shown.filter((watch) => watch.origin === "manual");
+  const auto = shown.filter((watch) => watch.origin === "auto");
+
   return (
-    <ul className="flex flex-col gap-2 text-sm">
-      {watchlist.data?.map((watch) => (
-        <li key={watch.id} className="flex items-start justify-between gap-2 rounded-lg border p-2">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="font-medium">
-              {watch.company.name}{" "}
-              {watch.company.tags.map((tag) => (
-                <Badge key={tag} variant="secondary" className="ml-1">
-                  {tag}
-                </Badge>
-              ))}
-            </span>
-            <span className="text-muted-foreground">{boardState(watch)}</span>
-            {watch.note && <span className="text-xs text-muted-foreground">{watch.note}</span>}
-          </div>
-          {canWrite && (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={`Stop following ${watch.company.name}`}
-              onClick={() => unfollow.mutate(watch.id)}
-            >
-              Unfollow
-            </Button>
-          )}
-        </li>
-      ))}
-    </ul>
+    <>
+      {all.length > 0 && <TagFilter tags={tags} chosen={tag} onChoose={setTag} />}
+      <Card>
+        <CardHeader>
+          <CardTitle>Added by you ({manual.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <WatchList
+            watches={manual}
+            empty={all.length === 0 ? "You follow no company yet." : "None here."}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Added automatically ({auto.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <WatchList watches={auto} empty="No company was followed automatically." />
+        </CardContent>
+      </Card>
+    </>
   );
 }
 
@@ -186,16 +387,11 @@ export function CompaniesPage() {
       <h1 className="font-heading text-lg font-semibold">Companies</h1>
       <p className="text-sm text-muted-foreground">
         Postings from the companies you follow reach your feed as their boards are read, every
-        few hours.
+        few hours. More focus puts a company's postings first in line to be judged and leans
+        their score toward it; less does the opposite. Your own tags count, with the catalog's,
+        toward the fields you prefer in Settings → Ranking.
       </p>
-      <Card>
-        <CardHeader>
-          <CardTitle>Following</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Following />
-        </CardContent>
-      </Card>
+      <Following />
       {canWrite ? (
         <>
           <Card>

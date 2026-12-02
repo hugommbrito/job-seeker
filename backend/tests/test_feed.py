@@ -120,6 +120,61 @@ def test_the_waiting_list_numbers_each_posting_in_line_and_counts_the_snippets_a
     assert _feed(client, "ruled_out")["queued"] == 2
 
 
+def test_focus_puts_a_companys_postings_first_or_last_in_line(client, person, company, gateway):
+    with tenant_context(person.pk):
+        Profile.objects.create(soft={"judged_per_day": 0})
+    other = Company.objects.create(name="Second Corp", ats_type="lever", ats_slug="second")
+    with tenant_context(person.pk):
+        Watch.objects.create(company=other)
+    mine = make_posting(company)
+    theirs = make_posting(other, text=TEXT + "\nTwo.")
+    rank_and_judge(person)
+
+    def line():
+        return [item["posting"]["id"] for item in _feed(client, "waiting")["items"]]
+
+    with tenant_context(person.pk):
+        watch = Watch.objects.get(company=other)
+    focus = f"/api/watchlist/{watch.pk}"
+    client.patch(focus, data={"focus": "more"}, content_type=JSON)
+    assert line() == [theirs.pk, mine.pk]
+    client.patch(focus, data={"focus": "less"}, content_type=JSON)
+    assert line() == [mine.pk, theirs.pk]
+    with tenant_context(person.pk):
+        assert [score.posting_id for score in judging.queue()] == [mine.pk, theirs.pk]
+
+
+def test_focus_and_own_tags_change_a_judged_score_at_once_and_ask_nothing(
+    client, person, company, gateway
+):
+    with tenant_context(person.pk):
+        Profile.objects.create(soft={"preferred_domains": ["payments"]})
+    make_posting(company)
+    rank_and_judge(person)
+    (before,) = _feed(client)["items"]
+    # The catalog says fintech, which is not a field the person named.
+    assert before["components"]["domainMatch"] == 0.0
+    calls = LlmCall.objects.count
+
+    with tenant_context(person.pk):
+        watch = Watch.objects.get(company=company)
+        asked = calls()
+    url = f"/api/watchlist/{watch.pk}"
+    saved = client.patch(url, data={"tags": ["Payments", "payments"]}, content_type=JSON).json()
+    assert saved["tags"] == ["payments"]
+    (tagged,) = _feed(client)["items"]
+    assert tagged["components"]["domainMatch"] == 1.0
+    assert tagged["score"] > before["score"]
+
+    client.patch(url, data={"focus": "more"}, content_type=JSON)
+    (leaning,) = _feed(client)["items"]
+    assert leaning["components"]["companyFocus"] == 1.0
+    assert leaning["score"] > tagged["score"]
+    assert sum(leaning["breakdown"].values()) == pytest.approx(leaning["score"], abs=0.05)
+    with tenant_context(person.pk):
+        assert calls() == asked, "a change of focus or tags asks the model nothing"
+
+
 def test_a_closed_posting_leaves_the_feed(client, person, company, gateway):
     posting = make_posting(company)
     rank_and_judge(person)

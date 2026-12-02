@@ -1,4 +1,4 @@
-"""The score: eleven components, each a number between 0 and 1 or nothing, and their weighted
+"""The score: twelve components, each a number between 0 and 1 or nothing, and their weighted
 sum. Computed here, in code, from the profile's weights. The model never produces a score
 (project rule 4): it gives verdicts, and this turns them into a number that can be explained.
 
@@ -73,6 +73,8 @@ class Context:
     stops: StopIndex | None = None
     ai_screening: str = "unknown"
     existing_vacancy: str = "unknown"
+    # How closely the person follows the posting's company: more, normal or less.
+    focus: str = "normal"
 
 
 def _coverage(context: Context, importance: str) -> float | None:
@@ -219,6 +221,11 @@ def office_transit_component(context: Context) -> float | None:
     return _commute(context, raw)
 
 
+def company_focus(context: Context) -> float | None:
+    """The person's own lean toward the company. Normal is no lean: nothing, not a half."""
+    return {"more": 1.0, "less": 0.0}.get(context.focus)
+
+
 SCORE_COMPONENTS: dict[str, Callable[[Context], float | None]] = {
     "mustHaveCoverage": must_have_coverage,
     "niceToHaveCoverage": nice_to_have_coverage,
@@ -231,6 +238,7 @@ SCORE_COMPONENTS: dict[str, Callable[[Context], float | None]] = {
     "ghostRisk": ghost_risk,
     "commuteDistance": commute_distance_component,
     "officeTransit": office_transit_component,
+    "companyFocus": company_focus,
 }
 assert set(SCORE_COMPONENTS) == set(COMPONENTS), "the scorer and the profile shape disagree"
 

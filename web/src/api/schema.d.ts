@@ -1590,7 +1590,11 @@ export interface paths {
         delete: operations["apps_profiles_watchlist_unfollow"];
         options?: never;
         head?: never;
-        /** Annotate */
+        /**
+         * Annotate
+         * @description Change the note, the focus or the tags. A judged posting of the company has its score
+         *     made again at once: focus and tags count in it, and neither needs the model.
+         */
         patch: operations["apps_profiles_watchlist_annotate"];
         trace?: never;
     };
@@ -2806,6 +2810,11 @@ export interface components {
             note: string;
         };
         /**
+         * Focus
+         * @enum {string}
+         */
+        Focus: "more" | "normal" | "less";
+        /**
          * HardFilters
          * @description What eliminates a posting outright. An empty list means "any"; nothing is assumed.
          */
@@ -4003,6 +4012,11 @@ export interface components {
              */
             note: string;
         };
+        /**
+         * WatchOrigin
+         * @enum {string}
+         */
+        WatchOrigin: "manual" | "auto";
         /** WatchOut */
         WatchOut: {
             company: components["schemas"]["CompanyOut"];
@@ -4011,6 +4025,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            focus: components["schemas"]["Focus"];
             /** Id */
             id: number;
             /** Last Read At */
@@ -4020,11 +4035,21 @@ export interface components {
             note: string;
             /** Open Postings */
             open_postings: number;
+            origin: components["schemas"]["WatchOrigin"];
+            /** Suggested Quote */
+            suggested_quote: string;
+            /** Suggested Tags */
+            suggested_tags: string[];
+            /** Tags */
+            tags: string[];
         };
         /** WatchPatch */
         WatchPatch: {
+            focus?: components["schemas"]["Focus"] | null;
             /** Note */
-            note: string;
+            note?: string | null;
+            /** Tags */
+            tags?: string[] | null;
         };
         /** WebPushOut */
         WebPushOut: {

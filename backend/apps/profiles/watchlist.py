@@ -14,19 +14,25 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
+import pydantic
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
-from ninja import Query, Router, Schema, Status
+from ninja import Field, Query, Router, Schema, Status
 from ninja.errors import HttpError
 from pydantic import StringConstraints
 
 from apps.accounts.demo import demo_denied, demo_readable
 from apps.applications.api import WebUrl
 from apps.companies.models import AtsType, Company
-from apps.profiles.models import Watch
+from apps.profiles.models import MAX_TAGS, TAG_PATTERN, Focus, Watch, WatchOrigin
+from apps.ranking.judging import rescore_judged
+from apps.ranking.models import PostingScore
+from apps.ranking.pipeline import load_person
 from apps.sources.detect import board_from_url, is_refused_site
 from apps.sources.models import RunKind, RunOutcome, SourceRun
+from apps.tenancy.context import current_user_id
 
 companies_router = Router(tags=["discovery"])
 watchlist_router = Router(tags=["discovery"])
@@ -35,6 +41,13 @@ watchlist_router = Router(tags=["discovery"])
 MAX_COMPANIES = 300
 
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+# A sector, in a word or two: "fintech", "health", "developer tools".
+OwnTag = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_lower=True, min_length=1, max_length=30, pattern=TAG_PATTERN
+    ),
+]
 CompanyName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
@@ -52,6 +65,12 @@ class WatchOut(Schema):
     id: int
     company: CompanyOut
     note: str
+    origin: WatchOrigin
+    focus: Focus
+    # The person's own tags, and what the model proposed for them to accept or change.
+    tags: list[str]
+    suggested_tags: list[str]
+    suggested_quote: str
     open_postings: int
     # The last reading of its board: when, and how it ended. Empty before the first.
     last_read_at: datetime | None
@@ -65,7 +84,11 @@ class WatchIn(Schema):
 
 
 class WatchPatch(Schema):
-    note: Note
+    # Each is changed only when given.
+    note: Note | None = None
+    focus: Focus | None = None
+    # Saving tags settles a suggestion, whether it was taken, changed or put aside.
+    tags: Annotated[list[OwnTag], Field(max_length=MAX_TAGS)] | None = None
 
 
 class CompanyByUrlIn(Schema):
@@ -95,6 +118,11 @@ def _watch_out(watch: Watch) -> WatchOut:
         id=watch.pk,
         company=_company_out(company, True),
         note=watch.note,
+        origin=WatchOrigin(watch.origin),
+        focus=Focus(watch.focus),
+        tags=watch.tags,
+        suggested_tags=watch.suggested_tags,
+        suggested_quote=watch.suggested_quote,
         # The board's own. A search result with this employer's name is attached to the company
         # too, and counting it here would show the same job twice beside "read at".
         open_postings=company.postings.filter(
@@ -176,10 +204,35 @@ def follow(request: HttpRequest, payload: WatchIn) -> Status[WatchOut]:
 @watchlist_router.patch("/{int:watch_id}", response=WatchOut)
 @demo_denied
 def annotate(request: HttpRequest, watch_id: int, payload: WatchPatch) -> WatchOut:
+    """Change the note, the focus or the tags. A judged posting of the company has its score
+    made again at once: focus and tags count in it, and neither needs the model."""
     watch = get_object_or_404(Watch.objects.select_related("company"), pk=watch_id)
-    watch.note = payload.note
-    watch.save(update_fields=["note"])
+    if payload.note is not None:
+        watch.note = payload.note
+    rescore = False
+    if payload.focus is not None and payload.focus != watch.focus:
+        watch.focus, rescore = payload.focus, True
+    if payload.tags is not None:
+        tags = list(dict.fromkeys(payload.tags))
+        rescore = rescore or tags != watch.tags
+        watch.tags, watch.suggested_tags, watch.suggested_quote = tags, [], ""
+    watch.save()
+    if rescore:
+        _rescore_company(watch.company_id)
     return _watch_out(watch)
+
+
+def _rescore_company(company_id: int) -> None:
+    try:
+        person = load_person(current_user_id())
+    except pydantic.ValidationError:
+        # Weights the scorer does not know: nothing is scored until the person fixes them.
+        return
+    rescore_judged(
+        person,
+        PostingScore.objects.filter(posting__company_id=company_id),
+        settings.DEFAULT_CURRENCY,
+    )
 
 
 @watchlist_router.delete("/{int:watch_id}", response={204: None})

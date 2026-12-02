@@ -15,7 +15,7 @@ from apps.geo.index import stop_index
 from apps.llm import gateway as gateway_module
 from apps.llm.gateway import GatewayResult, Usage
 from apps.llm.models import CallOutcome, LlmCall
-from apps.profiles.models import Profile
+from apps.profiles.models import Profile, Watch
 from apps.ranking import evaluation
 from apps.ranking.evaluation import CaseRun, FrozenSet, Variant
 from apps.ranking.extraction import Extracted, Requirement
@@ -289,8 +289,10 @@ def test_a_frozen_case_scores_exactly_as_the_app_scored_it(person, company, gate
             home_latitude=43.6452,
             home_longitude=-79.3806,
             hard={"salary_floor": {"amount": "60000"}},
-            soft={"salary_target": {"amount": "90000"}, "preferred_domains": ["fintech"]},
+            soft={"salary_target": {"amount": "90000"}, "preferred_domains": ["payments"]},
         )
+        # The field is named only by the person's own tag, and the person leans toward it.
+        Watch.objects.update(focus="more", tags=["payments"])
     CompanyOffice.objects.create(
         company=company, address="200 Example Avenue", city="Toronto",
         latitude=43.7001, longitude=-79.4163, geocode_source="manual",
@@ -320,6 +322,7 @@ def test_a_frozen_case_scores_exactly_as_the_app_scored_it(person, company, gate
             stored.components,
         )
         assert run.components["commuteDistance"] is not None
+        assert (run.components["domainMatch"], run.components["companyFocus"]) == (1.0, 1.0)
         assert run.verdicts["3+ years of sql"] == "met"
         # The supervised evidence did not pass for hands-on work, here as in the app.
         assert run.verdicts["hands-on experience building dashboards in power bi"] == "partial"

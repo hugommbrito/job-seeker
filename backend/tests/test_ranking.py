@@ -270,7 +270,12 @@ def test_weights_under_an_unknown_name_are_an_error(make_user, client_for):
 
     saved = save({"weights": {"mustHaveCoverage": 50, "salaryFit": 0}, "languages": ["EN", "fr"]})
     assert saved.status_code == 200
-    assert saved.json()["soft"]["weights"] == {"mustHaveCoverage": 50.0, "salaryFit": 0.0}
+    # A component added after weights could be saved reads at its default when left out.
+    assert saved.json()["soft"]["weights"] == {
+        "mustHaveCoverage": 50.0,
+        "salaryFit": 0.0,
+        "companyFocus": 10.0,
+    }
     assert saved.json()["soft"]["languages"] == ["en", "fr"]
     refused = save({"weights": {"mustHaveCoverage": 50, "vibes": 10}})
     assert refused.status_code == 422

@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal
 
 import pydantic
-from django.db.models import F, QuerySet
+from django.db.models import Case, F, OuterRef, QuerySet, Subquery, Value, When
 from django.utils import timezone
 
 from apps.experience.models import ExperienceBullet
@@ -29,7 +29,7 @@ from apps.llm.models import CallOutcome
 from apps.llm.service import ModelTask, TaskResult, run_task
 from apps.notifications.service import notify
 from apps.postings.models import JobPosting, SalaryOrigin
-from apps.profiles.models import Profile, Track
+from apps.profiles.models import Focus, Profile, Track, Watch
 from apps.profiles.settings import NotifySettings, read
 from apps.ranking import extraction as extracting
 from apps.ranking import scoring
@@ -47,7 +47,7 @@ from apps.ranking.pipeline import (
 )
 from apps.sources.breaker import Breaker, SourcePaused
 from apps.sources.connectors import BOARD_SOURCES
-from apps.sources.connectors.base import FormatChanged
+from apps.sources.connectors.base import FormatChanged, distinct
 from apps.sources.http import PoliteClient, SourceHttpError
 from apps.tenancy.context import tenant_context
 
@@ -225,6 +225,10 @@ class Surroundings:
     reposts: int
     company_tags: list[str]
     stops: StopIndex | None
+    # The person's own view of the company. None reads it from the person, as the app does;
+    # the evaluation passes what it froze.
+    own_tags: list[str] | None = None
+    focus: str | None = None
 
 
 def surroundings_of(posting: JobPosting) -> Surroundings:
@@ -248,6 +252,9 @@ def scoring_context(
 ) -> scoring.Context:
     around = around or surroundings_of(posting)
     stated = extraction or {}
+    company_id = posting.company_id or 0
+    own_tags = around.own_tags if around.own_tags is not None else person.own_tags.get(company_id)
+    focus = around.focus if around.focus is not None else person.focus.get(company_id)
     return scoring.Context(
         facts=facts,
         soft=person.soft,
@@ -255,7 +262,9 @@ def scoring_context(
         now=around.now,
         posted_at=around.posted_at,
         reposts=around.reposts,
-        company_tags=around.company_tags,
+        # The catalog's tags and the person's own: either can name a field they prefer.
+        company_tags=distinct([*around.company_tags, *(own_tags or [])]),
+        focus=focus or Focus.NORMAL,
         extraction=extraction,
         verdicts=verdicts,
         skills=skills,
@@ -339,20 +348,35 @@ def _left_today(person: Person) -> int:
     return max(0, person.soft.judged_per_day - judged)
 
 
-QUEUE_ORDER = (F("similarity").desc(nulls_last=True), "-posting__first_seen_at", "posting_id")
+def in_queue_order(scores: QuerySet[PostingScore]) -> QuerySet[PostingScore]:
+    """In a tenant context: the companies the person gave more focus first and less focus
+    last, and within each, the closest to a track first."""
+    focus = Watch.objects.filter(company_id=OuterRef("posting__company_id")).values("focus")[:1]
+    ranked = scores.annotate(company_focus=Subquery(focus)).annotate(
+        focus_rank=Case(
+            When(company_focus=Focus.MORE, then=Value(0)),
+            When(company_focus=Focus.LESS, then=Value(2)),
+            default=Value(1),
+        )
+    )
+    return ranked.order_by(
+        "focus_rank",
+        F("similarity").desc(nulls_last=True),
+        "-posting__first_seen_at",
+        "posting_id",
+    )
 
 
 def queue() -> QuerySet[PostingScore]:
-    """In a tenant context: what is waiting to be judged, in the order it will be, closest to
-    a track first. The feed numbers its postings from this, so that a person can see how far
-    down the line one is. An aggregator's snippet is never in it: it is set aside, not queued."""
-    return (
+    """In a tenant context: what is waiting to be judged, in the order it will be. The feed
+    numbers its postings from this, so that a person can see how far down the line one is. An
+    aggregator's snippet is never in it: it is set aside, not queued."""
+    return in_queue_order(
         PostingScore.objects.filter(eliminated=False, posting__closed_at__isnull=True)
         .filter(within_reach())
         .exclude(stage=ScoreStage.JUDGED, prompt_version=PROMPT_VERSION)
         .exclude(not_evaluated__in=FINAL, prompt_version=PROMPT_VERSION)
         .exclude(posting__description_is_snippet=True)
-        .order_by(*QUEUE_ORDER)
     )
 
 
@@ -591,29 +615,38 @@ def rescore(
     Returns (posting id, score, breakdown) in posting order: the same stored verdicts and the
     same weights give the same list, to the last digit.
     """
-    results = []
     with tenant_context(user_id):
         person = load_person(user_id)
-        skills = person_skills(person)
-        judged = (
-            PostingScore.objects.filter(stage=ScoreStage.JUDGED)
-            .select_related("posting", "posting__company")
-            .order_by("posting_id")
+        return rescore_judged(person, PostingScore.objects.all(), default_currency)
+
+
+def rescore_judged(
+    person: Person, scores: QuerySet[PostingScore], default_currency: str = "CAD"
+) -> list[tuple[int, float, dict[str, float]]]:
+    """In a tenant context: the score of each judged posting among ``scores``, again, from
+    what is stored. For a change of the person's own that the verdicts do not depend on, such
+    as how closely they follow a company: it costs no call and waits for no run."""
+    results = []
+    skills = person_skills(person)
+    judged = (
+        scores.filter(stage=ScoreStage.JUDGED)
+        .select_related("posting", "posting__company")
+        .order_by("posting_id")
+    )
+    for score in judged:
+        posting = score.posting
+        stored = extracting.stored(posting)
+        if stored is None or score.verdicts is None:
+            continue
+        facts = facts_with(posting, stored.data, default_currency)
+        scored = scoring.score(
+            scoring_context(person, posting, facts, stored.data, score.verdicts, skills)
         )
-        for score in judged:
-            posting = score.posting
-            stored = extracting.stored(posting)
-            if stored is None or score.verdicts is None:
-                continue
-            facts = facts_with(posting, stored.data, default_currency)
-            scored = scoring.score(
-                scoring_context(person, posting, facts, stored.data, score.verdicts, skills)
-            )
-            score.components, score.breakdown, score.score = (
-                scored.components,
-                scored.breakdown,
-                scored.score,
-            )
-            score.save(update_fields=["components", "breakdown", "score", "updated_at"])
-            results.append((posting.pk, scored.score, scored.breakdown))
+        score.components, score.breakdown, score.score = (
+            scored.components,
+            scored.breakdown,
+            scored.score,
+        )
+        score.save(update_fields=["components", "breakdown", "score", "updated_at"])
+        results.append((posting.pk, scored.score, scored.breakdown))
     return results

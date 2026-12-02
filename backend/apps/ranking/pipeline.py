@@ -36,7 +36,7 @@ from apps.llm.embeddings import Embedded, Embedder, EmbeddingFailed
 from apps.llm.models import CallOutcome, LlmCall
 from apps.llm.pricing import estimate_embedding
 from apps.postings.models import JobPosting, SalaryOrigin
-from apps.profiles.models import Profile, SavedSearch, SearchMatch, Track, Watch
+from apps.profiles.models import Focus, Profile, SavedSearch, SearchMatch, Track, Watch
 from apps.profiles.settings import HardFilters, SoftSettings, TrackFilters, read
 from apps.ranking import extraction as extracting
 from apps.ranking import filters
@@ -71,6 +71,9 @@ class Person:
     tracks: list[TrackView] = field(default_factory=list)
     company_ids: set[int] = field(default_factory=set)
     matched_ids: set[int] = field(default_factory=set)
+    # By company followed: how closely (when not normal), and the person's own tags.
+    focus: dict[int, str] = field(default_factory=dict)
+    own_tags: dict[int, list[str]] = field(default_factory=dict)
     # Companies the person hid: by id, and by name for postings with no company in the catalog.
     hidden_company_ids: set[int] = field(default_factory=set)
     hidden_names: set[str] = field(default_factory=set)
@@ -92,13 +95,18 @@ def load_person(user_id: int) -> Person:
         hard=read(HardFilters, profile.hard if profile else {}, f"profile of {user_id}"),
         soft=SoftSettings.model_validate((profile.soft if profile else None) or {}),
         home=home,
-        company_ids=set(Watch.objects.values_list("company_id", flat=True)),
         matched_ids=set(
             SearchMatch.objects.filter(saved_search__in=SavedSearch.objects.all()).values_list(
                 "posting_id", flat=True
             )
         ),
     )
+    for company_id, focus, tags in Watch.objects.values_list("company_id", "focus", "tags"):
+        person.company_ids.add(company_id)
+        if focus != Focus.NORMAL:
+            person.focus[company_id] = focus
+        if tags:
+            person.own_tags[company_id] = list(tags)
     for company_id, hidden_key in HiddenCompany.objects.values_list("company_id", "name_key"):
         person.hidden_names.add(hidden_key)
         if company_id is not None:

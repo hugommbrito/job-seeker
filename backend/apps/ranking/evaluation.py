@@ -41,7 +41,7 @@ from apps.llm.pricing import estimate
 from apps.llm.service import ModelTask, ask
 from apps.postings.models import JobPosting
 from apps.postings.services import content_hash
-from apps.profiles.models import Track
+from apps.profiles.models import Focus, Track, Watch
 from apps.profiles.settings import HardFilters, SoftSettings, TrackFilters
 from apps.ranking import extraction as extracting
 from apps.ranking import judging, scoring
@@ -125,6 +125,9 @@ class FrozenPosting(Strict):
     office: tuple[float, float] | None = None
     reposts: int = 0
     company_tags: list[str] = []
+    # The person's own view of the company when the set was frozen.
+    own_tags: list[str] = []
+    focus: Focus = Focus.NORMAL
 
 
 class LabelledMustHave(Strict):
@@ -195,9 +198,14 @@ def freeze(user_id: int, name: str, default_currency: str, *, with_home: bool = 
                 posting_id__in=[label.posting_id for label in labels]
             ).values_list("posting_id", "track_id")
         )
+        followed = {
+            company_id: (Focus(focus), list(tags))
+            for company_id, focus, tags in Watch.objects.values_list("company_id", "focus", "tags")
+        }
         cases = []
         for label in labels:
             posting = label.posting
+            focus, own_tags = followed.get(posting.company_id or 0, (Focus.NORMAL, []))
             facts = with_office(facts_of(posting, default_currency), posting)
             around = judging.surroundings_of(posting)
             cases.append(
@@ -226,6 +234,8 @@ def freeze(user_id: int, name: str, default_currency: str, *, with_home: bool = 
                         else None,
                         reposts=around.reposts,
                         company_tags=around.company_tags,
+                        own_tags=own_tags,
+                        focus=focus,
                     ),
                     fit=label.fit,
                     must_haves=[
@@ -447,6 +457,8 @@ def run_case(world: World, case: FrozenCase, variant: Variant) -> CaseRun:
         reposts=case.posting.reposts,
         company_tags=list(case.posting.company_tags),
         stops=world.stops,
+        own_tags=list(case.posting.own_tags),
+        focus=case.posting.focus,
     )
     scored = scoring.score(
         judging.scoring_context(

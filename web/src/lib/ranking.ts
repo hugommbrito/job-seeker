@@ -11,4 +11,8 @@ export const COMPONENT_LABELS: Record<string, string> = {
   ghostRisk: "Signs the posting is live",
   commuteDistance: "Distance from home",
   officeTransit: "Transit at the office",
+  companyFocus: "Your focus on the company",
 };
+
+/** Components that are a lean of the person's, not a fact: at rest they have nothing to show. */
+export const LEANS = new Set(["companyFocus"]);

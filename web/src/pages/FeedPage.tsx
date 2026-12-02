@@ -35,7 +35,7 @@ import {
   webAddress,
   whereText,
 } from "@/lib/feed";
-import { COMPONENT_LABELS } from "@/lib/ranking";
+import { COMPONENT_LABELS, LEANS } from "@/lib/ranking";
 
 const VIEWS: { view: FeedView; label: string; empty: string }[] = [
   {
@@ -62,7 +62,10 @@ function Source({ item }: { item: FeedItem }) {
 
 /** The points each component gave the score. They add up to it. */
 function Breakdown({ item }: { item: FeedItem }) {
-  const parts = Object.entries(item.components).sort(
+  // A focus left at normal is no part of the score; "nothing to go on" would mislead.
+  const parts = Object.entries(item.components)
+    .filter(([name, value]) => !(LEANS.has(name) && value === null))
+    .sort(
     ([a], [b]) => (item.breakdown[b] ?? -1) - (item.breakdown[a] ?? -1),
   );
   return (

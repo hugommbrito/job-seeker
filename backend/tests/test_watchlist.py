@@ -132,6 +132,43 @@ def test_a_person_finds_follows_and_stops_following_a_company(client):
     assert Company.objects.filter(pk=corp.pk).exists(), "the company stays in the catalog"
 
 
+def test_a_watch_carries_its_origin_focus_and_the_persons_own_tags(client, member):
+    corp = Company.objects.create(name="Example Corp", ats_type="lever", ats_slug="examplecorp")
+    watch = _post(client, "/api/watchlist", {"company_id": corp.pk}).json()
+    assert (watch["origin"], watch["focus"], watch["tags"], watch["suggested_tags"]) == (
+        "manual",
+        "normal",
+        [],
+        [],
+    )
+    url = f"/api/watchlist/{watch['id']}"
+    with tenant_context(member.pk):
+        Watch.objects.filter(pk=watch["id"]).update(
+            suggested_tags=["fintech", "payments"], suggested_quote="cards for small shops"
+        )
+    # Saving tags settles the suggestion, whether it was taken, changed or put aside.
+    saved = client.patch(url, data={"tags": [" Fintech ", "lending"]}, content_type=JSON).json()
+    assert (saved["tags"], saved["suggested_tags"], saved["suggested_quote"]) == (
+        ["fintech", "lending"],
+        [],
+        "",
+    )
+    # A note alone leaves the rest as it was.
+    noted = client.patch(url, data={"note": "met them"}, content_type=JSON).json()
+    assert (noted["note"], noted["tags"], noted["focus"]) == (
+        "met them",
+        ["fintech", "lending"],
+        "normal",
+    )
+    for bad in (
+        {"focus": "obsessed"},
+        {"tags": ["<b>"]},
+        {"tags": ["x" * 31]},
+        {"tags": ["a", "b", "c", "d", "e", "f"]},
+    ):
+        assert client.patch(url, data=bad, content_type=JSON).status_code == 422
+
+
 def test_a_watch_says_how_its_board_is_doing(client):
     company = Company.objects.create(name="Example Corp", ats_type="lever", ats_slug="examplecorp")
     now = timezone.now()
