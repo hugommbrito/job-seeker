@@ -86,6 +86,66 @@
         "title": "AliasOut",
         "type": "object"
       },
+      "AlternativeOut": {
+        "description": "Another answer about the same source: from a trial on another model, or an earlier call.",
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response"
+          },
+          "same_input": {
+            "title": "Same Input",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "alias",
+          "model",
+          "created_at",
+          "cost_usd",
+          "same_input",
+          "response"
+        ],
+        "title": "AlternativeOut",
+        "type": "object"
+      },
       "AnalysedRequirementOut": {
         "properties": {
           "bullets": {
@@ -1648,6 +1708,17 @@
       },
       "CallDetail": {
         "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/AlternativeOut"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
           "cache_read_tokens": {
             "title": "Cache Read Tokens",
             "type": "integer"
@@ -1736,6 +1807,20 @@
           "task": {
             "title": "Task",
             "type": "string"
+          },
+          "trial_costs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Trial Costs",
+            "type": "object"
           }
         },
         "required": [
@@ -1754,8 +1839,11 @@
           "cache_write_tokens",
           "cost_usd",
           "latency_ms",
+          "alias",
           "response",
-          "prompt"
+          "prompt",
+          "alternatives",
+          "trial_costs"
         ],
         "title": "CallDetail",
         "type": "object"
@@ -7905,6 +7993,32 @@
         "title": "TriState",
         "type": "string"
       },
+      "TrialIn": {
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alias"
+        ],
+        "title": "TrialIn",
+        "type": "object"
+      },
+      "TrialOut": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "TrialOut",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "email": {
@@ -8373,6 +8487,54 @@
           }
         ],
         "summary": "Read Settings",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/ai/settings/calls/{call_id}/try": {
+      "post": {
+        "description": "Send one of the owner's own calls to another model, to compare the answers side by side.\nA real call, paid for; the worker makes it, and its answer appears with the call's.",
+        "operationId": "apps_llm_settings_api_try_on",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "title": "Call Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Try On",
         "tags": [
           "ai"
         ]

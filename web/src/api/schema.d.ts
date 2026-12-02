@@ -101,6 +101,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/settings/calls/{call_id}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try On
+         * @description Send one of the owner's own calls to another model, to compare the answers side by side.
+         *     A real call, paid for; the worker makes it, and its answer appears with the call's.
+         */
+        post: operations["apps_llm_settings_api_try_on"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/settings/limits": {
         parameters: {
             query?: never;
@@ -1795,6 +1816,31 @@ export interface components {
             /** Model */
             model: string;
         };
+        /**
+         * AlternativeOut
+         * @description Another answer about the same source: from a trial on another model, or an earlier call.
+         */
+        AlternativeOut: {
+            /** Alias */
+            alias: string;
+            /** Cost Usd */
+            cost_usd: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Model */
+            model: string;
+            /** Response */
+            response: {
+                [key: string]: unknown;
+            } | null;
+            /** Same Input */
+            same_input: boolean;
+        };
         /** AnalysedRequirementOut */
         AnalysedRequirementOut: {
             /** Bullets */
@@ -2315,6 +2361,10 @@ export interface components {
         };
         /** CallDetail */
         CallDetail: {
+            /** Alias */
+            alias: string;
+            /** Alternatives */
+            alternatives: components["schemas"]["AlternativeOut"][];
             /** Cache Read Tokens */
             cache_read_tokens: number;
             /** Cache Write Tokens */
@@ -2352,6 +2402,10 @@ export interface components {
             } | null;
             /** Task */
             task: string;
+            /** Trial Costs */
+            trial_costs: {
+                [key: string]: string | null;
+            };
         };
         /** CallOut */
         CallOut: {
@@ -4528,6 +4582,16 @@ export interface components {
          * @enum {string}
          */
         TriState: "yes" | "no" | "unknown";
+        /** TrialIn */
+        TrialIn: {
+            /** Alias */
+            alias: string;
+        };
+        /** TrialOut */
+        TrialOut: {
+            /** Queued */
+            queued: boolean;
+        };
         /** UserOut */
         UserOut: {
             /** Email */
@@ -4723,6 +4787,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+        };
+    };
+    apps_llm_settings_api_try_on: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialIn"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialOut"];
                 };
             };
         };

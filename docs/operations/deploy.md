@@ -1534,3 +1534,6 @@ No variable: the limits of 12.1 become the defaults the owner's settings overrid
 4. Choosing a candidate model asks first and shows its last evaluation (12.2), or that it was
    never evaluated. A model the worker's key may not call is marked as such: allow it first
    (12.2, step 2), or its calls fail and the work waits.
+5. **Verify** a trial: open a call of **Judging a posting**, choose **Try it on another model**,
+   pick `candidate-haiku`, and confirm. Within a minute its answer shows beside the call's. It
+   is a real call, paid for and counted in the day's limit.

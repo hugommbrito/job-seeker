@@ -169,6 +169,47 @@ def test_judging_again_asks_the_new_model_only_after_confirming_the_count(
     assert client.get("/api/ai/settings/rejudge").json()["postings"] == 0
 
 
+def test_the_owner_tries_a_call_on_another_model_and_sees_both_answers(
+    owner, company, gateway, client_for, make_user, django_capture_on_commit_callbacks
+):
+    client = client_for(owner)
+    make_posting(company)
+    rank_and_judge(owner)
+    with tenant_context(owner.pk):
+        verdict = LlmCall.objects.get(task="fit-judge")
+    before = client.get(f"/api/ai/calls/{verdict.pk}").json()
+    assert before["alternatives"] == []
+    assert set(before["trial_costs"]) >= {"candidate-haiku", "candidate-sonnet"}
+    # The same tokens cost a fortieth on Haiku of what they cost on Opus.
+    assert Decimal(before["trial_costs"]["candidate-haiku"]) < Decimal(before["cost_usd"])
+
+    url = f"/api/ai/settings/calls/{verdict.pk}/try"
+    with django_capture_on_commit_callbacks(execute=True):
+        tried = client.post(url, data={"alias": "candidate-haiku"}, content_type=JSON)
+    assert tried.status_code == 202
+    assert asked(gateway, "FitVerdict") == ["fit-judge", "candidate-haiku"]
+    (other,) = client.get(f"/api/ai/calls/{verdict.pk}").json()["alternatives"]
+    assert (other["alias"], other["same_input"]) == ("candidate-haiku", True)
+    assert other["response"]["seniority"] == "match"
+    # What the app uses did not change: the task still asks its own alias.
+    assert client.get("/api/ai").json()["tasks"][1]["alias"] == "fit-judge"
+
+    assert client.post(url, data={"alias": "embedder"}, content_type=JSON).status_code == 422
+    member = client_for(make_user())
+    assert member.post(url, data={"alias": "candidate-haiku"}, content_type=JSON).status_code == 403
+    with tenant_context(owner.pk):
+        batch = LlmCall.objects.create(
+            task="company-tagger", entity_type="watch", entity_id=1,
+            prompt_version="tags-v1", input_hash="h", outcome="ok",
+        )  # fmt: skip
+    untried = client.post(
+        f"/api/ai/settings/calls/{batch.pk}/try",
+        data={"alias": "candidate-haiku"},
+        content_type=JSON,
+    )
+    assert untried.status_code == 409
+
+
 def test_an_answer_recorded_before_aliases_were_is_reused_by_the_default_alias(
     owner, company, gateway
 ):

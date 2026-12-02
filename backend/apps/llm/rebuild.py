@@ -176,6 +176,15 @@ NOT_REBUILDABLE = {
 }
 
 
+def task_and_content(call: LlmCall) -> tuple[ModelTask, str] | None:
+    """In the person's tenant context: the call's task and content as they would be sent today,
+    or None when it cannot be built again. What a trial on another model sends."""
+    if call.task in NOT_REBUILDABLE:
+        return None
+    builder = BUILDERS.get((call.task, call.entity_type))
+    return builder(call.entity_id) if builder is not None else None
+
+
 def rebuild(call: LlmCall) -> Rebuilt:
     """In the person's tenant context: what this call sent, as exactly as it can be known."""
     if call.task in NOT_REBUILDABLE:

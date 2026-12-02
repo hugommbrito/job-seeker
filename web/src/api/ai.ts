@@ -64,10 +64,27 @@ export function useAiCalls(task: string) {
   });
 }
 
-export function useAiCall(id: number | null) {
+/** Send one of the owner's calls to another model; its answer then shows beside the call's. */
+export function useTryCall() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: number; alias: string }) => {
+      const { error, response } = await api.POST("/api/ai/settings/calls/{call_id}/try", {
+        params: { path: { call_id: input.id } },
+        body: { alias: input.alias },
+      });
+      if (!response.ok) fail(response, error, "Could not send it.");
+    },
+    onSuccess: (_data, input) => void queryClient.invalidateQueries({ queryKey: [...AI_KEY, "call", input.id] }),
+  });
+}
+
+export function useAiCall(id: number | null, waiting = false) {
   return useQuery({
     queryKey: [...AI_KEY, "call", id],
     enabled: id !== null,
+    // While a trial is out, look again every few seconds for its answer.
+    refetchInterval: waiting ? 3000 : false,
     queryFn: async (): Promise<AiCallDetail> => {
       const { data, error, response } = await api.GET("/api/ai/calls/{call_id}", {
         params: { path: { call_id: id ?? 0 } },

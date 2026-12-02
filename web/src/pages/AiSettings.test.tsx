@@ -108,6 +108,48 @@ describe("the owner's model settings", () => {
     expect(await screen.findByText(/12 posting\(s\) put back in line/)).toBeInTheDocument();
   });
 
+  it("tries one call on another model only once told what it costs, and shows both answers", async () => {
+    document.cookie = "csrftoken=token";
+    const call = {
+      id: 77, task: "fit-judge", created_at: "2026-12-02T14:00:00Z", model: "claude-opus-5-5", alias: "fit-judge",
+      outcome: "ok", error: "", prompt_version: "fit-v1", entity_type: "posting_score", entity_id: 12,
+      input_tokens: 1200, output_tokens: 300, cache_read_tokens: 0, cache_write_tokens: 0, cost_usd: "0.0108",
+      latency_ms: 8000,
+    };
+    let sent = false;
+    const detail = () => ({
+      ...call,
+      response: { seniority: "match" },
+      prompt: { status: "identical", system: "Rubric.", content: "Title: Data Analyst", output: "FitVerdict", note: "" },
+      trial_costs: { "candidate-haiku": "0.0003", "candidate-sonnet": "0.0054" },
+      alternatives: sent
+        ? [{ id: 78, alias: "candidate-haiku", model: "claude-haiku-5-5", created_at: "2026-12-02T15:00:00Z", cost_usd: "0.0003", same_input: true, response: { seniority: "below" } }]
+        : [],
+    });
+    const requests = owned({
+      "GET /api/ai/calls": () => json(200, { items: [call], next_before: null }),
+      "GET /api/ai/calls/77": () => json(200, detail()),
+      "POST /api/ai/settings/calls/77/try": () => {
+        sent = true;
+        return json(202, { queued: true });
+      },
+    });
+    const user = userEvent.setup();
+    renderPage(<AiTaskPage />, { path: "/operations/ai/fit-judge", route: "/operations/ai/:task", user: OWNER });
+
+    await user.click(await screen.findByRole("button", { name: /Dec/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.selectOptions(await within(dialog).findByLabelText("Model"), "candidate-haiku");
+    await user.click(within(dialog).getByRole("button", { name: "Send to claude-haiku-5-5…" }));
+    expect(within(dialog).getByText(/a real call, paid for.*about US\$ 0\.0003 with claude-haiku-5-5/)).toBeInTheDocument();
+    expect(await bodies(requests, "POST")).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Send it" }));
+    expect(await bodies(requests, "POST")).toEqual([{ alias: "candidate-haiku" }]);
+    expect(await within(dialog).findByText(/claude-haiku-5-5 · US\$ 0\.0003/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/"seniority": "below"/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/"seniority": "match"/)).toBeInTheDocument();
+  });
+
   it("shows a member the budget and no settings", async () => {
     serve({
       "GET /api/ai": () =>

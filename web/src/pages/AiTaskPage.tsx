@@ -11,6 +11,7 @@ import {
   useAiHistory,
   useAiOverview,
   useAiSettings,
+  useTryCall,
 } from "@/api/ai";
 import { DailyCharts } from "@/components/ai/DailyCharts";
 import { RejudgeCard } from "@/components/ai/RejudgeCard";
@@ -19,6 +20,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { OUTCOME_LABELS, percent, seconds, tokens, usd } from "@/lib/ai";
 import { formatInstant } from "@/lib/dates";
@@ -88,10 +91,105 @@ function Sent({ prompt }: { prompt: AiCallDetail["prompt"] }) {
   );
 }
 
+function Answer({ response }: { response: unknown }) {
+  // A model's answer, as the app checked and stored it: text, never markup.
+  return (
+    <pre className="max-h-80 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">
+      {JSON.stringify(response, null, 2)}
+    </pre>
+  );
+}
+
+/** The owner sends this call's input to another model, a real call, after saying so. */
+function TryElsewhere({
+  call,
+  aliases,
+  onSent,
+}: {
+  call: AiCallDetail;
+  aliases: { alias: string; model: string }[];
+  onSent: (alias: string) => void;
+}) {
+  const tryCall = useTryCall();
+  const [alias, setAlias] = useState(aliases.find((entry) => entry.alias !== call.alias)?.alias ?? "");
+  const [confirming, setConfirming] = useState(false);
+  const model = aliases.find((entry) => entry.alias === alias)?.model ?? alias;
+  const cost = call.trial_costs[alias];
+  return (
+    <section className="flex flex-col gap-2 border-t pt-3">
+      <h3 className="font-medium">Try it on another model</h3>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="try-alias">Model</Label>
+          <NativeSelect
+            id="try-alias"
+            value={alias}
+            onChange={(event) => {
+              setAlias(event.target.value);
+              setConfirming(false);
+            }}
+          >
+            {aliases.map((entry) => (
+              <NativeSelectOption key={entry.alias} value={entry.alias}>
+                {entry.model} ({entry.alias})
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        {!confirming && (
+          <Button variant="outline" size="sm" disabled={!alias} onClick={() => setConfirming(true)}>
+            Send to {model}…
+          </Button>
+        )}
+      </div>
+      {confirming && (
+        <div className="flex flex-col gap-2 rounded-md border p-2 text-xs">
+          <p>
+            This is a real call, paid for and counted in your daily limit: about {usd(cost)} with {model}. What the app
+            uses does not change.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              disabled={tryCall.isPending}
+              onClick={() =>
+                tryCall.mutate(
+                  { id: call.id, alias },
+                  {
+                    onSuccess: () => {
+                      setConfirming(false);
+                      onSent(alias);
+                    },
+                  },
+                )
+              }
+            >
+              Send it
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {tryCall.isError && (
+        <p role="alert" className="text-xs text-destructive">
+          {tryCall.error.message}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** One call: what it was about, how it ended, what it cost, what was sent and what came back. */
-function CallDialog({ id, onClose }: { id: number | null; onClose: () => void }) {
-  const detail = useAiCall(id);
+function CallDialog({ id, onClose, canConfigure }: { id: number | null; onClose: () => void; canConfigure: boolean }) {
+  const [waitingFor, setWaitingFor] = useState<string | null>(null);
+  const detail = useAiCall(id, waitingFor !== null);
   const call = detail.data;
+  const settings = useAiSettings(canConfigure && id !== null);
+  const arrived = call?.alternatives.some((other) => other.alias === waitingFor);
+  if (waitingFor !== null && arrived) setWaitingFor(null);
+  const triable = call && (call.prompt.status === "identical" || call.prompt.status === "changed");
   return (
     <Dialog open={id !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -133,15 +231,46 @@ function CallDialog({ id, onClose }: { id: number | null; onClose: () => void })
             <Sent prompt={call.prompt} />
             <section className="flex flex-col gap-1">
               <h3 className="font-medium">What came back</h3>
-              {/* The model's answer, as the app checked and stored it: text, never markup. */}
-              {call.response ? (
-                <pre className="max-h-80 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">
-                  {JSON.stringify(call.response, null, 2)}
-                </pre>
+              {call.alternatives.length === 0 ? (
+                call.response ? (
+                  <Answer response={call.response} />
+                ) : (
+                  <p className="text-xs text-muted-foreground">Nothing usable came back: see how it ended above.</p>
+                )
               ) : (
-                <p className="text-xs text-muted-foreground">Nothing usable came back: see how it ended above.</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="text-xs font-medium">This call · {call.model || call.alias}</span>
+                    {call.response ? <Answer response={call.response} /> : <p className="text-xs">Nothing usable.</p>}
+                  </div>
+                  {call.alternatives.map((other) => (
+                    <div key={other.id} className="flex min-w-0 flex-col gap-1">
+                      <span className="text-xs font-medium">
+                        {other.model || other.alias} · {usd(other.cost_usd)}
+                        {!other.same_input && " · asked a newer version of the input"}
+                      </span>
+                      <Answer response={other.response} />
+                    </div>
+                  ))}
+                </div>
               )}
             </section>
+            {waitingFor !== null && (
+              <p className="text-xs text-muted-foreground">
+                Waiting for {waitingFor} to answer… A call that fails is listed with the others.
+              </p>
+            )}
+            {canConfigure && triable && settings.data && (
+              <TryElsewhere
+                call={call}
+                aliases={settings.data.aliases}
+                onSent={(alias) => {
+                  setWaitingFor(alias);
+                  // A trial that failed brings no answer: stop asking after two minutes.
+                  window.setTimeout(() => setWaitingFor(null), 120_000);
+                }}
+              />
+            )}
           </div>
         )}
       </DialogContent>
@@ -149,7 +278,7 @@ function CallDialog({ id, onClose }: { id: number | null; onClose: () => void })
   );
 }
 
-function CallsTable({ task }: { task: string }) {
+function CallsTable({ task, canConfigure }: { task: string; canConfigure: boolean }) {
   const calls = useAiCalls(task);
   const [open, setOpen] = useState<number | null>(null);
   const items: AiCall[] = calls.data?.pages.flatMap((page) => page.items) ?? [];
@@ -205,7 +334,7 @@ function CallsTable({ task }: { task: string }) {
           Older calls
         </Button>
       )}
-      <CallDialog id={open} onClose={() => setOpen(null)} />
+      <CallDialog id={open} onClose={() => setOpen(null)} canConfigure={canConfigure} />
     </>
   );
 }
@@ -344,7 +473,7 @@ export function AiTaskPage() {
           <CardTitle>Calls</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          <CallsTable task={name} />
+          <CallsTable task={name} canConfigure={overview.data.can_configure} />
         </CardContent>
       </Card>
     </div>

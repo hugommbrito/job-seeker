@@ -75,6 +75,9 @@ describe("AiTaskPage", () => {
         json(200, {
           ...CALL,
           response: { risks: ["<b>Asks for French</b>"], seniority: "match" },
+          alias: "fit-judge",
+          alternatives: [],
+          trial_costs: {},
           prompt: {
             status: "identical",
             system: "You judge a posting against the evidence.",

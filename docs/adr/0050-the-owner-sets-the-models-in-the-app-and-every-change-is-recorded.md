@@ -35,6 +35,10 @@ chose a free change, with confirmation and the evaluation shown.
   another model than the one set now. It shows the count, the estimated cost with the new
   model's prices and the days it takes at the person's daily number, asks for agreement to the
   cost, and is refused when the count changed meanwhile. Each keeps its score until its turn.
+- **The owner can try one call on another model**: its input, built again as ADR 0049 does, is
+  sent by the worker to the alias chosen, after a confirmation with the cost estimated from the
+  call's own tokens. It is a real call, recorded under that alias and counted in the daily limit;
+  the call's page then shows the answers side by side. What the app uses does not change.
 - **A paused task sends nothing and records each attempt as paused**; what it was for waits, as
   for a spent allowance (rule 8). Email that waited while paused is read once resumed, however
   many runs it waited.

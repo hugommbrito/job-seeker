@@ -207,6 +207,7 @@ def test_the_expected_decisions():
         "PUT api/ai/settings/limits": DemoAccess.DENIED,
         "GET api/ai/settings/rejudge": DemoAccess.DENIED,
         "POST api/ai/settings/rejudge": DemoAccess.DENIED,
+        "POST api/ai/settings/calls/<int:call_id>/try": DemoAccess.DENIED,
         "* ^(?!api/|static/).*$": DemoAccess.READABLE,
     }
 

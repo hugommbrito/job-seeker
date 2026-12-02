@@ -14,10 +14,12 @@ from typing import Any
 
 import pydantic
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Avg, OuterRef, Subquery
 from django.http import HttpRequest
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from ninja import Router, Schema
+from ninja import Router, Schema, Status
 from ninja.errors import HttpError
 
 from apps.accounts.demo import demo_denied
@@ -26,7 +28,9 @@ from apps.llm.api import ChangeOut, change_out, is_owner
 from apps.llm.config import LimitSetting, TaskSetting, spec_for
 from apps.llm.models import AiSettingChange, CallOutcome, EvalResult, GatewayBudget, LlmCall
 from apps.llm.pricing import estimate
+from apps.llm.rebuild import task_and_content
 from apps.llm.registry import AI_TASKS
+from apps.llm.tasks import try_call
 from apps.profiles.models import Profile
 from apps.profiles.settings import SoftSettings
 from apps.ranking.judging import PROMPT_VERSION
@@ -270,6 +274,30 @@ def _cost_of_one() -> Decimal | None:
         cache_write=round(usual["cache_write"]),
         cache_read=round(usual["cache_read"]),
     )
+
+
+class TrialIn(Schema):
+    alias: str
+
+
+class TrialOut(Schema):
+    queued: bool
+
+
+@router.post("/calls/{int:call_id}/try", response={202: TrialOut})
+@demo_denied
+def try_on(request: HttpRequest, call_id: int, payload: TrialIn) -> Status[TrialOut]:
+    """Send one of the owner's own calls to another model, to compare the answers side by side.
+    A real call, paid for; the worker makes it, and its answer appears with the call's."""
+    _owner(request)
+    call = get_object_or_404(LlmCall, pk=call_id)
+    if payload.alias not in settings.LLM_GATEWAY_ALIASES or payload.alias == config.EMBEDDER:
+        raise HttpError(422, "That is not a model a task can use.")
+    if task_and_content(call) is None:
+        raise HttpError(409, "What this call sent cannot be built again, so it cannot be tried.")
+    user_id = current_user_id()
+    transaction.on_commit(lambda: try_call.delay(user_id, call_id, payload.alias), robust=True)
+    return Status(202, TrialOut(queued=True))
 
 
 @router.get("/rejudge", response=RejudgeOut)

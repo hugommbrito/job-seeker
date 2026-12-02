@@ -12,6 +12,7 @@ from decimal import Decimal
 from typing import Annotated, Any
 
 import pydantic
+from django.conf import settings
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -23,6 +24,7 @@ from apps.accounts.models import Role, User
 from apps.llm import usage
 from apps.llm.config import spec_for
 from apps.llm.models import AiSettingChange, CallOutcome, GatewayBudget, LlmCall
+from apps.llm.pricing import estimate
 from apps.llm.rebuild import rebuild
 from apps.llm.registry import AI_TASKS
 from apps.profiles.models import Profile
@@ -169,11 +171,30 @@ class PromptOut(Schema):
     note: str
 
 
+class AlternativeOut(Schema):
+    """Another answer about the same source: from a trial on another model, or an earlier call."""
+
+    id: int
+    alias: str
+    model: str
+    created_at: datetime
+    cost_usd: Decimal | None
+    # Whether it was asked exactly the same input as this call.
+    same_input: bool
+    response: dict[str, Any] | None
+
+
 class CallDetail(CallOut):
+    # The gateway alias the call asked for; empty on calls made before it was recorded.
+    alias: str
     # The validated answer the app stored, when the call was answered.
     response: dict[str, Any] | None
     # What was sent, built again from its source (apps.llm.rebuild). Untrusted text throughout.
     prompt: PromptOut
+    # Other answered calls of the same task about the same source, newest first.
+    alternatives: list[AlternativeOut]
+    # What sending this call's input to each alias would cost, from this call's tokens.
+    trial_costs: dict[str, Decimal | None]
 
 
 def _totals(totals: usage.Totals) -> TotalsOut:
@@ -340,8 +361,19 @@ def call_detail(request: HttpRequest, call_id: int) -> CallDetail:
     """One of the person's calls, with what it sent and the answer the app stored."""
     call = get_object_or_404(LlmCall, pk=call_id)
     sent = rebuild(call)
+    others = (
+        LlmCall.objects.filter(
+            task=call.task,
+            entity_type=call.entity_type,
+            entity_id=call.entity_id,
+            outcome=CallOutcome.OK,
+        )
+        .exclude(pk=call.pk)
+        .order_by("-id")[:5]
+    )
     return CallDetail(
         **_call_out(call),
+        alias=call.alias,
         response=call.response,
         prompt=PromptOut(
             status=sent.status,
@@ -350,4 +382,27 @@ def call_detail(request: HttpRequest, call_id: int) -> CallDetail:
             output=sent.output,
             note=sent.note,
         ),
+        alternatives=[
+            AlternativeOut(
+                id=other.pk,
+                alias=other.alias,
+                model=other.model,
+                created_at=other.created_at,
+                cost_usd=other.estimated_cost_usd,
+                same_input=other.input_hash == call.input_hash,
+                response=other.response,
+            )
+            for other in others
+        ],
+        trial_costs={
+            alias: estimate(
+                model,
+                input_tokens=call.input_tokens,
+                output_tokens=call.output_tokens,
+                cache_write=call.cache_creation_input_tokens,
+                cache_read=call.cache_read_input_tokens,
+            )
+            for alias, model in settings.LLM_GATEWAY_ALIASES.items()
+            if alias != "embedder" and call.task != "embedder"
+        },
     )

@@ -19,7 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import cast
 
@@ -182,15 +182,20 @@ def run_task[OutputT: pydantic.BaseModel](
     entity: tuple[str, int],
     content: str,
     gateway: Gateway | None = None,
+    alias: str | None = None,
 ) -> TaskResult[OutputT]:
     """Run ``task`` over ``content`` for ``user_id``. Call it outside any tenant context.
 
     ``gateway`` replaces the configured one (``apps.mail.replay``); everything else, the daily
-    limit and the record of the call included, is the same."""
+    limit and the record of the call included, is the same. ``alias`` asks another of the
+    gateway's aliases than the task's, for the owner trying one call on a candidate model; it is
+    recorded under that alias, and a pause of the task does not hold back an explicit trial."""
     digest = input_hash(task, content)
     output_type = cast(type[OutputT], task.output)
     # Read once, so that what is asked and what is recorded agree if the owner changes it now.
     spec = spec_for(task.name)
+    if alias is not None:
+        spec = replace(spec, alias=alias, paused=False)
 
     with tenant_context(user_id):
         # An answer to the same input from the same alias costs nothing to use again. One from
