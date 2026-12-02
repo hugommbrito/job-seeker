@@ -243,6 +243,9 @@ SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     "geo.locate_offices": {"interval": timedelta(minutes=30)},
     # Cheap: it filters, and embeds only what is new. Judging has its own daily allowance.
     "ranking.rank": {"interval": timedelta(minutes=30)},
+    # Only asks whose untagged companies are due: a call waits for twenty of them or for the
+    # first to have waited twelve hours, so most runs make no call (apps.profiles.tagging).
+    "profiles.suggest_tags": {"interval": timedelta(hours=1)},
     # Linking a chat waits for this; a minute is the longest a person should have to wait.
     "notifications.poll_telegram": {"interval": timedelta(minutes=1)},
     "notifications.deliver": {"interval": timedelta(minutes=5)},
@@ -293,6 +296,13 @@ LLM_TASKS: dict[str, dict[str, Any]] = {
         "effort": "medium",
         "max_tokens": 32000,
         "timeout": 300.0,
+    },
+    # Suggesting sector tags for up to twenty companies a call. The extractor's alias: it reads
+    # short texts and quotes them, as the extractor does, and the worker's key already has it.
+    "company-tagger": {
+        "model": env("LLM_MODEL_EXTRACTOR", "extractor"),
+        "effort": "low",
+        "max_tokens": 8000,
     },
 }
 for _task in LLM_TASKS.values():

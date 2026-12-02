@@ -53,6 +53,7 @@ added and the old one gets a line pointing to it.
 | [0043](0043-the-acceptance-replays-a-set-in-a-clean-account.md) | The acceptance replays a set in a clean account | Accepted |
 | [0044](0044-candidate-models-for-judging.md) | Candidate models for judging, a daily call limit the operator can set, and the line in view | Accepted |
 | [0045](0045-a-persons-own-focus-and-tags-on-a-company.md) | A person's own focus and tags on a company they follow | Accepted |
+| [0046](0046-sector-tags-are-suggested-twenty-companies-to-a-call.md) | Sector tags are suggested twenty companies to a call, and kept only on a quote | Accepted |
 
 ## Format
 
