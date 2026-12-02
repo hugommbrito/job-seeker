@@ -21,6 +21,17 @@ model_list:
     litellm_params:
       model: anthropic/claude-opus-5-5
       api_key: os.environ/ANTHROPIC_API_KEY
+  # Candidates for the evaluation (ADR 0044). The app asks for none of these: only a
+  # `--variant` of eval_ranking does, until its numbers move a task's alias above to one of
+  # these models.
+  - model_name: candidate-sonnet
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+  - model_name: candidate-haiku
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
   # Embeddings, for ordering postings by how close they are to a person's tracks. The app asks
   # for 1536 dimensions explicitly. Without OPENAI_API_KEY the gateway still starts; a call to
   # this alias then fails, and the app is told so (EMBEDDINGS_ENABLED stays off until it works).

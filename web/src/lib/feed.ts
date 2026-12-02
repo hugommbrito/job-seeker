@@ -27,13 +27,31 @@ export const NOT_EVALUATED_LABELS: Record<string, string> = {
   over_budget: "Today's limit on model calls is used up. It will be tried again tomorrow.",
   denied: "Your account is not allowed model calls.",
   refused: "The model declined to read this posting.",
-  truncated: "The model's answer was cut short. It will be tried again.",
-  invalid: "The model's answer could not be used. It will be tried again.",
+  truncated: "The model's answer was cut short. It is asked again only when the judging prompt changes.",
+  invalid: "The model's answer could not be used. It is asked again only when the judging prompt changes.",
   error: "The model could not be reached. It will be tried again.",
 };
 
-export function notEvaluatedText(reason: string): string {
-  if (!reason) return "Waiting its turn: the closest postings are judged first, a few each day.";
+/** Where a posting stands in the line for judging, and roughly when its turn comes. */
+export function inLineText(position: number | null | undefined, perDay: number | null | undefined): string {
+  if (position === null || position === undefined) {
+    return "Waiting its turn: the closest postings are judged first, a few each day.";
+  }
+  const place = `Number ${position} in line to be judged`;
+  if (perDay === 0) return `${place}. Judging is off: Settings → Ranking sets 0 a day.`;
+  if (perDay === null || perDay === undefined) {
+    return `${place}. Nothing is judged until your ranking settings are fixed in Settings.`;
+  }
+  const days = Math.ceil(position / perDay);
+  return `${place}: about ${days === 1 ? "a day" : `${days} days`} away, at ${perDay} a day.`;
+}
+
+export function notEvaluatedText(
+  reason: string,
+  position?: number | null,
+  perDay?: number | null,
+): string {
+  if (!reason) return inLineText(position, perDay);
   return NOT_EVALUATED_LABELS[reason] ?? `Not judged yet (${reason}).`;
 }
 

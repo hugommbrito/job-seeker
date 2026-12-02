@@ -120,6 +120,9 @@ services:
       # "nominatim" places offices' addresses through OpenStreetMap's geocoder; empty asks
       # nobody, and offices are placed by hand in the admin. Never used for anyone's home.
       GEOCODER: ${GEOCODER:-}
+      # Model calls per person in any 24 hours, under the gateway key's budget. Raised for a
+      # while to judge a backlog faster, then set back (runbook 12.1).
+      LLM_DAILY_CALLS_PER_USER: ${LLM_DAILY_CALLS_PER_USER:-100}
       # 1 once the gateway spike's fallback check has passed (ADR 0014).
       LLM_REFUSAL_FALLBACKS: ${LLM_REFUSAL_FALLBACKS:-0}
       # Names the app to every source it asks. Empty keeps the default; add a contact address.

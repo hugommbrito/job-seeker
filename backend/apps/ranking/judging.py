@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal
 
 import pydantic
-from django.db.models import F
+from django.db.models import F, QuerySet
 from django.utils import timezone
 
 from apps.experience.models import ExperienceBullet
@@ -339,17 +339,26 @@ def _left_today(person: Person) -> int:
     return max(0, person.soft.judged_per_day - judged)
 
 
-def _pool(limit: int) -> list[PostingScore]:
-    """In a tenant context: what is waiting to be judged, closest to a track first."""
-    waiting = (
+QUEUE_ORDER = (F("similarity").desc(nulls_last=True), "-posting__first_seen_at", "posting_id")
+
+
+def queue() -> QuerySet[PostingScore]:
+    """In a tenant context: what is waiting to be judged, in the order it will be, closest to
+    a track first. The feed numbers its postings from this, so that a person can see how far
+    down the line one is. An aggregator's snippet is never in it: it is set aside, not queued."""
+    return (
         PostingScore.objects.filter(eliminated=False, posting__closed_at__isnull=True)
         .filter(within_reach())
         .exclude(stage=ScoreStage.JUDGED, prompt_version=PROMPT_VERSION)
         .exclude(not_evaluated__in=FINAL, prompt_version=PROMPT_VERSION)
-        .select_related("posting", "posting__company", "track")
-        .order_by(F("similarity").desc(nulls_last=True), "-posting__first_seen_at", "posting_id")
+        .exclude(posting__description_is_snippet=True)
+        .order_by(*QUEUE_ORDER)
     )
-    return list(waiting[:limit])
+
+
+def _pool(limit: int) -> list[PostingScore]:
+    """In a tenant context: the first of the queue."""
+    return list(queue().select_related("posting", "posting__company", "track")[:limit])
 
 
 def _not_evaluated(user_id: int, score_id: int, reason: str) -> None:

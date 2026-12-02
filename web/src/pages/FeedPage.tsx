@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 
 import {
+  type Feed,
   type FeedItem,
   type FeedView,
   type Review,
@@ -222,12 +223,14 @@ function Actions({ item }: { item: FeedItem }) {
   );
 }
 
-function Item({ item }: { item: FeedItem }) {
+function Item({ item, perDay }: { item: FeedItem; perDay?: number | null }) {
   const canWrite = useCanWrite();
   const [open, setOpen] = useState(false);
   const { posting } = item;
   const address = webAddress(posting.url);
-  const facts = [salaryText(posting), item.track ? `Track: ${item.track}` : ""].filter(Boolean);
+  const closeness =
+    item.stage !== "judged" && item.similarity !== null ? `Closeness ${item.similarity.toFixed(2)}` : "";
+  const facts = [salaryText(posting), item.track ? `Track: ${item.track}` : "", closeness].filter(Boolean);
 
   return (
     <li className="rounded-lg border p-3 text-sm">
@@ -274,7 +277,9 @@ function Item({ item }: { item: FeedItem }) {
         </ul>
       )}
       {!item.eliminated && item.stage !== "judged" && (
-        <p className="mt-2 text-muted-foreground">{notEvaluatedText(item.not_evaluated)}</p>
+        <p className="mt-2 text-muted-foreground">
+          {notEvaluatedText(item.not_evaluated, item.queue_position, perDay)}
+        </p>
       )}
 
       {canWrite && <Actions item={item} />}
@@ -289,6 +294,31 @@ function Item({ item }: { item: FeedItem }) {
       </Button>
       {open && <Explanation item={item} />}
     </li>
+  );
+}
+
+/** What the "not judged yet" list is: a line, its pace, and what is not in it. */
+function QueueSummary({ feed }: { feed: Feed }) {
+  const pace =
+    feed.per_day === null
+      ? "Nothing is judged until your ranking settings are fixed in Settings."
+      : `${feed.per_day} are judged a day (Settings → Ranking).`;
+  return (
+    <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+      <p>
+        {feed.queued} in line to be judged, closest to your tracks first. {pace} Closeness compares
+        what a posting is about with each of your tracks, from 0 to 1; only the order it gives
+        counts.
+      </p>
+      {feed.snippets > 0 && (
+        <p>
+          {feed.snippets} came from a saved search with only their first lines. They are not in
+          line: each is judged once its whole text is added from “Add posting”, or once you follow a
+          company whose own board carries the same job.
+        </p>
+      )}
+      {feed.items.length < feed.waiting && <p>The first {feed.items.length} are listed.</p>}
+    </div>
   );
 }
 
@@ -524,9 +554,10 @@ export function FeedPage() {
       )}
       {/* Above the list, where what was hidden is listed: under it, nobody scrolls that far. */}
       {view === "ruled_out" && <Hidden />}
+      {view === "waiting" && feed.data && feed.data.waiting > 0 && <QueueSummary feed={feed.data} />}
       <ul className="flex flex-col gap-2">
         {feed.data?.items.map((item) => (
-          <Item key={item.id} item={item} />
+          <Item key={item.id} item={item} perDay={feed.data?.per_day} />
         ))}
       </ul>
     </div>

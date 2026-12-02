@@ -18,6 +18,15 @@ from tests.ranking_fixtures import TEXT, extracted, make_posting, nowhere, rank_
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("no_waiting")]
 
 JSON = "application/json"
+EMPTY = {
+    "ranked": 0,
+    "waiting": 0,
+    "ruled_out": 0,
+    "queued": 0,
+    "per_day": 20,
+    "snippets": 0,
+    "items": [],
+}
 
 
 @pytest.fixture
@@ -80,12 +89,43 @@ def test_the_feed_shows_each_posting_with_what_explains_its_place(
     assert detail["score"] == item["score"]
 
 
+def test_the_waiting_list_numbers_each_posting_in_line_and_counts_the_snippets_apart(
+    client, person, company, gateway
+):
+    with tenant_context(person.pk):
+        Profile.objects.create(soft={"judged_per_day": 0})
+    make_posting(company)
+    make_posting(company, text=TEXT + "\nTwo.")
+    make_posting(company, text=TEXT + "\nThree.", source="adzuna", description_is_snippet=True)
+    rank_and_judge(person)
+
+    waiting = _feed(client, "waiting")
+    assert (waiting["waiting"], waiting["queued"], waiting["snippets"], waiting["per_day"]) == (
+        3,
+        2,
+        1,
+        0,
+    )
+    # The places read down the list, in the order judging will take them; a snippet is never
+    # in line, since it is not judged until its whole text is added.
+    places = [item["queue_position"] for item in waiting["items"]]
+    assert [place for place in places if place is not None] == [1, 2]
+    (snippet,) = [item for item in waiting["items"] if item["queue_position"] is None]
+    assert snippet["not_evaluated"] == "snippet"
+    with tenant_context(person.pk):
+        assert [score.pk for score in judging.queue()] == [
+            item["id"] for item in waiting["items"] if item["queue_position"] is not None
+        ]
+    # Elsewhere the place is not asked for.
+    assert _feed(client, "ruled_out")["queued"] == 2
+
+
 def test_a_closed_posting_leaves_the_feed(client, person, company, gateway):
     posting = make_posting(company)
     rank_and_judge(person)
     assert _feed(client)["ranked"] == 1
     JobPosting.objects.filter(pk=posting.pk).update(closed_at=posting.first_seen_at)
-    assert _feed(client) == {"ranked": 0, "waiting": 0, "ruled_out": 0, "items": []}
+    assert _feed(client) == EMPTY
 
 
 def test_unfollowing_takes_a_companys_postings_out_of_the_lists_and_keeps_what_was_said(
@@ -103,7 +143,7 @@ def test_unfollowing_takes_a_companys_postings_out_of_the_lists_and_keeps_what_w
 
     with tenant_context(person.pk):
         Watch.objects.all().delete()
-    assert _feed(client) == {"ranked": 0, "waiting": 0, "ruled_out": 0, "items": []}
+    assert _feed(client) == EMPTY
     assert _feed(client, "ruled_out")["items"] == []
 
     # Following again brings them back as they were, the thumb included.
@@ -475,7 +515,7 @@ def test_another_persons_feed_is_out_of_reach_and_the_guests_is_empty(
     rank_and_judge(person)
     (item,) = _feed(client)["items"]
     other = client_for(make_user())
-    assert _feed(other) == {"ranked": 0, "waiting": 0, "ruled_out": 0, "items": []}
+    assert _feed(other) == EMPTY
     assert other.get(f"/api/feed/{item['id']}").status_code == 404
     assert other.post(f"/api/feed/{item['id']}/save").status_code == 404
     assert other.post(f"/api/feed/{item['id']}/hide-company").status_code == 404

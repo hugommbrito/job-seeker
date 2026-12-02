@@ -33,8 +33,10 @@ from apps.applications.models import Application
 from apps.companies.models import CompanyOffice
 from apps.geo.offices import cities_named, names_city, office_in, unlocated_office_in
 from apps.postings.models import JobPosting
+from apps.profiles.models import Profile
+from apps.profiles.settings import SoftSettings
 from apps.ranking.extraction import PROMPT_VERSION as EXTRACTION_VERSION
-from apps.ranking.judging import OFFICE_UNKNOWN, back_in_play
+from apps.ranking.judging import OFFICE_UNKNOWN, QUEUE_ORDER, back_in_play, queue
 from apps.ranking.models import (
     HiddenCompany,
     NeedsReview,
@@ -106,6 +108,8 @@ class FeedItem(Schema):
     feedback_note: str
     application_id: int | None
     judged_at: datetime | None
+    # Its place in the line for judging, from 1; none when it is not in the line.
+    queue_position: int | None = None
 
 
 class FeedDetail(FeedItem):
@@ -117,6 +121,12 @@ class FeedOut(Schema):
     ranked: int
     waiting: int
     ruled_out: int
+    # How many are in the line for judging, and how many are judged a day: none while the
+    # stored settings stop the ranking.
+    queued: int
+    per_day: int | None
+    # Waiting and never to be judged as they are: an aggregator sent only their first lines.
+    snippets: int
     items: list[FeedItem]
 
 
@@ -198,9 +208,8 @@ def _view(view: str) -> QuerySet[PostingScore]:
         return scores.filter(eliminated=True).order_by("-updated_at", "-id")
     scores = scores.filter(eliminated=False, application__isnull=True)
     if view == "waiting":
-        return scores.exclude(stage=ScoreStage.JUDGED).order_by(
-            F("similarity").desc(nulls_last=True), "-posting__first_seen_at", "-id"
-        )
+        # The queue's own order, so that the numbers in line read down the list.
+        return scores.exclude(stage=ScoreStage.JUDGED).order_by(*QUEUE_ORDER)
     return scores.filter(stage=ScoreStage.JUDGED).order_by(F("score").desc(nulls_last=True), "-id")
 
 
@@ -222,12 +231,34 @@ def feed(
 ) -> FeedOut:
     scores = list(_view(view)[:limit])
     extractions = _extractions(scores)
+    line = list(queue().values_list("pk", flat=True))
+    places = {pk: place for place, pk in enumerate(line, start=1)} if view == "waiting" else {}
     return FeedOut(
         ranked=_view("ranked").count(),
         waiting=_view("waiting").count(),
         ruled_out=_view("ruled_out").count(),
-        items=[FeedItem(**_item(score, extractions.get(score.posting_id))) for score in scores],
+        queued=len(line),
+        per_day=_per_day(),
+        snippets=_view("waiting").filter(posting__description_is_snippet=True).count(),
+        items=[
+            FeedItem(
+                **_item(score, extractions.get(score.posting_id)),
+                queue_position=places.get(score.pk),
+            )
+            for score in scores
+        ],
     )
+
+
+def _per_day() -> int | None:
+    """How many postings a day are judged for this person. None while their stored settings
+    hold a weight the scorer does not know: nothing is judged until they fix it."""
+    profile = Profile.objects.filter(user_id=current_user_id()).first()
+    try:
+        soft = SoftSettings.model_validate((profile.soft if profile else None) or {})
+    except pydantic.ValidationError:
+        return None
+    return soft.judged_per_day
 
 
 def _score(score_id: int) -> PostingScore:

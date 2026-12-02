@@ -28,6 +28,20 @@ PRICES: dict[str, Price] = {
         cache_write=Decimal("5.00"),
         cache_read=Decimal("0.20"),
     ),
+    # The candidates of ADR 0044. Haiku's prices are those for prompts under 100,000 tokens,
+    # which every prompt here is.
+    "claude-sonnet-5-5": Price(
+        input=Decimal("2.00"),
+        output=Decimal("10.00"),
+        cache_write=Decimal("2.50"),
+        cache_read=Decimal("0.10"),
+    ),
+    "claude-haiku-5-5": Price(
+        input=Decimal("0.10"),
+        output=Decimal("0.50"),
+        cache_write=Decimal("0.125"),
+        cache_read=Decimal("0.01"),
+    ),
 }
 
 # Embedding models are priced on their input alone.

@@ -64,8 +64,8 @@ function item(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function feed(items: unknown[], counts: Partial<Record<"ranked" | "waiting" | "ruled_out", number>> = {}) {
-  return { ranked: 1, waiting: 1, ruled_out: 1, ...counts, items };
+function feed(items: unknown[], counts: Record<string, number | null> = {}) {
+  return { ranked: 1, waiting: 1, ruled_out: 1, queued: 0, per_day: 20, snippets: 0, ...counts, items };
 }
 
 const QUIET = {
@@ -109,6 +109,45 @@ describe("FeedPage", () => {
     expect(screen.getByText("Asks for French, which is not in the evidence.")).toBeInTheDocument();
     expect(screen.getByText("seniority: the title names no level")).toBeInTheDocument();
     expect(await screen.findByText(/We need SQL\./)).toBeInTheDocument();
+  });
+
+  it("numbers the postings waiting in line and says when their turn comes", async () => {
+    const waiting = (id: number, place: number | null, similarity: number) =>
+      item({
+        id,
+        stage: "embedded",
+        score: null,
+        breakdown: {},
+        components: {},
+        requirements: [],
+        risks: [],
+        reviews: [],
+        similarity,
+        queue_position: place,
+        posting: posting({ id, title: `Posting ${id}` }),
+      });
+    serve({
+      ...QUIET,
+      "GET /api/feed": (request) => {
+        const view = new URL(request.url).searchParams.get("view");
+        return json(
+          200,
+          view === "waiting"
+            ? feed([waiting(1, 1, 0.61), waiting(2, 45, 0.48)], { waiting: 120, queued: 100, snippets: 20 })
+            : feed([]),
+        );
+      },
+    });
+    const user = userEvent.setup();
+    page();
+
+    await user.click(await screen.findByRole("tab", { name: /Not judged yet/ }));
+    expect(await screen.findByText(/100 in line to be judged, closest to your tracks first\. 20 are judged a day/)).toBeInTheDocument();
+    expect(screen.getByText(/20 came from a saved search with only their first lines/)).toBeInTheDocument();
+    expect(screen.getByText("The first 2 are listed.")).toBeInTheDocument();
+    expect(screen.getByText("Number 1 in line to be judged: about a day away, at 20 a day.")).toBeInTheDocument();
+    expect(screen.getByText("Number 45 in line to be judged: about 3 days away, at 20 a day.")).toBeInTheDocument();
+    expect(screen.getByText("Closeness 0.61")).toBeInTheDocument();
   });
 
   it("says why a posting was ruled out and why another is not judged yet", async () => {
