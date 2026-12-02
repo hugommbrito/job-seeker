@@ -3108,6 +3108,17 @@
           "posting": {
             "$ref": "#/components/schemas/PostingBrief"
           },
+          "queue_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Position"
+          },
           "requirements": {
             "items": {
               "$ref": "#/components/schemas/RequirementOut"
@@ -3275,6 +3286,17 @@
           "posting": {
             "$ref": "#/components/schemas/PostingBrief"
           },
+          "queue_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Position"
+          },
           "requirements": {
             "items": {
               "$ref": "#/components/schemas/RequirementOut"
@@ -3373,12 +3395,31 @@
             "title": "Items",
             "type": "array"
           },
+          "per_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Day"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
           "ranked": {
             "title": "Ranked",
             "type": "integer"
           },
           "ruled_out": {
             "title": "Ruled Out",
+            "type": "integer"
+          },
+          "snippets": {
+            "title": "Snippets",
             "type": "integer"
           },
           "waiting": {
@@ -3390,6 +3431,9 @@
           "ranked",
           "waiting",
           "ruled_out",
+          "queued",
+          "per_day",
+          "snippets",
           "items"
         ],
         "title": "FeedOut",

@@ -1,7 +1,8 @@
 # 0010. Telegram: linked by polling from the worker, delivered once, quiet hours per user
 
 2026-11-24. Accepted. Settles how "Telegram (one bot, linked per user)" in the implementation
-plan, section 7, Phase 1, is built; the deployment part is untested until a bot exists.
+plan, section 7, Phase 1, is built. The deployment part was confirmed on the server on
+2026-12-02 (see "Seen on the server" below).
 Where the bot token lives is superseded by [ADR 0013](0013-worker-secrets-are-coolify-variables.md).
 
 ## Context
@@ -34,3 +35,15 @@ to the bot are untrusted input. The bot token is the key to the whole bot.
 - Linking takes up to a minute to be noticed. That is the price of not exposing a webhook.
 - One `notifications.poll_telegram` run is recorded per minute, which makes it the most
   frequent row in `operations_taskrun`; the 30-day retention keeps that bounded.
+
+## Seen on the server (2026-12-02)
+
+- **The bot did not work until then, and nothing said so.** The bot's username was set and its
+  token was not, so Settings offered a link that nobody read: 5044 `notifications.poll_telegram`
+  runs in a row were recorded as `ok` with `not_configured`, and no chat was linked. A run with
+  no token is not an error by design (the bot is optional), but a username without a token is a
+  half-configured bot, and only a diagnostic from the worker's shell showed it.
+- Once the token was set and the app redeployed: `getMe` named the same bot as
+  `TELEGRAM_BOT_USERNAME`, no webhook was registered, and a link from Settings was taken up by
+  the next run (`updates: 1, linked: 1`) and answered in the chat. Polling from the worker,
+  linking by code and sending all work as decided.

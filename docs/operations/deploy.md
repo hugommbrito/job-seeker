@@ -336,11 +336,18 @@ Create a bot with Telegram's BotFather. Its token goes to `TELEGRAM_BOT_TOKEN`, 
 to `TELEGRAM_BOT_USERNAME`, both in the app (7.1). No webhook is registered: the worker polls.
 Then link a chat from the app's settings and press **Send a test**.
 
-**Found on 2026-11-29, fixed in the code since:** the HTTP library logged every request's full
-address, and the bot's token is part of its address, so the worker wrote the token to its log
-once a minute from the day the bot was configured. Every commit after that fix silences the
-library by name. **Verify** after deploying it, and then replace the token, because the old one
-is in whatever kept the worker's log:
+**Check that the worker has the token, not only the app the username.** With the username set
+and no token, Settings offers a link that nobody reads, and every `notifications.poll_telegram`
+run is recorded as `ok` with `not_configured` (seen on 2026-12-02, ADR 0010). A `/start` sent to
+the bot by hand, with no code, must be answered within a minute with "That link has expired or
+is not valid"; silence means the worker is not reading the bot.
+
+**Found on 2026-11-29 by reading the code, fixed since (`ee4f69a`):** the HTTP library logged
+every request's full address, and the bot's token is part of its address, so a worker that had
+the token wrote it to its log once a minute. Every commit after that fix silences the library by
+name. On an instance that ran an older commit with the token set, replace the token, because the
+old one is in whatever kept the worker's log. (On the first instance the worker had no token
+until after the fix, so nothing was logged.) Check, after deploying:
 
 ```sh
 # 0 once the fix is deployed (count again after a few minutes of the new container running)
@@ -1393,3 +1400,107 @@ its text.
    only by the role in their text. A `MISMATCH` line says what came instead; the set is a
    person's judgement and may be the thing to correct.
 
+
+## 12. After the phases
+
+### 12.1 Judging a backlog faster
+
+Judging takes the postings closest to a person's tracks first, up to the number set in
+**Settings → Ranking** (20 a day by default, 100 at most). Each posting costs up to two model
+calls: its reading, shared by everyone, and the person's verdict. A backlog of several hundred
+therefore waits weeks. To clear it once, raise both limits for a few days, then set them back.
+The feed's **Not judged yet** tab numbers each posting in line and says how far away its turn
+is; a posting found only by Adzuna is never in line
+([ADR 0017](../adr/0017-adzuna-is-discovery-only.md)).
+
+1. See what is waiting and what a call costs here. On the worker; it prints ids and counts only:
+
+   ```sh
+   docker exec $(docker ps -qf name=worker-) entrypoint manage shell -c "from datetime import timedelta
+   from django.db.models import Avg, Count, Sum
+   from django.utils import timezone
+   from apps.accounts.models import User
+   from apps.llm.models import LlmCall
+   from apps.ranking.judging import queue
+   from apps.ranking.models import PostingScore, ScoreStage
+   from apps.ranking.pipeline import within_reach
+   from apps.tenancy.context import tenant_context
+   for u in User.objects.exclude(role='demo'):
+       with tenant_context(u.pk):
+           seen = PostingScore.objects.filter(posting__closed_at__isnull=True, eliminated=False).filter(within_reach())
+           print(u.pk, 'in line:', queue().count())
+           print(u.pk, 'not judged, by source, snippet, reason:', list(seen.exclude(stage=ScoreStage.JUDGED).values_list('posting__source', 'posting__description_is_snippet', 'not_evaluated').annotate(n=Count('id')).order_by('-n')))
+           print(u.pk, 'judged, by source:', list(seen.filter(stage=ScoreStage.JUDGED).values_list('posting__source').annotate(n=Count('id'))))
+           since = timezone.now() - timedelta(days=7)
+           print(u.pk, 'calls in 7 days, by task: count, average and total USD:', list(LlmCall.objects.filter(created_at__gte=since).values_list('task').annotate(n=Count('id'), avg=Avg('estimated_cost_usd'), total=Sum('estimated_cost_usd'))))"
+   ```
+
+   A posting in line costs about the average of an `extractor` call plus a `fit-judge` call;
+   one that someone else's judging already read costs only the second.
+2. Set the variable in the app and redeploy:
+
+   | Variable | Value |
+   | --- | --- |
+   | `LLM_DAILY_CALLS_PER_USER` | Model calls per person in any 24 hours (100 when unset). Reading email takes up to 40 of them; a posting takes up to two. 300 leaves room for 100 postings a day |
+
+   Then raise **Settings → Ranking → Postings judged a day** to the number wanted.
+3. The gateway key's budget bounds everything (20 USD per 30 days, unless it was changed in
+   7.3). Multiply what step 1 gave for a posting by the number in line, and raise the budget
+   if it would not cover it:
+
+   ```sh
+   read -rs LITELLM_MASTER_KEY && read -rs WORKER_KEY
+   docker run --rm --network coolify curlimages/curl -sS http://litellm:4000/key/update \
+     -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
+     -d "{\"key\": \"$WORKER_KEY\", \"max_budget\": 60}" \
+     | sed -E 's/"key":"[^"]*"/"key":"(hidden)"/' | cut -c1-400
+   ```
+
+   The answer repeats the key, which is why the command hides it.
+4. **Verify** in **Operations** that `ranking.rank` judges more a day, and in the feed that the
+   number in line falls. When it is low, set the variable and the daily number back.
+
+### 12.2 Candidate models for judging
+
+The gateway has two aliases no task uses: `candidate-sonnet` (Claude Sonnet 5.5) and
+`candidate-haiku` (Claude Haiku 5.5) ([ADR 0044](../adr/0044-candidate-models-for-judging.md)).
+They exist so that `eval_ranking` can compare them with the current model on the person's own
+labels (9.11) before any task is moved.
+
+1. Redeploy the gateway resource, so that it carries the new configuration. No new variable:
+   both use the Anthropic key it already has.
+2. Let the worker's key call them. The list replaces the one from 9.8:
+
+   ```sh
+   read -rs LITELLM_MASTER_KEY && read -rs WORKER_KEY
+   docker run --rm --network coolify curlimages/curl -sS http://litellm:4000/key/update \
+     -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
+     -d "{\"key\": \"$WORKER_KEY\", \"models\": [\"extractor\", \"fit-judge\", \"email-classifier\", \"writer\", \"embedder\", \"candidate-sonnet\", \"candidate-haiku\"]}" \
+     | sed -E 's/"key":"[^"]*"/"key":"(hidden)"/' | cut -c1-400
+   ```
+
+3. **Verify** each answers, from the worker's key (two very small paid calls):
+
+   ```sh
+   for m in candidate-sonnet candidate-haiku; do
+     docker run --rm --network coolify curlimages/curl -sS http://litellm:4000/v1/messages \
+       -H "Authorization: Bearer $WORKER_KEY" -H 'Content-Type: application/json' \
+       -d "{\"model\": \"$m\", \"max_tokens\": 256, \"messages\": [{\"role\": \"user\", \"content\": \"Reply with OK.\"}]}" | cut -c1-300; echo
+   done
+   ```
+
+   Each answer names its model (`claude-sonnet-5-5`, `claude-haiku-5-5`). An error naming the
+   key means step 2 did not take.
+4. With a labelled and frozen set (9.11, steps 3 and 4), compare both at once. The threshold
+   is fixed before the run:
+
+   ```sh
+   docker exec -i $(docker ps -qf name=worker-) entrypoint manage eval_ranking --set - --run --max-drop 0.05 \
+     --variant sonnet:extractor=candidate-sonnet,fit-judge=candidate-sonnet \
+     --variant haiku:extractor=candidate-haiku,fit-judge=candidate-haiku < ~/labels-v1.json
+   ```
+
+   Without `--run` it prints the calls it would make. The report gives each candidate's numbers
+   beside the current model's, its cost, and a decision. A candidate that passes is adopted by
+   pointing the task's alias (`extractor`, `fit-judge`) at its model in
+   `infra/litellm/config.yaml`, in a commit of its own, and redeploying the gateway.

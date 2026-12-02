@@ -2706,6 +2706,8 @@ export interface components {
             /** Not Evaluated */
             not_evaluated: string;
             posting: components["schemas"]["PostingBrief"];
+            /** Queue Position */
+            queue_position?: number | null;
             /** Requirements */
             requirements: components["schemas"]["RequirementOut"][];
             /** Reviews */
@@ -2753,6 +2755,8 @@ export interface components {
             /** Not Evaluated */
             not_evaluated: string;
             posting: components["schemas"]["PostingBrief"];
+            /** Queue Position */
+            queue_position?: number | null;
             /** Requirements */
             requirements: components["schemas"]["RequirementOut"][];
             /** Reviews */
@@ -2775,10 +2779,16 @@ export interface components {
         FeedOut: {
             /** Items */
             items: components["schemas"]["FeedItem"][];
+            /** Per Day */
+            per_day: number | null;
+            /** Queued */
+            queued: number;
             /** Ranked */
             ranked: number;
             /** Ruled Out */
             ruled_out: number;
+            /** Snippets */
+            snippets: number;
             /** Waiting */
             waiting: number;
         };
