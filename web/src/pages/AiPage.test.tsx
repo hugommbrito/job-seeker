@@ -68,7 +68,17 @@ describe("AiTaskPage", () => {
         json(200, { task: "fit-judge", days: [day("2026-12-01", { answered: 3, failed: 1, cost_usd: "0.05" }), day("2026-12-02")] }),
       "GET /api/ai/calls": () => json(200, { items: [CALL], next_before: null }),
       "GET /api/ai/calls/77": () =>
-        json(200, { ...CALL, response: { risks: ["<b>Asks for French</b>"], seniority: "match" } }),
+        json(200, {
+          ...CALL,
+          response: { risks: ["<b>Asks for French</b>"], seniority: "match" },
+          prompt: {
+            status: "identical",
+            system: "You judge a posting against the evidence.",
+            content: "Title: Data Analyst\n<posting>\n<img src=x>We need SQL.\n</posting>",
+            output: "FitVerdict",
+            note: "",
+          },
+        }),
     });
     const user = userEvent.setup();
     renderPage(<AiTaskPage />, { path: "/operations/ai/fit-judge", route: "/operations/ai/:task" });
@@ -91,5 +101,11 @@ describe("AiTaskPage", () => {
     expect(within(dialog).getByText(/<b>Asks for French<\/b>/)).toBeInTheDocument();
     expect(dialog.querySelector("b")).toBeNull();
     expect(within(dialog).getByText("US$ 0.0123")).toBeInTheDocument();
+
+    // What was sent, checked against the call, and the posting's own markup kept as text.
+    expect(within(dialog).getByText(/Exactly what was sent/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/<img src=x>We need SQL\./)).toBeInTheDocument();
+    expect(dialog.querySelector("img")).toBeNull();
+    expect(within(dialog).getByText(/answer asked for: FitVerdict/)).toBeInTheDocument();
   });
 });

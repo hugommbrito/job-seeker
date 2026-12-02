@@ -3,6 +3,7 @@ rewrites of a tailored CV, and making its PDF."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
@@ -133,24 +134,45 @@ def _vocabulary(build: CvBuild) -> list[str]:
     return sorted(named.values(), key=str.casefold)
 
 
+@dataclass(frozen=True)
+class RewriteInput:
+    content: str
+    words: dict[int, str]
+    language: Language
+    requirements: list[dict[str, Any]]
+
+
+def rewrite_input(build: CvBuild) -> RewriteInput:
+    """In a tenant context: what the writer is sent for a build, with what checking its answer
+    needs. One definition, so that the AI usage page can show again exactly what was sent."""
+    analysis = PostingAnalysis.objects.filter(application_id=build.application_id).first()
+    extraction = (analysis.extraction if analysis else None) or {}
+    requirements = list(extraction.get("requirements", []))
+    words = building.role_words(build)
+    sources_by_role: dict[int, list[Source]] = {}
+    for line in build.lines.order_by("position", "id"):
+        sources_by_role.setdefault(line.role_id, []).extend(
+            rewriting.source_of(line, words.get(line.role_id, ""))
+        )
+    language: Language = "fr-CA" if build.language == "fr-CA" else "en-CA"
+    content = rewriting.model_input(language, requirements, build.roles, sources_by_role)
+    return RewriteInput(content, words, language, requirements)
+
+
 @shared_task(name="cv.propose_rewrites", soft_time_limit=4 * 60, time_limit=5 * 60)
 def propose_rewrites(user_id: int, build_id: int) -> None:
     with tenant_context(user_id):
         build = CvBuild.objects.filter(pk=build_id, status=BuildStatus.DRAFTING).first()
         if build is None:
             return
-        analysis = PostingAnalysis.objects.filter(application_id=build.application_id).first()
-        extraction = (analysis.extraction if analysis else None) or {}
-        requirements = list(extraction.get("requirements", []))
-        words = building.role_words(build)
-        sources_by_role: dict[int, list[Source]] = {}
-        for line in build.lines.order_by("position", "id"):
-            sources_by_role.setdefault(line.role_id, []).extend(
-                rewriting.source_of(line, words.get(line.role_id, ""))
-            )
+        given = rewrite_input(build)
+        content, words, language, requirements = (
+            given.content,
+            given.words,
+            given.language,
+            given.requirements,
+        )
         vocabulary = _vocabulary(build)
-        language: Language = "fr-CA" if build.language == "fr-CA" else "en-CA"
-        content = rewriting.model_input(language, requirements, build.roles, sources_by_role)
 
     # The call happens outside any tenant context, which is an open transaction.
     result: TaskResult[Rewrite] = run_task(

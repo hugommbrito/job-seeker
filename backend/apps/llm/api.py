@@ -23,6 +23,7 @@ from apps.accounts.models import Role, User
 from apps.llm import usage
 from apps.llm.config import spec_for
 from apps.llm.models import CallOutcome, LlmCall
+from apps.llm.rebuild import rebuild
 from apps.llm.registry import AI_TASKS
 from apps.profiles.models import Profile
 from apps.profiles.settings import SoftSettings
@@ -122,9 +123,22 @@ class CallsOut(Schema):
     next_before: int | None
 
 
+class PromptOut(Schema):
+    # identical: built again and proven, by its hash, to be exactly what was sent. changed: what
+    # would be sent today, the source or the instructions having changed. gone: its source was
+    # deleted. not_rebuildable: a kind of call that is not one source's prompt.
+    status: str
+    system: str
+    content: str
+    output: str
+    note: str
+
+
 class CallDetail(CallOut):
     # The validated answer the app stored, when the call was answered.
     response: dict[str, Any] | None
+    # What was sent, built again from its source (apps.llm.rebuild). Untrusted text throughout.
+    prompt: PromptOut
 
 
 def _totals(totals: usage.Totals) -> TotalsOut:
@@ -266,6 +280,17 @@ def calls(
 @router.get("/calls/{int:call_id}", response=CallDetail)
 @demo_readable
 def call_detail(request: HttpRequest, call_id: int) -> CallDetail:
-    """One of the person's calls, with the answer the app stored."""
+    """One of the person's calls, with what it sent and the answer the app stored."""
     call = get_object_or_404(LlmCall, pk=call_id)
-    return CallDetail(**_call_out(call), response=call.response)
+    sent = rebuild(call)
+    return CallDetail(
+        **_call_out(call),
+        response=call.response,
+        prompt=PromptOut(
+            status=sent.status,
+            system=sent.system,
+            content=sent.content,
+            output=sent.output,
+            note=sent.note,
+        ),
+    )

@@ -53,7 +53,7 @@ export interface paths {
         };
         /**
          * Call Detail
-         * @description One of the person's calls, with the answer the app stored.
+         * @description One of the person's calls, with what it sent and the answer the app stored.
          */
         get: operations["apps_llm_api_call_detail"];
         put?: never;
@@ -2229,6 +2229,7 @@ export interface components {
             outcome: components["schemas"]["CallOutcome"];
             /** Output Tokens */
             output_tokens: number;
+            prompt: components["schemas"]["PromptOut"];
             /** Prompt Version */
             prompt_version: string;
             /** Response */
@@ -3416,6 +3417,19 @@ export interface components {
             soft?: components["schemas"]["SoftSettings"] | null;
             /** Timezone */
             timezone?: string | null;
+        };
+        /** PromptOut */
+        PromptOut: {
+            /** Content */
+            content: string;
+            /** Note */
+            note: string;
+            /** Output */
+            output: string;
+            /** Status */
+            status: string;
+            /** System */
+            system: string;
         };
         /**
          * Proposal

@@ -56,6 +56,7 @@ added and the old one gets a line pointing to it.
 | [0046](0046-sector-tags-are-suggested-twenty-companies-to-a-call.md) | Sector tags are suggested twenty companies to a call, and kept only on a quote | Accepted |
 | [0047](0047-the-companies-a-search-names-are-followed-once-their-board-is-found.md) | The companies a saved search names are followed once their own board is found | Accepted |
 | [0048](0048-a-persons-model-calls-are-theirs-to-see-task-by-task.md) | A person's model calls are theirs to see, task by task | Accepted |
+| [0049](0049-what-a-call-sent-is-rebuilt-and-proven-by-its-hash.md) | What a call sent is built again from its source and proven by its hash, never stored | Accepted |
 
 ## Format
 

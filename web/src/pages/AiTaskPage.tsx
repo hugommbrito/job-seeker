@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { type AiCall, type Totals, useAiCall, useAiCalls, useAiHistory, useAiOverview } from "@/api/ai";
+import { type AiCall, type AiCallDetail, type Totals, useAiCall, useAiCalls, useAiHistory, useAiOverview } from "@/api/ai";
 import { DailyCharts } from "@/components/ai/DailyCharts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,40 @@ function OutcomeBadge({ outcome }: { outcome: string }) {
   return <Badge variant={variant}>{OUTCOME_LABELS[outcome] ?? outcome}</Badge>;
 }
 
-/** One call: what it was about, how it ended, what it cost, and what came back. */
+const SENT_STATUS: Record<string, string> = {
+  identical: "Exactly what was sent: built again from its source and checked against the call.",
+  changed: "Not exactly what was sent.",
+  gone: "Cannot be shown again.",
+  not_rebuildable: "Cannot be shown again.",
+};
+
+/** What the call sent, built again from its source. Untrusted text: shown as text. */
+function Sent({ prompt }: { prompt: AiCallDetail["prompt"] }) {
+  const shown = prompt.system || prompt.content;
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="font-medium">What was sent</h3>
+      <p className="text-xs">
+        <span className={prompt.status === "identical" ? "" : "text-destructive"}>{SENT_STATUS[prompt.status]}</span>{" "}
+        {prompt.note && <span className="text-muted-foreground">{prompt.note}</span>}
+      </p>
+      {shown && (
+        <>
+          <details className="text-xs">
+            <summary className="cursor-pointer">Instructions{prompt.output && ` (answer asked for: ${prompt.output})`}</summary>
+            <pre className="mt-1 max-h-80 overflow-auto rounded-md bg-muted p-2 whitespace-pre-wrap">{prompt.system}</pre>
+          </details>
+          <details className="text-xs" open>
+            <summary className="cursor-pointer">Content</summary>
+            <pre className="mt-1 max-h-80 overflow-auto rounded-md bg-muted p-2 whitespace-pre-wrap">{prompt.content}</pre>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** One call: what it was about, how it ended, what it cost, what was sent and what came back. */
 function CallDialog({ id, onClose }: { id: number | null; onClose: () => void }) {
   const detail = useAiCall(id);
   const call = detail.data;
@@ -85,6 +118,7 @@ function CallDialog({ id, onClose }: { id: number | null; onClose: () => void })
                 </div>
               ))}
             </dl>
+            <Sent prompt={call.prompt} />
             <section className="flex flex-col gap-1">
               <h3 className="font-medium">What came back</h3>
               {/* The model's answer, as the app checked and stored it: text, never markup. */}

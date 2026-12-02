@@ -1611,6 +1611,9 @@
             "title": "Output Tokens",
             "type": "integer"
           },
+          "prompt": {
+            "$ref": "#/components/schemas/PromptOut"
+          },
           "prompt_version": {
             "title": "Prompt Version",
             "type": "string"
@@ -1648,7 +1651,8 @@
           "cache_write_tokens",
           "cost_usd",
           "latency_ms",
-          "response"
+          "response",
+          "prompt"
         ],
         "title": "CallDetail",
         "type": "object"
@@ -4974,6 +4978,39 @@
         "title": "ProfilePatch",
         "type": "object"
       },
+      "PromptOut": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "output": {
+            "title": "Output",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "system": {
+            "title": "System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "system",
+          "content",
+          "output",
+          "note"
+        ],
+        "title": "PromptOut",
+        "type": "object"
+      },
       "Proposal": {
         "additionalProperties": false,
         "description": "The reading after code checked it.\n\n``issues`` names the fields whose values were dropped because their quote was not in the\nposting. ``conflicts`` names the fields where the source's own data and the text disagreed;\nthe source's value is the one shown.",
@@ -7765,7 +7802,7 @@
     },
     "/api/ai/calls/{call_id}": {
       "get": {
-        "description": "One of the person's calls, with the answer the app stored.",
+        "description": "One of the person's calls, with what it sent and the answer the app stored.",
         "operationId": "apps_llm_api_call_detail",
         "parameters": [
           {
