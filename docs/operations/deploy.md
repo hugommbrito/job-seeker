@@ -916,7 +916,9 @@ it would send.
    The trial takes its cases from each stratum in turn, judged first, since a case a filter
    rules out makes no call. It prints its calls and their cost: the full run costs at most that
    cost per call times the "at most N model call(s)" the plan printed. The kept file has numbers
-   and ids only.
+   and ids only. Seen on 2026-12-02, a first full run of 30 cases: 90 calls, about US$3.30
+   estimated. Real postings are longer than the made-up ones: a call cost about three times as
+   much.
 
 **Comparing a cheaper model** needs an alias for it, and an alias needs three things
 (section 7.3): an entry in `infra/litellm/config.yaml`, the provider's key in the gateway's own
