@@ -20,6 +20,13 @@ API = "https://api.telegram.org"
 TIMEOUT_SECONDS = 10.0
 
 
+class TelegramUnavailable(Exception):
+    """The Bot API could not be reached, or refused the call (a revoked token, a webhook set on
+    the bot). The message is a short reason such as "http_401" or "ConnectError", never a URL or
+    the API's own text, so the run that hit it can record it and fail where Operations shows it.
+    """
+
+
 @dataclass(frozen=True)
 class SendResult:
     ok: bool
@@ -87,14 +94,22 @@ class TelegramBot:
         return SendResult(False, f"http_{status}")
 
     def updates(self, offset: int) -> list[Update]:
+        """Raises TelegramUnavailable rather than answering "nothing new": an empty list hid a
+        bot that could not read its messages behind runs that all looked fine."""
         try:
-            _status, payload = self._call(
+            status, payload = self._call(
                 "getUpdates", {"offset": offset, "timeout": 0, "allowed_updates": ["message"]}
             )
-        except httpx2.HTTPError:
-            return []
+        except httpx2.HTTPError as error:
+            failure = type(error).__name__
+        else:
+            failure = "" if payload.get("ok") else f"http_{status}"
+        # Raised outside the except block, so the HTTP library's exception, whose text holds the
+        # address and so the token, is not chained to it and never reaches a traceback.
+        if failure:
+            raise TelegramUnavailable(failure)
         found = []
-        for item in payload.get("result", []) if payload.get("ok") else []:
+        for item in payload.get("result", []):
             message = item.get("message") or {}
             chat = message.get("chat") or {}
             found.append(

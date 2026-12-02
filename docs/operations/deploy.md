@@ -337,10 +337,12 @@ to `TELEGRAM_BOT_USERNAME`, both in the app (7.1). No webhook is registered: the
 Then link a chat from the app's settings and press **Send a test**.
 
 **Check that the worker has the token, not only the app the username.** With the username set
-and no token, Settings offers a link that nobody reads, and every `notifications.poll_telegram`
-run is recorded as `ok` with `not_configured` (seen on 2026-12-02, ADR 0010). A `/start` sent to
-the bot by hand, with no code, must be answered within a minute with "That link has expired or
-is not valid"; silence means the worker is not reading the bot.
+and no token, Settings offers a link that nobody reads (seen on 2026-12-02, ADR 0010). Every
+`notifications.poll_telegram` run then fails in **Operations** with `TelegramHalfConfigured` and
+`token_missing`; a token Telegram refuses, or a webhook set on the bot, fails it with
+`TelegramUnavailable` and the status (`http_401`, `http_409`). Before that change both were
+recorded as `ok`. A `/start` sent to the bot by hand, with no code, must be answered within a
+minute with "That link has expired or is not valid".
 
 **Found on 2026-11-29 by reading the code, fixed since (`ee4f69a`):** the HTTP library logged
 every request's full address, and the bot's token is part of its address, so a worker that had

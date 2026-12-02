@@ -47,3 +47,9 @@ to the bot are untrusted input. The bot token is the key to the whole bot.
   `TELEGRAM_BOT_USERNAME`, no webhook was registered, and a link from Settings was taken up by
   the next run (`updates: 1, linked: 1`) and answered in the chat. Polling from the worker,
   linking by code and sending all work as decided.
+- **Changed after it:** a run with the username and no token now fails
+  (`TelegramHalfConfigured`, counted as `token_missing`), and so does a poll that Telegram
+  refuses or that cannot reach it (`TelegramUnavailable`, counted by status, such as `http_401`
+  for a revoked token or `http_409` for a webhook set on the bot). Before, the client answered
+  "no messages" to both, and the run looked fine. A run with neither is still `ok`: no bot is a
+  choice. Operations counts the failures and marks the task overdue.

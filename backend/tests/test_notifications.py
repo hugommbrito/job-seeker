@@ -14,7 +14,7 @@ from apps.accounts.models import Role
 from apps.notifications import service, tasks
 from apps.notifications.models import Delivery, DeliveryStatus, Notification, NotificationChannel
 from apps.notifications.quiet import in_quiet_hours
-from apps.notifications.telegram import TelegramBot, Update
+from apps.notifications.telegram import TelegramBot, TelegramUnavailable, Update
 from apps.operations.models import TaskRun
 from apps.profiles.models import Profile
 from apps.profiles.settings import QuietHours
@@ -243,12 +243,44 @@ def test_the_guest_is_never_a_recipient(make_user):
     assert guest.pk not in service.recipients()
 
 
-def test_scheduled_runs_are_recorded(bot, monkeypatch):
+def test_scheduled_runs_are_recorded(bot, monkeypatch, settings):
     tasks.deliver.delay()
+    # No bot at all is a choice: the run is fine and says the bot is not configured.
+    settings.TELEGRAM_BOT_USERNAME = ""
     monkeypatch.setattr("apps.notifications.tasks.get_bot", lambda: None)
     tasks.poll_telegram.delay()
     runs = dict(TaskRun.objects.values_list("name", "outcome"))
     assert runs == {"notifications.deliver": "ok", "notifications.poll_telegram": "ok"}
+    assert TaskRun.objects.get(name="notifications.poll_telegram").counts == {"not_configured": 1}
+
+
+def test_a_username_without_a_token_fails_every_run(monkeypatch, settings):
+    # Settings offers a link with only the username; with no token nobody reads the answer.
+    settings.TELEGRAM_BOT_USERNAME = "example_jobs_bot"
+    monkeypatch.setattr("apps.notifications.tasks.get_bot", lambda: None)
+    with pytest.raises(tasks.TelegramHalfConfigured):
+        tasks.poll_telegram.delay()
+    run = TaskRun.objects.get(name="notifications.poll_telegram")
+    assert (run.outcome, run.error, run.counts) == (
+        "error",
+        "TelegramHalfConfigured",
+        {"token_missing": 1},
+    )
+
+
+def test_a_refused_poll_fails_the_run_and_reads_nothing(member, bot):
+    class RefusingBot(FakeBot):
+        def updates(self, offset):
+            raise TelegramUnavailable("http_401")
+
+    refusing = RefusingBot()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("apps.notifications.tasks.get_bot", lambda: refusing)
+        with pytest.raises(TelegramUnavailable):
+            tasks.poll_telegram.delay()
+    run = TaskRun.objects.get(name="notifications.poll_telegram")
+    assert (run.outcome, run.error, run.counts) == ("error", "TelegramUnavailable", {"http_401": 1})
+    assert refusing.sent == []
 
 
 @pytest.mark.parametrize(
@@ -311,3 +343,33 @@ def test_the_real_client_never_puts_the_token_in_a_result():
     ).send(1, "x")
     assert failed.error == "ConnectError"
     assert "SECRET" not in failed.error
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        (httpx2.Response(401, json={"ok": False, "description": "Unauthorized"}), "http_401"),
+        (
+            httpx2.Response(409, json={"ok": False, "description": "Conflict: webhook is active"}),
+            "http_409",
+        ),
+        (httpx2.Response(502, text="Bad Gateway"), "http_502"),
+        (
+            httpx2.ConnectError("refused for https://api.telegram.org/bot123:SECRET/getUpdates"),
+            "ConnectError",
+        ),
+    ],
+)
+def test_the_real_client_says_when_it_cannot_read_the_bot(answer, reason):
+    def handler(request):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    bot = TelegramBot("123:SECRET", http=httpx2.Client(transport=httpx2.MockTransport(handler)))
+    with pytest.raises(TelegramUnavailable) as caught:
+        bot.updates(0)
+    assert str(caught.value) == reason
+    # Nothing that carries the address, and so the token, is chained to what a traceback shows.
+    assert caught.value.__cause__ is None
+    assert caught.value.__context__ is None

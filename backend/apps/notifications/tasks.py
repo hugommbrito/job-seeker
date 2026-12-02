@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 
 from celery import shared_task
+from django.conf import settings
 
 from apps.notifications import digest, reminders, service
 from apps.notifications.email import get_mailer
 from apps.notifications.service import Senders
-from apps.notifications.telegram import get_bot
+from apps.notifications.telegram import TelegramUnavailable, get_bot
 from apps.notifications.webpush import Misconfigured, get_pusher
 from apps.operations.runs import recorded
 from apps.profiles.clock import user_today
@@ -20,14 +21,29 @@ from apps.tenancy.context import tenant_context
 logger = logging.getLogger(__name__)
 
 
+class TelegramHalfConfigured(Exception):
+    """The bot's username is set and the worker has no token for it."""
+
+
 @shared_task(name="notifications.poll_telegram")
 def poll_telegram() -> None:
     with recorded("notifications.poll_telegram") as counts:
         bot = get_bot()
         if bot is None:
+            if settings.TELEGRAM_BOT_USERNAME:
+                # Settings offers a link (it needs only the username) that nobody will read. No
+                # bot at all is a choice; half of one is a mistake, and every run says so.
+                counts["token_missing"] = 1
+                raise TelegramHalfConfigured(
+                    "TELEGRAM_BOT_USERNAME is set and the worker has no TELEGRAM_BOT_TOKEN"
+                )
             counts["not_configured"] = 1
             return
-        counts.update(service.poll_telegram(bot))
+        try:
+            counts.update(service.poll_telegram(bot))
+        except TelegramUnavailable as error:
+            counts[str(error)] = 1
+            raise
 
 
 def senders(counts: dict[str, int] | None = None) -> Senders:
