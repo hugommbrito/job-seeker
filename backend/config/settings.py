@@ -310,6 +310,19 @@ LLM_TASKS: dict[str, dict[str, Any]] = {
 }
 for _task in LLM_TASKS.values():
     _task.setdefault("max_tokens", 16000)
+# The gateway's aliases and the model behind each, as infra/litellm/config.yaml has them (a test
+# keeps the two the same). Shown beside each task, and the only models a task can be set to in
+# the app: the app asks for an alias, never for a model.
+LLM_GATEWAY_ALIASES: dict[str, str] = {
+    "extractor": "claude-opus-5-5",
+    "fit-judge": "claude-opus-5-5",
+    "email-classifier": "claude-opus-5-5",
+    "writer": "claude-opus-5-5",
+    "candidate-sonnet": "claude-sonnet-5-5",
+    "candidate-haiku": "claude-haiku-5-5",
+    "embedder": "text-embedding-3-large",
+}
+LLM_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LLM_TIMEOUT_SECONDS = float(env("LLM_TIMEOUT_SECONDS", "120"))
 # Calls that reached the model, per user, in any 24 hours. A backstop under the gateway's own
 # budget; Phase 2 adds its daily cap of judged postings on top.

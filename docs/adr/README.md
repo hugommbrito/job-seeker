@@ -55,6 +55,7 @@ added and the old one gets a line pointing to it.
 | [0045](0045-a-persons-own-focus-and-tags-on-a-company.md) | A person's own focus and tags on a company they follow | Accepted |
 | [0046](0046-sector-tags-are-suggested-twenty-companies-to-a-call.md) | Sector tags are suggested twenty companies to a call, and kept only on a quote | Accepted |
 | [0047](0047-the-companies-a-search-names-are-followed-once-their-board-is-found.md) | The companies a saved search names are followed once their own board is found | Accepted |
+| [0048](0048-a-persons-model-calls-are-theirs-to-see-task-by-task.md) | A person's model calls are theirs to see, task by task | Accepted |
 
 ## Format
 

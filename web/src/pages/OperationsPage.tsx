@@ -1,4 +1,8 @@
+import { Link } from "react-router";
+
+import { useAiOverview } from "@/api/ai";
 import { type SourceStatus, type TaskStatus, useOperations } from "@/api/operations";
+import { Meter } from "@/components/ai/Meter";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -9,7 +13,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { usd } from "@/lib/ai";
 import { formatInstant } from "@/lib/dates";
+
 
 const SOURCE_LABELS: Record<SourceStatus["source"], string> = {
   greenhouse: "Greenhouse",
@@ -45,6 +51,43 @@ function SourceState({ source }: { source: SourceStatus }) {
   return <Badge variant="secondary">Being read</Badge>;
 }
 
+/** The work that calls a model, first: it is the work that costs money. */
+function AiSummary() {
+  const overview = useAiOverview();
+  if (!overview.data) return null;
+  const { last_day: day, limits, tasks } = overview.data;
+  const failing = tasks.filter((task) => task.last_day.failed > 0);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          Model calls, last 24 hours: {day.calls}, {usd(day.cost_usd)}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        <Meter label="Your calls that reached the model" used={limits.daily_calls_used} of={limits.daily_calls} />
+        {failing.length > 0 && (
+          <p>
+            Failed calls today in:{" "}
+            {failing.map((task, index) => (
+              <span key={task.name}>
+                {index > 0 && ", "}
+                <Link className="underline" to={`/operations/ai/${task.name}`}>
+                  {task.label}
+                </Link>{" "}
+                ({task.last_day.failed})
+              </span>
+            ))}
+          </p>
+        )}
+        <Link className="underline" to="/operations/ai">
+          Every model task, its calls and its settings
+        </Link>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function OperationsPage() {
   const operations = useOperations();
 
@@ -61,6 +104,7 @@ export function OperationsPage() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4">
       <h1 className="font-heading text-lg font-semibold">Operations</h1>
+      <AiSummary />
       <Card>
         <CardHeader>
           <CardTitle>Sources</CardTitle>
@@ -125,7 +169,18 @@ export function OperationsPage() {
             <TableBody>
               {tasks.map((task) => (
                 <TableRow key={task.name}>
-                  <TableCell className="font-medium">{task.name}</TableCell>
+                  <TableCell className="font-medium">
+                    {task.name}
+                    {task.model_tasks.length > 0 && (
+                      <span className="ml-2 inline-flex flex-wrap gap-1">
+                        {task.model_tasks.map((model) => (
+                          <Link key={model} to={`/operations/ai/${model}`} aria-label={`Model calls: ${model}`}>
+                            <Badge variant="outline">AI · {model}</Badge>
+                          </Link>
+                        ))}
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <TaskState task={task} />
                   </TableCell>

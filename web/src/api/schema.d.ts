@@ -4,6 +4,86 @@
  */
 
 export interface paths {
+    "/api/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description Every model task with the person's last day and month of calls, and their limits.
+         */
+        get: operations["apps_llm_api_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calls
+         * @description The person's calls, newest first, a page at a time.
+         */
+        get: operations["apps_llm_api_calls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/calls/{call_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Call Detail
+         * @description One of the person's calls, with the answer the app stored.
+         */
+        get: operations["apps_llm_api_call_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History
+         * @description The person's calls a day at a time, in their own time zone, for one task or all.
+         */
+        get: operations["apps_llm_api_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications": {
         parameters: {
             query?: never;
@@ -1608,6 +1688,18 @@ export interface components {
          * @enum {string}
          */
         AccountStatus: "connecting" | "connected" | "failed";
+        /** AiOut */
+        AiOut: {
+            last_day: components["schemas"]["TotalsOut"];
+            limits: components["schemas"]["LimitsOut"];
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+            /** Tasks */
+            tasks: components["schemas"]["TaskOut"][];
+        };
         /** AnalysedRequirementOut */
         AnalysedRequirementOut: {
             /** Bullets */
@@ -2107,6 +2199,92 @@ export interface components {
             /** Track Ids */
             track_ids?: number[] | null;
         };
+        /** CallDetail */
+        CallDetail: {
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Cost Usd */
+            cost_usd: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Entity Id */
+            entity_id: number;
+            /** Entity Type */
+            entity_type: string;
+            /** Error */
+            error: string;
+            /** Id */
+            id: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Latency Ms */
+            latency_ms: number | null;
+            /** Model */
+            model: string;
+            outcome: components["schemas"]["CallOutcome"];
+            /** Output Tokens */
+            output_tokens: number;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Response */
+            response: {
+                [key: string]: unknown;
+            } | null;
+            /** Task */
+            task: string;
+        };
+        /** CallOut */
+        CallOut: {
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Cost Usd */
+            cost_usd: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Entity Id */
+            entity_id: number;
+            /** Entity Type */
+            entity_type: string;
+            /** Error */
+            error: string;
+            /** Id */
+            id: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Latency Ms */
+            latency_ms: number | null;
+            /** Model */
+            model: string;
+            outcome: components["schemas"]["CallOutcome"];
+            /** Output Tokens */
+            output_tokens: number;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Task */
+            task: string;
+        };
+        /**
+         * CallOutcome
+         * @enum {string}
+         */
+        CallOutcome: "ok" | "refused" | "truncated" | "invalid" | "error" | "duplicate" | "unavailable" | "over_budget" | "denied";
+        /** CallsOut */
+        CallsOut: {
+            /** Items */
+            items: components["schemas"]["CallOut"][];
+            /** Next Before */
+            next_before: number | null;
+        };
         /** CandidateOut */
         CandidateOut: {
             application: components["schemas"]["ApplicationRef"];
@@ -2520,6 +2698,26 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** DayOut */
+        DayOut: {
+            /** Answered */
+            answered: number;
+            /** Cost Usd */
+            cost_usd: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Failed */
+            failed: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Not Sent */
+            not_sent: number;
+            /** Output Tokens */
+            output_tokens: number;
+        };
         /**
          * Decision
          * @enum {string}
@@ -2844,6 +3042,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** HistoryOut */
+        HistoryOut: {
+            /** Days */
+            days: components["schemas"]["DayOut"][];
+            /** Task */
+            task: string | null;
+        };
         /** Home */
         Home: {
             /**
@@ -2937,6 +3142,19 @@ export interface components {
              * @default false
              */
             acknowledged: boolean;
+        };
+        /** LimitsOut */
+        LimitsOut: {
+            /** Daily Calls */
+            daily_calls: number;
+            /** Daily Calls Used */
+            daily_calls_used: number;
+            /** Judged Per Day */
+            judged_per_day: number | null;
+            /** Mail Reads */
+            mail_reads: number;
+            /** Mail Reads Used */
+            mail_reads_used: number;
         };
         /** LinkOut */
         LinkOut: {
@@ -3872,6 +4090,29 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /** TaskOut */
+        TaskOut: {
+            /** Alias */
+            alias: string;
+            /** Configurable */
+            configurable: boolean;
+            /** Effort */
+            effort: string;
+            /** Label */
+            label: string;
+            last_day: components["schemas"]["TotalsOut"];
+            last_month: components["schemas"]["TotalsOut"];
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Operations */
+            operations: string[];
+            /** Paused */
+            paused: boolean;
+            /** Purpose */
+            purpose: string;
+        };
         /** TaskStatus */
         TaskStatus: {
             /** Failures Last Day */
@@ -3889,6 +4130,8 @@ export interface components {
             last_started_at: string | null;
             /** Last Success At */
             last_success_at: string | null;
+            /** Model Tasks */
+            model_tasks: string[];
             /** Name */
             name: string;
             /** Overdue */
@@ -3906,6 +4149,45 @@ export interface components {
             linked: boolean;
             /** Linking */
             linking: boolean;
+        };
+        /** TotalsOut */
+        TotalsOut: {
+            /** Answered */
+            answered: number;
+            /** Average Latency Ms */
+            average_latency_ms: number | null;
+            /** Billed */
+            billed: number;
+            /** By Outcome */
+            by_outcome: {
+                [key: string]: number;
+            };
+            /** Cache Hit Rate */
+            cache_hit_rate: number | null;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Calls */
+            calls: number;
+            /** Cost Per Answer */
+            cost_per_answer: string | null;
+            /** Cost Usd */
+            cost_usd: string;
+            /** Errors */
+            errors: {
+                [key: string]: number;
+            };
+            /** Failed */
+            failed: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Last Call At */
+            last_call_at: string | null;
+            /** Not Sent */
+            not_sent: number;
+            /** Output Tokens */
+            output_tokens: number;
         };
         /**
          * TrackFilters
@@ -4087,6 +4369,95 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    apps_llm_api_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiOut"];
+                };
+            };
+        };
+    };
+    apps_llm_api_calls: {
+        parameters: {
+            query?: {
+                task?: string | null;
+                before?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsOut"];
+                };
+            };
+        };
+    };
+    apps_llm_api_call_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallDetail"];
+                };
+            };
+        };
+    };
+    apps_llm_api_history: {
+        parameters: {
+            query?: {
+                task?: string | null;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryOut"];
+                };
+            };
+        };
+    };
     apps_applications_api_list_applications: {
         parameters: {
             query?: {

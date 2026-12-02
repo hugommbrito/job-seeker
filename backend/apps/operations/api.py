@@ -17,6 +17,7 @@ from ninja.errors import HttpError
 
 from apps.accounts.demo import demo_denied
 from apps.accounts.models import Role, User
+from apps.llm.registry import tasks_of
 from apps.operations.models import RunOutcome, TaskRun
 from apps.sources.models import RunOutcome as ReadingOutcome
 from apps.sources.models import Source, SourceRun, SourceState
@@ -38,6 +39,8 @@ class TaskStatus(Schema):
     runs_last_day: int
     failures_last_day: int
     overdue: bool
+    # The model tasks it makes calls for (apps.llm.registry); empty when it calls no model.
+    model_tasks: list[str]
 
 
 class SourceStatus(Schema):
@@ -90,6 +93,7 @@ def task_status(name: str, interval: timedelta, now: datetime) -> TaskStatus:
         # Never having succeeded counts as overdue: right after a first deploy that is expected
         # for a moment; any later, beat or the worker is not running.
         overdue=last_success is None or now - last_success > interval * OVERDUE_AFTER_INTERVALS,
+        model_tasks=tasks_of(name),
     )
 
 

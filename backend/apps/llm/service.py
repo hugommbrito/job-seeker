@@ -30,6 +30,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role, User
 from apps.llm import gateway as gateway_module
+from apps.llm.config import spec_for
 from apps.llm.gateway import Gateway, GatewayRequest, GatewayResult
 from apps.llm.models import BILLED, CallOutcome, LlmCall
 from apps.llm.pricing import estimate
@@ -153,16 +154,16 @@ def ask(
     gateway = gateway or gateway_module.get_gateway()
     if gateway is None:
         return GatewayResult(CallOutcome.UNAVAILABLE, error="no_gateway")
-    spec = settings.LLM_TASKS[task.name]
+    spec = spec_for(task.name)
     return gateway.run(
         GatewayRequest(
-            model=model or spec["model"],
+            model=model or spec.alias,
             system=task.system,
             content=content,
             output=task.output,
-            effort=spec["effort"],
-            max_tokens=spec["max_tokens"],
-            timeout=spec.get("timeout"),
+            effort=spec.effort,
+            max_tokens=spec.max_tokens,
+            timeout=spec.timeout,
         )
     )
 

@@ -10,6 +10,36 @@
         "title": "AccountStatus",
         "type": "string"
       },
+      "AiOut": {
+        "properties": {
+          "last_day": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsOut"
+          },
+          "now": {
+            "format": "date-time",
+            "title": "Now",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "now",
+          "last_day",
+          "limits",
+          "tasks"
+        ],
+        "title": "AiOut",
+        "type": "object"
+      },
       "AnalysedRequirementOut": {
         "properties": {
           "bullets": {
@@ -1513,6 +1543,256 @@
         "title": "BulletPatch",
         "type": "object"
       },
+      "CallDetail": {
+        "properties": {
+          "cache_read_tokens": {
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/CallOutcome"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task",
+          "created_at",
+          "model",
+          "outcome",
+          "error",
+          "prompt_version",
+          "entity_type",
+          "entity_id",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "cost_usd",
+          "latency_ms",
+          "response"
+        ],
+        "title": "CallDetail",
+        "type": "object"
+      },
+      "CallOut": {
+        "properties": {
+          "cache_read_tokens": {
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/CallOutcome"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task",
+          "created_at",
+          "model",
+          "outcome",
+          "error",
+          "prompt_version",
+          "entity_type",
+          "entity_id",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "cost_usd",
+          "latency_ms"
+        ],
+        "title": "CallOut",
+        "type": "object"
+      },
+      "CallOutcome": {
+        "enum": [
+          "ok",
+          "refused",
+          "truncated",
+          "invalid",
+          "error",
+          "duplicate",
+          "unavailable",
+          "over_budget",
+          "denied"
+        ],
+        "title": "CallOutcome",
+        "type": "string"
+      },
+      "CallsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CallOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "items",
+          "next_before"
+        ],
+        "title": "CallsOut",
+        "type": "object"
+      },
       "CandidateOut": {
         "properties": {
           "application": {
@@ -2686,6 +2966,50 @@
         "title": "CvSourceOut",
         "type": "object"
       },
+      "DayOut": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "not_sent": {
+            "title": "Not Sent",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "answered",
+          "failed",
+          "not_sent",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd"
+        ],
+        "title": "DayOut",
+        "type": "object"
+      },
       "Decision": {
         "enum": [
           "pending",
@@ -3583,6 +3907,34 @@
         "title": "HiddenCompanyOut",
         "type": "object"
       },
+      "HistoryOut": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          }
+        },
+        "required": [
+          "task",
+          "days"
+        ],
+        "title": "HistoryOut",
+        "type": "object"
+      },
       "Home": {
         "properties": {
           "label": {
@@ -3808,6 +4160,46 @@
           }
         },
         "title": "LetterRenderIn",
+        "type": "object"
+      },
+      "LimitsOut": {
+        "properties": {
+          "daily_calls": {
+            "title": "Daily Calls",
+            "type": "integer"
+          },
+          "daily_calls_used": {
+            "title": "Daily Calls Used",
+            "type": "integer"
+          },
+          "judged_per_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judged Per Day"
+          },
+          "mail_reads": {
+            "title": "Mail Reads",
+            "type": "integer"
+          },
+          "mail_reads_used": {
+            "title": "Mail Reads Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "daily_calls",
+          "daily_calls_used",
+          "mail_reads",
+          "mail_reads_used",
+          "judged_per_day"
+        ],
+        "title": "LimitsOut",
         "type": "object"
       },
       "LinkOut": {
@@ -6432,6 +6824,70 @@
         "title": "SwitchIn",
         "type": "object"
       },
+      "TaskOut": {
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "configurable": {
+            "title": "Configurable",
+            "type": "boolean"
+          },
+          "effort": {
+            "title": "Effort",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_day": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "last_month": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "operations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Operations",
+            "type": "array"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "purpose",
+          "operations",
+          "configurable",
+          "alias",
+          "model",
+          "effort",
+          "paused",
+          "last_day",
+          "last_month"
+        ],
+        "title": "TaskOut",
+        "type": "object"
+      },
       "TaskStatus": {
         "properties": {
           "failures_last_day": {
@@ -6487,6 +6943,13 @@
             ],
             "title": "Last Success At"
           },
+          "model_tasks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Model Tasks",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -6510,7 +6973,8 @@
           "last_success_at",
           "runs_last_day",
           "failures_last_day",
-          "overdue"
+          "overdue",
+          "model_tasks"
         ],
         "title": "TaskStatus",
         "type": "object"
@@ -6541,6 +7005,129 @@
           "linking"
         ],
         "title": "TelegramOut",
+        "type": "object"
+      },
+      "TotalsOut": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "average_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Latency Ms"
+          },
+          "billed": {
+            "title": "Billed",
+            "type": "integer"
+          },
+          "by_outcome": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Outcome",
+            "type": "object"
+          },
+          "cache_hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Hit Rate"
+          },
+          "cache_read_tokens": {
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_per_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Answer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "errors": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Errors",
+            "type": "object"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "last_call_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Call At"
+          },
+          "not_sent": {
+            "title": "Not Sent",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calls",
+          "billed",
+          "answered",
+          "failed",
+          "not_sent",
+          "by_outcome",
+          "errors",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "cost_usd",
+          "cache_hit_rate",
+          "cost_per_answer",
+          "average_latency_ms",
+          "last_call_at"
+        ],
+        "title": "TotalsOut",
         "type": "object"
       },
       "TrackFilters": {
@@ -7075,6 +7662,202 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/ai": {
+      "get": {
+        "description": "Every model task with the person's last day and month of calls, and their limits.",
+        "operationId": "apps_llm_api_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Overview",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/ai/calls": {
+      "get": {
+        "description": "The person's calls, newest first, a page at a time.",
+        "operationId": "apps_llm_api_calls",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "task",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Calls",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/ai/calls/{call_id}": {
+      "get": {
+        "description": "One of the person's calls, with the answer the app stored.",
+        "operationId": "apps_llm_api_call_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "title": "Call Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Call Detail",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/ai/history": {
+      "get": {
+        "description": "The person's calls a day at a time, in their own time zone, for one task or all.",
+        "operationId": "apps_llm_api_history",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "task",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
     "/api/applications": {
       "get": {
         "operationId": "apps_applications_api_list_applications",

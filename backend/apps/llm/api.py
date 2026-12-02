@@ -1,0 +1,271 @@
+"""A person's model calls: how many, how they ended, what they cost, and each call on its own.
+
+Every member sees their own calls and no one else's: `llm_calls` is a tenant table, read here in
+the request's tenant context. What a call answered is the validated output the app stored; it
+came from the model over untrusted text, so the client shows it as text (project rule 6).
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from typing import Annotated, Any
+
+import pydantic
+from django.http import HttpRequest
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from ninja import Query, Router, Schema
+from ninja.errors import HttpError
+
+from apps.accounts.demo import demo_readable
+from apps.accounts.models import Role, User
+from apps.llm import usage
+from apps.llm.config import spec_for
+from apps.llm.models import CallOutcome, LlmCall
+from apps.llm.registry import AI_TASKS
+from apps.profiles.models import Profile
+from apps.profiles.settings import SoftSettings
+from apps.tenancy.context import current_user_id
+
+router = Router(tags=["ai"])
+
+
+class TotalsOut(Schema):
+    calls: int
+    billed: int
+    answered: int
+    failed: int
+    not_sent: int
+    by_outcome: dict[str, int]
+    errors: dict[str, int]
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    cost_usd: Decimal
+    cache_hit_rate: float | None
+    cost_per_answer: Decimal | None
+    average_latency_ms: int | None
+    last_call_at: datetime | None
+
+
+class TaskOut(Schema):
+    name: str
+    label: str
+    purpose: str
+    # Scheduled tasks that make these calls; empty when only a person's action does.
+    operations: list[str]
+    configurable: bool
+    alias: str
+    # The model behind the alias, as the gateway's configuration names it.
+    model: str
+    effort: str
+    paused: bool
+    last_day: TotalsOut
+    last_month: TotalsOut
+
+
+class LimitsOut(Schema):
+    daily_calls: int
+    daily_calls_used: int
+    mail_reads: int
+    mail_reads_used: int
+    # The person's own number of postings judged a day; none while their settings are invalid.
+    judged_per_day: int | None
+
+
+class AiOut(Schema):
+    now: datetime
+    last_day: TotalsOut
+    limits: LimitsOut
+    tasks: list[TaskOut]
+
+
+class DayOut(Schema):
+    day: date
+    answered: int
+    failed: int
+    not_sent: int
+    input_tokens: int
+    output_tokens: int
+    cost_usd: Decimal
+
+
+class HistoryOut(Schema):
+    task: str | None
+    days: list[DayOut]
+
+
+class CallOut(Schema):
+    id: int
+    task: str
+    created_at: datetime
+    model: str
+    outcome: CallOutcome
+    error: str
+    prompt_version: str
+    # What the call was about: a posting, a message, a build… by its kind and id.
+    entity_type: str
+    entity_id: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    cost_usd: Decimal | None
+    latency_ms: int | None
+
+
+class CallsOut(Schema):
+    items: list[CallOut]
+    # Pass as `before` for the next, older page; none at the end.
+    next_before: int | None
+
+
+class CallDetail(CallOut):
+    # The validated answer the app stored, when the call was answered.
+    response: dict[str, Any] | None
+
+
+def _totals(totals: usage.Totals) -> TotalsOut:
+    return TotalsOut(
+        calls=totals.calls,
+        billed=totals.billed,
+        answered=totals.answered,
+        failed=totals.failed,
+        not_sent=totals.not_sent,
+        by_outcome=totals.by_outcome,
+        errors=totals.errors,
+        input_tokens=totals.input_tokens,
+        output_tokens=totals.output_tokens,
+        cache_read_tokens=totals.cache_read_tokens,
+        cache_write_tokens=totals.cache_write_tokens,
+        cost_usd=totals.cost_usd,
+        cache_hit_rate=totals.cache_hit_rate,
+        cost_per_answer=totals.cost_per_answer,
+        average_latency_ms=totals.average_latency_ms,
+        last_call_at=totals.last_call_at,
+    )
+
+
+def _task_out(name: str, now: datetime) -> TaskOut:
+    task, spec = AI_TASKS[name], spec_for(name)
+    return TaskOut(
+        name=name,
+        label=task.label,
+        purpose=task.purpose,
+        operations=list(task.operations),
+        configurable=task.configurable,
+        alias=spec.alias,
+        model=spec.model,
+        effort=spec.effort,
+        paused=spec.paused,
+        last_day=_totals(usage.totals(name, now - timedelta(days=1))),
+        last_month=_totals(usage.totals(name, now - timedelta(days=30))),
+    )
+
+
+def _judged_per_day() -> int | None:
+    profile = Profile.objects.filter(user_id=current_user_id()).first()
+    try:
+        return SoftSettings.model_validate((profile.soft if profile else None) or {}).judged_per_day
+    except pydantic.ValidationError:
+        return None
+
+
+def _known(task: str | None) -> str | None:
+    if task is not None and task not in AI_TASKS:
+        raise HttpError(404, "No such model task.")
+    return task
+
+
+def is_owner(request: HttpRequest) -> bool:
+    user = request.user
+    return isinstance(user, User) and user.role == Role.OWNER
+
+
+def _call_out(call: LlmCall) -> dict[str, Any]:
+    return {
+        "id": call.pk,
+        "task": call.task,
+        "created_at": call.created_at,
+        "model": call.model,
+        "outcome": CallOutcome(call.outcome),
+        "error": call.error,
+        "prompt_version": call.prompt_version,
+        "entity_type": call.entity_type,
+        "entity_id": call.entity_id,
+        "input_tokens": call.input_tokens,
+        "output_tokens": call.output_tokens,
+        "cache_read_tokens": call.cache_read_input_tokens,
+        "cache_write_tokens": call.cache_creation_input_tokens,
+        "cost_usd": call.estimated_cost_usd,
+        "latency_ms": call.latency_ms,
+    }
+
+
+@router.get("", response=AiOut)
+@demo_readable
+def overview(request: HttpRequest) -> AiOut:
+    """Every model task with the person's last day and month of calls, and their limits."""
+    now = timezone.now()
+    limits = usage.limits(now)
+    return AiOut(
+        now=now,
+        last_day=_totals(usage.totals(None, now - timedelta(days=1))),
+        limits=LimitsOut(
+            daily_calls=limits.daily_calls,
+            daily_calls_used=limits.daily_calls_used,
+            mail_reads=limits.mail_reads,
+            mail_reads_used=limits.mail_reads_used,
+            judged_per_day=_judged_per_day(),
+        ),
+        tasks=[_task_out(name, now) for name in AI_TASKS],
+    )
+
+
+@router.get("/history", response=HistoryOut)
+@demo_readable
+def history(
+    request: HttpRequest,
+    task: str | None = None,
+    days: Annotated[int, Query(ge=1, le=90)] = 30,
+) -> HistoryOut:
+    """The person's calls a day at a time, in their own time zone, for one task or all."""
+    known = _known(task)
+    return HistoryOut(
+        task=known,
+        days=[DayOut(**vars(day)) for day in usage.history(known, days, timezone.now())],
+    )
+
+
+@router.get("/calls", response=CallsOut)
+@demo_readable
+def calls(
+    request: HttpRequest,
+    task: str | None = None,
+    before: int | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> CallsOut:
+    """The person's calls, newest first, a page at a time."""
+    known = _known(task)
+    found = LlmCall.objects.order_by("-id")
+    if known:
+        found = found.filter(task=known)
+    if before is not None:
+        found = found.filter(id__lt=before)
+    page = list(found[: limit + 1])
+    more = len(page) > limit
+    page = page[:limit]
+    return CallsOut(
+        items=[CallOut(**_call_out(call)) for call in page],
+        next_before=page[-1].pk if more and page else None,
+    )
+
+
+@router.get("/calls/{int:call_id}", response=CallDetail)
+@demo_readable
+def call_detail(request: HttpRequest, call_id: int) -> CallDetail:
+    """One of the person's calls, with the answer the app stored."""
+    call = get_object_or_404(LlmCall, pk=call_id)
+    return CallDetail(**_call_out(call), response=call.response)

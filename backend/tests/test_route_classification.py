@@ -196,6 +196,11 @@ def test_the_expected_decisions():
         "POST api/mail/proposals/<int:proposal_id>/approve": DemoAccess.DENIED,
         "POST api/mail/proposals/<int:proposal_id>/dismiss": DemoAccess.DENIED,
         "GET api/operations": DemoAccess.DENIED,
+        # The guest's own model calls: none, since its calls are refused.
+        "GET api/ai": DemoAccess.READABLE,
+        "GET api/ai/history": DemoAccess.READABLE,
+        "GET api/ai/calls": DemoAccess.READABLE,
+        "GET api/ai/calls/<int:call_id>": DemoAccess.READABLE,
         "* ^(?!api/|static/).*$": DemoAccess.READABLE,
     }
 

@@ -18,6 +18,8 @@ import { InboxPage } from "@/pages/InboxPage";
 import { LabelsPage } from "@/pages/LabelsPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotificationsPage } from "@/pages/NotificationsPage";
+import { AiPage } from "@/pages/AiPage";
+import { AiTaskPage } from "@/pages/AiTaskPage";
 import { OperationsPage } from "@/pages/OperationsPage";
 import { ProposalPage } from "@/pages/ProposalPage";
 import { ReviewCapturePage } from "@/pages/ReviewCapturePage";
@@ -84,6 +86,8 @@ export function App() {
           <Route path="inbox" element={<InboxPage />} />
           <Route path="inbox/:id" element={<ProposalPage />} />
           <Route path="operations" element={<OperationsPage />} />
+          <Route path="operations/ai" element={<AiPage />} />
+          <Route path="operations/ai/:task" element={<AiTaskPage />} />
           <Route path="welcome" element={<WelcomePage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

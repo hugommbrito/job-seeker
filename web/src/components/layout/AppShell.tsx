@@ -17,6 +17,7 @@ const NAV = [
   { to: "/companies", label: "Companies" },
   { to: "/experience", label: "Experience" },
   { to: "/settings", label: "Settings" },
+  { to: "/operations/ai", label: "AI usage" },
 ];
 
 // Whether the background work is getting done: the server answers the owner only.
