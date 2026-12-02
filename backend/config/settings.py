@@ -239,6 +239,9 @@ SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     "sources.poll_boards": {"interval": timedelta(minutes=15)},
     # The same for saved searches: each is due once a day, and this only asks which are.
     "sources.run_saved_searches": {"interval": timedelta(minutes=30)},
+    # Looks for the boards of a few employers the searches named, and follows what it finds
+    # for the people whose searches named them (apps.sources.discovery).
+    "sources.discover_companies": {"interval": timedelta(hours=1)},
     # Places offices that have an address and no coordinates, a few at a time.
     "geo.locate_offices": {"interval": timedelta(minutes=30)},
     # Cheap: it filters, and embeds only what is new. Judging has its own daily allowance.

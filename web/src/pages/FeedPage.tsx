@@ -316,8 +316,9 @@ function QueueSummary({ feed }: { feed: Feed }) {
       {feed.snippets > 0 && (
         <p>
           {feed.snippets} came from a saved search with only their first lines. They are not in
-          line: each is judged once its whole text is added from “Add posting”, or once you follow a
-          company whose own board carries the same job.
+          line: the app looks for each company's own board and follows it for you when the same
+          job is there (Companies), and the job is then judged from the board. One whose board
+          is not found is judged once its whole text is added from “Add posting”.
         </p>
       )}
       {feed.items.length < feed.waiting && <p>The first {feed.items.length} are listed.</p>}

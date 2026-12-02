@@ -268,8 +268,14 @@ function Following() {
         <CardHeader>
           <CardTitle>Added automatically ({auto.length})</CardTitle>
         </CardHeader>
-        <CardContent>
-          <WatchList watches={auto} empty="No company was followed automatically." />
+        <CardContent className="flex flex-col gap-2">
+          <p className="text-xs text-muted-foreground">
+            When a saved search finds a company's job, the app looks for the company's own board
+            on Greenhouse, Lever and Ashby, a few companies an hour, and follows it for you once
+            the same job is there. Its postings are then read whole and judged. Unfollow one and
+            it is not followed for you again.
+          </p>
+          <WatchList watches={auto} empty="No company was followed automatically yet." />
         </CardContent>
       </Card>
     </>

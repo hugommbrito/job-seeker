@@ -21,6 +21,11 @@ class AtsType(models.TextChoices):
     NONE = "none", "None"
 
 
+# A ceiling on what members and discovery can add to the shared catalog: each company is a
+# board to read every few hours.
+MAX_COMPANIES = 300
+
+
 class Company(CatalogModel):
     name = models.CharField(max_length=200)
     site = models.URLField(max_length=500, blank=True, default="")

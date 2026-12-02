@@ -95,3 +95,32 @@ class SourceRun(CatalogModel):
 
     def __str__(self) -> str:
         return f"{self.kind} of {self.source} {self.board} ({self.outcome})"
+
+
+class ProbeOutcome(models.TextChoices):
+    FOUND = "found", "A board with one of its jobs on it"
+    # A board answered under a guessed name, but none of its jobs was one the search had found:
+    # most likely another company of a similar name.
+    UNCONFIRMED = "unconfirmed", "A board, but not with its jobs"
+    NONE = "none", "No board on any system the app reads"
+
+
+class EmployerProbe(CatalogModel):
+    """What was found when an employer an aggregator named was looked for on the job boards.
+
+    Shared: an employer's name and whether it has a public board are public facts, and which
+    person's search named it is not written here. Kept so that each employer is looked for once
+    a month at most, and so that a later result under the same name reaches the same company.
+    """
+
+    # The name reduced to what makes two spellings the same company (apps.sources.linking).
+    name_key = models.CharField(max_length=200, unique=True)
+    name = models.CharField(max_length=200)
+    outcome = models.CharField(max_length=16, choices=ProbeOutcome.choices)
+    company = models.ForeignKey(
+        Company, null=True, blank=True, on_delete=models.SET_NULL, related_name="probes"
+    )
+    probed_at = models.DateTimeField()
+
+    def __str__(self) -> str:
+        return f"probe of {self.name_key}: {self.outcome}"

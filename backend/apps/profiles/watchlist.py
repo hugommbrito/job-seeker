@@ -25,20 +25,18 @@ from pydantic import StringConstraints
 
 from apps.accounts.demo import demo_denied, demo_readable
 from apps.applications.api import WebUrl
-from apps.companies.models import AtsType, Company
-from apps.profiles.models import MAX_TAGS, TAG_PATTERN, Focus, Watch, WatchOrigin
+from apps.companies.models import MAX_COMPANIES, AtsType, Company
+from apps.profiles.models import MAX_TAGS, TAG_PATTERN, Focus, Unfollowed, Watch, WatchOrigin
 from apps.ranking.judging import rescore_judged
 from apps.ranking.models import PostingScore
 from apps.ranking.pipeline import load_person
 from apps.sources.detect import board_from_url, is_refused_site
+from apps.sources.linking import name_key
 from apps.sources.models import RunKind, RunOutcome, SourceRun
 from apps.tenancy.context import current_user_id
 
 companies_router = Router(tags=["discovery"])
 watchlist_router = Router(tags=["discovery"])
-
-# A ceiling on what members can add to the shared catalog: each company is a board to read.
-MAX_COMPANIES = 300
 
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
 # A sector, in a word or two: "fintech", "health", "developer tools".
@@ -238,6 +236,12 @@ def _rescore_company(company_id: int) -> None:
 @watchlist_router.delete("/{int:watch_id}", response={204: None})
 @demo_denied
 def unfollow(request: HttpRequest, watch_id: int) -> Status[None]:
-    """Stop following. The company and its postings stay in the shared catalog."""
-    get_object_or_404(Watch, pk=watch_id).delete()
+    """Stop following. The company and its postings stay in the shared catalog, and a saved
+    search that finds the company again does not follow it again: the person said no."""
+    watch = get_object_or_404(Watch.objects.select_related("company"), pk=watch_id)
+    with transaction.atomic():
+        Unfollowed.objects.get_or_create(
+            company_id=watch.company_id, defaults={"name_key": name_key(watch.company.name)}
+        )
+        watch.delete()
     return Status(204, None)

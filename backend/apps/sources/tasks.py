@@ -5,7 +5,7 @@ from __future__ import annotations
 from celery import shared_task
 
 from apps.operations.runs import recorded
-from apps.sources import polling, searching
+from apps.sources import discovery, polling, searching
 from apps.sources.http import PoliteClient
 
 
@@ -18,6 +18,17 @@ def poll_boards() -> None:
         finally:
             http.close()
             # Also after a failure: a pause the owner never hears about is the worst kind.
+            counts["alerts"] = polling.alert_paused()
+
+
+@shared_task(name="sources.discover_companies")
+def discover_companies() -> None:
+    with recorded("sources.discover_companies") as counts:
+        http = PoliteClient()
+        try:
+            counts.update(discovery.discover(http))
+        finally:
+            http.close()
             counts["alerts"] = polling.alert_paused()
 
 

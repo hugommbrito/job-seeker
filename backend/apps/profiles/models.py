@@ -180,3 +180,24 @@ class Watch(TenantModel):
 
     def __str__(self) -> str:
         return f"watch {self.pk}"
+
+
+class Unfollowed(TenantModel):
+    """A company the person stopped following. Kept so that the companies a saved search
+    finds are never followed for them again once they have said no (apps.sources.discovery)."""
+
+    company = models.ForeignKey(
+        "companies.Company", on_delete=models.CASCADE, related_name="unfollows"
+    )
+    # Its name reduced as apps.sources.linking does: the same employer found again on another
+    # board is not followed for them either.
+    name_key = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["user", "company"], name="unfollowed_once_per_company"),
+        ]
+
+    def __str__(self) -> str:
+        return f"unfollowed {self.pk}"

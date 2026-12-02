@@ -14,7 +14,7 @@ from apps.accounts.models import Role
 from apps.companies.models import Company, CompanyOffice
 from apps.postings.models import JobPosting
 from apps.profiles import watchlist
-from apps.profiles.models import Watch
+from apps.profiles.models import Unfollowed, Watch
 from apps.sources.detect import BoardRef, board_from_url, is_refused_site
 from apps.sources.models import SourceRun
 from apps.tenancy.context import tenant_context
@@ -89,7 +89,7 @@ def test_sites_that_must_be_pasted_are_known():
 # --- Following
 
 
-def test_a_person_finds_follows_and_stops_following_a_company(client):
+def test_a_person_finds_follows_and_stops_following_a_company(client, member):
     corp = Company.objects.create(
         name="Example Corp", ats_type="greenhouse", ats_slug="examplecorp", tags=["fintech"]
     )
@@ -130,6 +130,9 @@ def test_a_person_finds_follows_and_stops_following_a_company(client):
     assert client.delete(url).status_code == 204
     assert client.get("/api/watchlist").json() == []
     assert Company.objects.filter(pk=corp.pk).exists(), "the company stays in the catalog"
+    # Kept, so that a saved search that finds it again does not follow it again.
+    with tenant_context(member.pk):
+        assert list(Unfollowed.objects.values_list("company_id", flat=True)) == [corp.pk]
 
 
 def test_a_watch_carries_its_origin_focus_and_the_persons_own_tags(client, member):

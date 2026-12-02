@@ -16,7 +16,7 @@ import unicodedata
 
 from apps.companies.models import Company
 from apps.postings.models import JobPosting
-from apps.sources.models import Source
+from apps.sources.models import EmployerProbe, ProbeOutcome, Source
 
 # How a company's legal form is written after its name. Dropped before comparing names, so
 # "Example Corp." and "Example" are one company; nothing else about a name is dropped.
@@ -43,13 +43,21 @@ def title_key(title: str) -> str:
 
 
 def company_named(name: str) -> Company | None:
-    """The catalog's company of that name, when exactly one has it."""
+    """The catalog's company of that name, when exactly one has it. Failing that, the company
+    whose board was found for an employer of that name (apps.sources.discovery), which may go
+    by another name in the catalog."""
     key = name_key(name)
     if not key:
         return None
-    # The catalog is a few dozen companies; comparing in Python keeps one definition of "same".
+    # The catalog is a few hundred companies at most; comparing in Python keeps one definition
+    # of "same".
     same = [company for company in Company.objects.all() if name_key(company.name) == key]
-    return same[0] if len(same) == 1 else None
+    if len(same) == 1:
+        return same[0]
+    if same:
+        return None
+    probe = EmployerProbe.objects.filter(name_key=key, outcome=ProbeOutcome.FOUND).first()
+    return probe.company if probe is not None else None
 
 
 def link_duplicates(company: Company) -> int:

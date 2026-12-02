@@ -59,7 +59,7 @@ from apps.notifications.models import (
 )
 from apps.postings.extraction import CaptureExtraction, verify
 from apps.postings.models import CaptureSource, JobPosting, UserPosting
-from apps.profiles.models import Profile, SavedSearch, SearchMatch, Track, Watch
+from apps.profiles.models import Profile, SavedSearch, SearchMatch, Track, Unfollowed, Watch
 from apps.ranking.models import GoldenLabel, HiddenCompany, NeedsReview, PostingScore
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import TenantModel
@@ -429,7 +429,14 @@ def _search_matches(user: User, canary: str) -> None:
 def _watches(user: User, canary: str) -> None:
     # The company is shared; that this person follows it, and why, is theirs.
     company, _ = Company.objects.get_or_create(name="A company in the shared catalog")
-    Watch.objects.create(company=company, note=canary)
+    Watch.objects.create(company=company, note=canary, suggested_quote=canary)
+
+
+@seeds(Unfollowed)
+def _unfollowed(user: User, canary: str) -> None:
+    # The company is shared; that this person stopped following it is theirs.
+    company, _ = Company.objects.get_or_create(name="A company someone stopped following")
+    Unfollowed.objects.create(company=company, name_key=canary)
 
 
 @seeds(PostingScore)

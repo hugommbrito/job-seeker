@@ -1585,7 +1585,8 @@ export interface paths {
         post?: never;
         /**
          * Unfollow
-         * @description Stop following. The company and its postings stay in the shared catalog.
+         * @description Stop following. The company and its postings stay in the shared catalog, and a saved
+         *     search that finds the company again does not follow it again: the person said no.
          */
         delete: operations["apps_profiles_watchlist_unfollow"];
         options?: never;

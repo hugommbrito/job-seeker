@@ -11640,7 +11640,7 @@
     },
     "/api/watchlist/{watch_id}": {
       "delete": {
-        "description": "Stop following. The company and its postings stay in the shared catalog.",
+        "description": "Stop following. The company and its postings stay in the shared catalog, and a saved\nsearch that finds the company again does not follow it again: the person said no.",
         "operationId": "apps_profiles_watchlist_unfollow",
         "parameters": [
           {
