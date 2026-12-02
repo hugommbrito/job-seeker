@@ -241,6 +241,12 @@ class Command(BaseCommand):
     def _read(self, source: str) -> FrozenSet:
         try:
             text = sys.stdin.read() if source == "-" else Path(source).read_text()
+            if not text.strip():
+                # What a redirect leaves when freeze_labels refused: its error went to the
+                # terminal, and "Wrong at: ." would send the reader looking at the wrong step.
+                raise CommandError(
+                    "The set is empty. If freeze_labels wrote it, read the error it printed."
+                )
             return FrozenSet.model_validate_json(text)
         except OSError as error:
             raise CommandError(f"Could not read the set: {error.strerror}.") from error

@@ -464,6 +464,14 @@ def test_a_comparison_needs_its_threshold_first_and_a_dead_gateway_stops_at_one_
     assert "person" in str(refused.value)
 
 
+def test_an_empty_set_says_so(tmp_path):
+    # A redirect from a freeze_labels that refused leaves an empty file behind.
+    empty = tmp_path / "labels.json"
+    empty.write_text("")
+    with pytest.raises(CommandError, match="The set is empty"):
+        call_command("eval_ranking", set=str(empty), stdout=io.StringIO())
+
+
 # --- The reading on its own
 
 READING = SETS / "extraction" / "synthetic-v1.json"

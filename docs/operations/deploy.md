@@ -872,7 +872,8 @@ ranking made of them. Thirty to fifty labels are what the plan asks for; each ta
 Every run with `--run` makes real, paid model calls. Without `--run` a command only prints what
 it would send.
 
-1. **Verify** the commands work, on the made-up set the image carries. This sends nothing:
+1. The commands work, on the made-up set the image carries (seen on the server on 2026-12-02).
+   This sends nothing:
 
    ```sh
    docker exec $(docker ps -qf name=worker-) entrypoint manage eval_ranking --set evals/ranking/synthetic-v1.json
@@ -880,8 +881,9 @@ it would send.
    ```
 
    Each prints the number of cases and of calls, and `Nothing was sent.`
-2. **Verify** a real run on the made-up sets: at most 24 calls for the first and 8 for the
-   second. This is the cheapest way to see what a call costs here.
+2. A real run on the made-up sets: at most 24 calls for the first and 8 for the second. This is
+   the cheapest way to see what a call costs here. Seen on 2026-12-02: 16 and 8 calls, about
+   US$0.16 and US$0.05 as estimated, no case failed.
 
    ```sh
    docker exec $(docker ps -qf name=worker-) entrypoint manage eval_ranking --set evals/ranking/synthetic-v1.json --repeats 1 --run
@@ -896,6 +898,10 @@ it would send.
    ```sh
    docker exec $(docker ps -qf name=worker-) entrypoint manage freeze_labels --owner --name v1 > ~/labels-v1.json
    ```
+
+   `--owner` needs exactly one owner on the instance. With more than one, or when the labels are
+   a member's, name the account with `--user-id <id>` instead. When it refuses, the file is left
+   empty, and `eval_ranking` then says the set is empty.
 
    Add `--with-home` to include the home's coordinates, so that the commute is scored as it is
    in the app. Without it, the distance from home is left out of every score in the run.
