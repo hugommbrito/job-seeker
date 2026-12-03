@@ -321,11 +321,14 @@ def test_a_frozen_case_scores_exactly_as_the_app_scored_it(person, company, gate
             stored.score,
             stored.components,
         )
-        assert run.components["commuteDistance"] is not None
+        # The hybrid one's commute is scored from home and office; a remote one has none.
+        remote = posting.workplace_type == "remote"
+        assert (run.components["commuteDistance"] is None) is remote
         assert (run.components["domainMatch"], run.components["companyFocus"]) == (1.0, 1.0)
         assert run.verdicts["3+ years of sql"] == "met"
         # The supervised evidence did not pass for hands-on work, here as in the app.
         assert run.verdicts["hands-on experience building dashboards in power bi"] == "partial"
+    assert [posting.workplace_type for posting in postings] == ["remote", "hybrid"]
     assert frozen.cases[1].posting.office == (43.7001, -79.4163)
 
     # Asked for nothing, the set says nothing of where the person lives.

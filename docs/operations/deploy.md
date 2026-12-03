@@ -827,7 +827,9 @@ the queue at once; the rows are kept and come back with the follow
    The two lines are the same. Run it once something is judged: with nothing judged the
    output is the one line `0 score(s) recomputed`, and two equal hashes of that show nothing
    (seen on 2026-11-29). Seen on 2026-11-30 with thirteen scores: the two hashes were equal. (Twenty had been judged: seven lost their score when the member hid their company, which rules its postings out with the reason `hidden_company`.) After changing a weight in Settings, `rank_stored` is also how the
-   new scores appear at once instead of at the next judging.
+   new scores appear at once instead of at the next judging. The same holds after deploying a
+   change to how a component is computed, such as a remote job no longer scoring its commute
+   ([ADR 0051](../adr/0051-a-remote-job-has-no-commute-to-score.md)).
 
 ### 9.10 The feed
 

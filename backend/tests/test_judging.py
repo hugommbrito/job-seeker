@@ -314,7 +314,8 @@ def test_the_commute_components_and_an_office_nobody_could_locate():
             days_on_site=days,
         )  # fmt: skip
 
-    assert both(at("remote")) == (1.0, 1.0)
+    # A remote job has no commute: nothing to score, not a free pass ahead of local ones.
+    assert both(at("remote")) == (None, None)
     # Not known is not near: the neutral credit, never a free pass.
     assert both(at("hybrid")) == (0.5, 0.5)
     far = Point(43.6452 + 0.3, -79.3806)  # about 33 km north, and no stop near it
@@ -435,7 +436,8 @@ def test_a_posting_is_read_once_for_everyone_and_judged_for_each(
     assert score.components["stackOverlap"] == 1
     assert score.components["languageBonus"] == 0
     assert score.components["transparency"] == 0.75
-    assert score.components["commuteDistance"] == 1
+    # Remote: no commute, so it is left out of the score rather than given full credit.
+    assert score.components["commuteDistance"] is None
     assert 0 < score.score < 100
     assert sum(score.breakdown.values()) == pytest.approx(score.score, abs=0.05)
 

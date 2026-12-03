@@ -188,7 +188,10 @@ def ghost_risk(context: Context) -> float | None:
 def _commute(context: Context, raw: Callable[[Point], float | None]) -> float | None:
     facts, commute = context.facts, context.soft.commute
     if facts.workplace_type == "remote":
-        return 1.0
+        # No commute, so nothing to score: left out of the average, not given full credit.
+        # Full credit put every remote posting ahead of every local one by the commute's
+        # weight, though a remote role draws more applicants, not fewer (ADR 0051).
+        return None
     if facts.office is None:
         # Not known is not the same as near. The review queue asks the person for the office.
         return commute.unknown_office_credit

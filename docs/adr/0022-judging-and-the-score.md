@@ -51,7 +51,8 @@ depends on a posting's age.
   - ghost risk: half for age (full for 30 days, none from 120) and half for the same text not
     having been posted again by the same company;
   - commute distance and office transit as [ADR 0020](0020-geocoding-offices-only-and-the-transit-ladder.md)
-    sets them, 1 for a remote job, and the profile's neutral credit when no office could be
+    sets them, nothing for a remote job ([ADR 0051](0051-a-remote-job-has-no-commute-to-score.md);
+    it was 1 until then), and the profile's neutral credit when no office could be
     located. That case also opens a `needs_review` entry asking the person for the office.
 - **The score** is the weighted average of the components that had a value, times 100, in a
   fixed order of components. A weight naming a component that does not exist is an error.

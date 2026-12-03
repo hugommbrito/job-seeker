@@ -35,7 +35,7 @@ import {
   webAddress,
   whereText,
 } from "@/lib/feed";
-import { COMPONENT_LABELS, LEANS } from "@/lib/ranking";
+import { COMMUTE, COMPONENT_LABELS, LEANS } from "@/lib/ranking";
 
 const VIEWS: { view: FeedView; label: string; empty: string }[] = [
   {
@@ -62,9 +62,11 @@ function Source({ item }: { item: FeedItem }) {
 
 /** The points each component gave the score. They add up to it. */
 function Breakdown({ item }: { item: FeedItem }) {
-  // A focus left at normal is no part of the score; "nothing to go on" would mislead.
+  // A focus left at normal, or a commute for a remote job, is no part of the score: "nothing
+  // to go on" would read as missing data.
+  const remote = item.posting.workplace_type === "remote";
   const parts = Object.entries(item.components)
-    .filter(([name, value]) => !(LEANS.has(name) && value === null))
+    .filter(([name, value]) => value !== null || !(LEANS.has(name) || (remote && COMMUTE.has(name))))
     .sort(
     ([a], [b]) => (item.breakdown[b] ?? -1) - (item.breakdown[a] ?? -1),
   );

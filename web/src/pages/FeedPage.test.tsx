@@ -78,6 +78,31 @@ function page(user?: typeof GUEST) {
 }
 
 describe("FeedPage", () => {
+  it("leaves the commute out of a remote job's breakdown, and keeps it for a local one", async () => {
+    const parts = { mustHaveCoverage: 0.75, commuteDistance: null, officeTransit: null };
+    serve({
+      ...QUIET,
+      "GET /api/feed": () =>
+        json(200, feed([item({ posting: posting({ workplace_type: "remote" }), components: parts })])),
+    });
+    const user = userEvent.setup();
+    page();
+    await user.click(await screen.findByRole("button", { name: "Why it is here" }));
+    const table = screen.getByRole("table", { name: "Where the score comes from" });
+    expect(within(table).getAllByRole("row")).toHaveLength(1);
+    expect(within(table).queryByText("Distance from home")).not.toBeInTheDocument();
+  });
+
+  it("says a local job's commute had nothing to go on", async () => {
+    const parts = { mustHaveCoverage: 0.75, commuteDistance: null };
+    serve({ ...QUIET, "GET /api/feed": () => json(200, feed([item({ components: parts })])) });
+    const user = userEvent.setup();
+    page();
+    await user.click(await screen.findByRole("button", { name: "Why it is here" }));
+    const table = screen.getByRole("table", { name: "Where the score comes from" });
+    expect(within(table).getByText("Distance from home")).toBeInTheDocument();
+  });
+
   it("opens a score into its parts, the verdicts and the posting's text", async () => {
     serve({
       ...QUIET,

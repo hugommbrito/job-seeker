@@ -16,3 +16,6 @@ export const COMPONENT_LABELS: Record<string, string> = {
 
 /** Components that are a lean of the person's, not a fact: at rest they have nothing to show. */
 export const LEANS = new Set(["companyFocus"]);
+
+/** Components a remote job has no part in: there is no commute to score (ADR 0051). */
+export const COMMUTE = new Set(["commuteDistance", "officeTransit"]);
