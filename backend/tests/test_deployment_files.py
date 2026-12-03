@@ -203,7 +203,8 @@ def test_the_client_registers_the_service_worker_where_the_build_puts_it():
 def _packages(text: str, after: str) -> set[str]:
     """The Debian packages of the first `apt-get install` after the given words."""
     command = text.split(after, 1)[1].split("install", 2)[2]
-    command = command.split("&& rm", 1)[0].split("\n      - ", 1)[0]
+    # The packages end at the next command: a cache built, or the lists removed.
+    command = command.split("&&", 1)[0].split("\n      - ", 1)[0]
     words = re.findall(r"(?<![\w-])[a-z0-9][a-z0-9.+-]*[a-z0-9]", command)
     return {word for word in words if word not in {"y", "qq", "no-install-recommends"}}
 

@@ -1029,9 +1029,10 @@ An empty list means it never had.
 
 ## 10. Phase 3: application help
 
-**Status on 2026-11-30: written, not deployed.** Every step below is marked **verify** until it
-has been run on the server. Phase 3 adds no service to the compose file; the worker makes the
-PDFs.
+**Status on 2026-12-02: deployed on 2026-11-30, and the phase's acceptance passed (10.1 and
+10.5).** Analyses, a tailored CV and a cover letter were made on the server. Steps still marked
+**verify** have not been checked there. Phase 3 adds no service to the compose file; the worker
+makes the PDFs.
 
 | Section | What it turns on | What it needs from you |
 | --- | --- | --- |
@@ -1053,7 +1054,10 @@ The image now carries WeasyPrint's libraries (Pango, HarfBuzz) and the CV's font
 DejaVu for any character Carlito lacks): about 21 MB of system packages, plus WeasyPrint's
 Python packages. A CV is laid out by the worker only; the api never renders.
 
-**Verify** after the first deploy of this phase, on the server:
+Seen on the server on 2026-12-02: two pages in each language, the two fonts, the text layer
+matching, `OK`. That image printed `Fontconfig error: No writable cache directories` for each
+font lookup, because no font cache had been built and the app user can write none; the image
+now builds it. Run after a deploy that changes the image:
 
 ```sh
 docker exec $(docker ps -qf name=worker-) entrypoint manage check_cv_pdf
@@ -1123,7 +1127,9 @@ no evidence level rises, the PDF is two pages and its text layer matches.
 2. Save a real posting to the board from the feed, or capture one (Phase 1). On its application,
    read the posting against your bank (10.3).
 3. Build the CV (10.4), keeping or using whatever you would really send, and make the PDF.
-4. **Verify**, on the server, replacing the address with the one you sign in with:
+4. Passed on the server on 2026-12-02, for a CV filed the day before: every line `OK`, two
+   pages, the text layer matching. On the server, replacing the address with the one you sign
+   in with:
 
    ```sh
    docker exec $(docker ps -qf name=worker-) entrypoint manage check_cv_build --email <your sign-in address>

@@ -35,11 +35,14 @@ ENV PYTHONUNBUFFERED=1 \
 # What WeasyPrint loads to lay out a CV (Pango, and HarfBuzz to subset the fonts it embeds), and
 # the fonts a CV is set in: Carlito is the template's, DejaVu stands in for a character Carlito
 # lacks. Fonts come from here and nowhere else: the renderer fetches no file.
-# `manage.py check_cv_pdf` says whether this is enough.
+# `manage.py check_cv_pdf` says whether this is enough. The font cache is built here, as root:
+# the app user can write none, and without one every PDF scanned the fonts again and printed
+# "Fontconfig error: No writable cache directories" for each.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
+        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fontconfig \
         fonts-crosextra-carlito fonts-dejavu-core \
+    && fc-cache -f \
     && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system app && useradd --system --gid app --home-dir /app --no-create-home app
 WORKDIR /app
