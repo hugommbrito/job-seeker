@@ -23,10 +23,11 @@ def check_budget() -> None:
 
 
 @shared_task(name="llm.try_call", soft_time_limit=4 * 60, time_limit=5 * 60)
-def try_call(user_id: int, call_id: int, alias: str) -> None:
+def try_call(user_id: int, call_id: int, alias: str, effort: str | None = None) -> None:
     """Send what a call sent to another of the gateway's aliases, and record the answer beside
-    it: same task, same source, same input, another alias. A real call, paid for and counted in
-    the person's daily limit; an answer already given by that alias to that input is reused."""
+    it: same task, same source, same input, another alias, at the effort given or the task's. A
+    real call, paid for and counted in the person's daily limit; an answer already given by that
+    alias at that effort to that input is reused."""
     with tenant_context(user_id):
         call = LlmCall.objects.filter(pk=call_id).first()
         built = task_and_content(call) if call is not None else None
@@ -35,4 +36,4 @@ def try_call(user_id: int, call_id: int, alias: str) -> None:
         logger.info("trial of call %s: nothing to send", call_id)
         return
     task, content = built
-    run_task(user_id=user_id, task=task, entity=entity, content=content, alias=alias)
+    run_task(user_id=user_id, task=task, entity=entity, content=content, alias=alias, effort=effort)

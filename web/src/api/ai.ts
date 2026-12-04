@@ -68,10 +68,10 @@ export function useAiCalls(task: string) {
 export function useTryCall() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: number; alias: string }) => {
+    mutationFn: async (input: { id: number; alias: string; effort: string }) => {
       const { error, response } = await api.POST("/api/ai/settings/calls/{call_id}/try", {
         params: { path: { call_id: input.id } },
-        body: { alias: input.alias },
+        body: { alias: input.alias, effort: input.effort },
       });
       if (!response.ok) fail(response, error, "Could not send it.");
     },

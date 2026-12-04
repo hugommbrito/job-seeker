@@ -89,7 +89,7 @@ def _store(
     entity: tuple[str, int],
     digest: str,
     result: GatewayResult,
-    alias: str,
+    spec: Spec,
 ) -> LlmCall:
     usage = result.usage
     call = LlmCall(
@@ -99,7 +99,8 @@ def _store(
         prompt_version=task.prompt_version,
         input_hash=digest,
         model=result.model,
-        alias=alias,
+        alias=spec.alias,
+        effort=spec.effort,
         outcome=result.outcome,
         response=result.output.model_dump(mode="json") if result.output is not None else None,
         error=result.error,
@@ -137,7 +138,8 @@ def _store(
             prompt_version=task.prompt_version,
             input_hash=digest,
             outcome=CallOutcome.OK,
-            alias=alias,
+            alias=spec.alias,
+            effort=spec.effort,
         )
     return call
 
@@ -183,24 +185,29 @@ def run_task[OutputT: pydantic.BaseModel](
     content: str,
     gateway: Gateway | None = None,
     alias: str | None = None,
+    effort: str | None = None,
 ) -> TaskResult[OutputT]:
     """Run ``task`` over ``content`` for ``user_id``. Call it outside any tenant context.
 
     ``gateway`` replaces the configured one (``apps.mail.replay``); everything else, the daily
     limit and the record of the call included, is the same. ``alias`` asks another of the
     gateway's aliases than the task's, for the owner trying one call on a candidate model; it is
-    recorded under that alias, and a pause of the task does not hold back an explicit trial."""
+    recorded under that alias, and a pause of the task does not hold back an explicit trial.
+    ``effort`` asks another effort than the task's, for the same trial."""
     digest = input_hash(task, content)
     output_type = cast(type[OutputT], task.output)
     # Read once, so that what is asked and what is recorded agree if the owner changes it now.
     spec = spec_for(task.name)
     if alias is not None:
         spec = replace(spec, alias=alias, paused=False)
+    if effort is not None:
+        spec = replace(spec, effort=effort)
 
     with tenant_context(user_id):
-        # An answer to the same input from the same alias costs nothing to use again. One from
-        # another alias is not reused: after the owner changes a task's model, judging a posting
-        # again asks the new model.
+        # An answer to the same input from the same alias at the same effort costs nothing to use
+        # again. One from another alias or effort is not reused: after the owner changes a task's
+        # model, judging a posting again asks the new model, and a trial at another effort is
+        # asked again.
         stored = LlmCall.objects.filter(
             task=task.name,
             entity_type=entity[0],
@@ -209,6 +216,7 @@ def run_task[OutputT: pydantic.BaseModel](
             input_hash=digest,
             outcome=CallOutcome.OK,
             alias__in=spec.aliases_of_record,
+            effort__in=spec.efforts_of_record,
         ).first()
         if stored is not None and stored.response is not None:
             return TaskResult(
@@ -216,15 +224,13 @@ def run_task[OutputT: pydantic.BaseModel](
             )
         refusal = CallOutcome.PAUSED if spec.paused else _refusal(user_id)
         if refusal is not None:
-            call = _store(
-                task, entity, digest, GatewayResult(refusal, error=refusal.value), spec.alias
-            )
+            call = _store(task, entity, digest, GatewayResult(refusal, error=refusal.value), spec)
             return TaskResult(refusal, None, call.pk)
 
     result = ask(task, content, gateway=gateway, spec=spec)
 
     with tenant_context(user_id):
-        call = _store(task, entity, digest, result, spec.alias)
+        call = _store(task, entity, digest, result, spec)
     # The task, the outcome and the reason only: never the content or the answer.
     logger.info("llm call %s: %s %s %s", call.pk, task.name, call.outcome, call.error)
     output = output_type.model_validate(call.response) if call.outcome == CallOutcome.OK else None

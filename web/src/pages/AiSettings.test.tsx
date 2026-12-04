@@ -112,7 +112,7 @@ describe("the owner's model settings", () => {
     document.cookie = "csrftoken=token";
     const call = {
       id: 77, task: "fit-judge", created_at: "2026-12-02T14:00:00Z", model: "claude-opus-5-5", alias: "fit-judge",
-      outcome: "ok", error: "", prompt_version: "fit-v1", entity_type: "posting_score", entity_id: 12,
+      effort: "medium", outcome: "ok", error: "", prompt_version: "fit-v1", entity_type: "posting_score", entity_id: 12,
       input_tokens: 1200, output_tokens: 300, cache_read_tokens: 0, cache_write_tokens: 0, cost_usd: "0.0108",
       latency_ms: 8000,
     };
@@ -123,7 +123,7 @@ describe("the owner's model settings", () => {
       prompt: { status: "identical", system: "Rubric.", content: "Title: Data Analyst", output: "FitVerdict", note: "" },
       trial_costs: { "candidate-haiku": "0.0003", "candidate-sonnet": "0.0054" },
       alternatives: sent
-        ? [{ id: 78, alias: "candidate-haiku", model: "claude-haiku-5-5", created_at: "2026-12-02T15:00:00Z", cost_usd: "0.0003", same_input: true, response: { seniority: "below" } }]
+        ? [{ id: 78, alias: "candidate-haiku", model: "claude-haiku-5-5", effort: "high", created_at: "2026-12-02T15:00:00Z", cost_usd: "0.0003", same_input: true, response: { seniority: "below" } }]
         : [],
     });
     const requests = owned({
@@ -140,12 +140,19 @@ describe("the owner's model settings", () => {
     await user.click(await screen.findByRole("button", { name: /Dec/ }));
     const dialog = await screen.findByRole("dialog");
     await user.selectOptions(await within(dialog).findByLabelText("Model"), "candidate-haiku");
+    // The effort starts at the call's own, and can be changed for the trial alone.
+    const effort = within(dialog).getByLabelText("Effort");
+    expect(effort).toHaveValue("medium");
+    await user.selectOptions(effort, "high");
     await user.click(within(dialog).getByRole("button", { name: "Send to claude-haiku-5-5…" }));
-    expect(within(dialog).getByText(/a real call, paid for.*about US\$ 0\.0003 with claude-haiku-5-5/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/a real call, paid for.*about US\$ 0\.0003 with claude-haiku-5-5 at effort high/),
+    ).toBeInTheDocument();
     expect(await bodies(requests, "POST")).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Send it" }));
-    expect(await bodies(requests, "POST")).toEqual([{ alias: "candidate-haiku" }]);
-    expect(await within(dialog).findByText(/claude-haiku-5-5 · US\$ 0\.0003/)).toBeInTheDocument();
+    expect(await bodies(requests, "POST")).toEqual([{ alias: "candidate-haiku", effort: "high" }]);
+    expect(await within(dialog).findByText(/claude-haiku-5-5 · effort high · US\$ 0\.0003/)).toBeInTheDocument();
+    expect(within(dialog).getByText("This call · claude-opus-5-5 · effort medium")).toBeInTheDocument();
     expect(within(dialog).getByText(/"seniority": "below"/)).toBeInTheDocument();
     expect(within(dialog).getByText(/"seniority": "match"/)).toBeInTheDocument();
   });

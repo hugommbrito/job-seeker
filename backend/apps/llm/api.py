@@ -140,6 +140,8 @@ class CallOut(Schema):
     task: str
     created_at: datetime
     model: str
+    # The effort the call asked for; empty on calls made before it was recorded.
+    effort: str
     outcome: CallOutcome
     error: str
     prompt_version: str
@@ -177,6 +179,7 @@ class AlternativeOut(Schema):
     id: int
     alias: str
     model: str
+    effort: str
     created_at: datetime
     cost_usd: Decimal | None
     # Whether it was asked exactly the same input as this call.
@@ -193,7 +196,8 @@ class CallDetail(CallOut):
     prompt: PromptOut
     # Other answered calls of the same task about the same source, newest first.
     alternatives: list[AlternativeOut]
-    # What sending this call's input to each alias would cost, from this call's tokens.
+    # What sending this call's input to each alias would cost, from this call's tokens. A trial at
+    # another effort writes more or fewer tokens, so this is a guide, not a quote.
     trial_costs: dict[str, Decimal | None]
 
 
@@ -260,6 +264,7 @@ def _call_out(call: LlmCall) -> dict[str, Any]:
         "task": call.task,
         "created_at": call.created_at,
         "model": call.model,
+        "effort": call.effort,
         "outcome": CallOutcome(call.outcome),
         "error": call.error,
         "prompt_version": call.prompt_version,
@@ -387,6 +392,7 @@ def call_detail(request: HttpRequest, call_id: int) -> CallDetail:
                 id=other.pk,
                 alias=other.alias,
                 model=other.model,
+                effort=other.effort,
                 created_at=other.created_at,
                 cost_usd=other.estimated_cost_usd,
                 same_input=other.input_hash == call.input_hash,

@@ -210,6 +210,48 @@ def test_the_owner_tries_a_call_on_another_model_and_sees_both_answers(
     assert untried.status_code == 409
 
 
+def test_a_trial_names_its_effort_and_each_model_and_effort_is_asked_once(
+    owner, company, gateway, client_for, settings, django_capture_on_commit_callbacks
+):
+    client = client_for(owner)
+    make_posting(company)
+    rank_and_judge(owner)
+    own_effort = settings.LLM_TASKS["fit-judge"]["effort"]
+    with tenant_context(owner.pk):
+        verdict = LlmCall.objects.get(task="fit-judge")
+    # Every call records the effort it asked for.
+    assert client.get(f"/api/ai/calls/{verdict.pk}").json()["effort"] == own_effort
+    url = f"/api/ai/settings/calls/{verdict.pk}/try"
+
+    def trial(**body):
+        with django_capture_on_commit_callbacks(execute=True):
+            return client.post(url, data={"alias": "candidate-sonnet", **body}, content_type=JSON)
+
+    def judged():
+        return [(r.model, r.effort) for r in gateway.requests if r.output.__name__ == "FitVerdict"]
+
+    assert trial(effort="high").status_code == 202
+    assert trial(effort="xhigh").status_code == 202
+    # The same model at the same effort already answered: its answer is used, at no cost.
+    assert trial(effort="high").status_code == 202
+    assert judged() == [
+        ("fit-judge", own_effort),
+        ("candidate-sonnet", "high"),
+        ("candidate-sonnet", "xhigh"),
+    ]
+    others = client.get(f"/api/ai/calls/{verdict.pk}").json()["alternatives"]
+    assert sorted((other["alias"], other["effort"]) for other in others) == [
+        ("candidate-sonnet", "high"),
+        ("candidate-sonnet", "xhigh"),
+    ]
+    # Without an effort, the task's own.
+    assert trial().status_code == 202
+    assert judged()[-1] == ("candidate-sonnet", own_effort)
+    assert trial(effort="extreme").status_code == 422
+    # What the app uses did not change.
+    assert client.get("/api/ai").json()["tasks"][1]["alias"] == "fit-judge"
+
+
 def test_an_answer_recorded_before_aliases_were_is_reused_by_the_default_alias(
     owner, company, gateway
 ):

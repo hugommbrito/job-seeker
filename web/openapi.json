@@ -109,6 +109,10 @@
             "title": "Created At",
             "type": "string"
           },
+          "effort": {
+            "title": "Effort",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -138,6 +142,7 @@
           "id",
           "alias",
           "model",
+          "effort",
           "created_at",
           "cost_usd",
           "same_input",
@@ -1743,6 +1748,10 @@
             "title": "Created At",
             "type": "string"
           },
+          "effort": {
+            "title": "Effort",
+            "type": "string"
+          },
           "entity_id": {
             "title": "Entity Id",
             "type": "integer"
@@ -1828,6 +1837,7 @@
           "task",
           "created_at",
           "model",
+          "effort",
           "outcome",
           "error",
           "prompt_version",
@@ -1872,6 +1882,10 @@
           "created_at": {
             "format": "date-time",
             "title": "Created At",
+            "type": "string"
+          },
+          "effort": {
+            "title": "Effort",
             "type": "string"
           },
           "entity_id": {
@@ -1930,6 +1944,7 @@
           "task",
           "created_at",
           "model",
+          "effort",
           "outcome",
           "error",
           "prompt_version",
@@ -7998,6 +8013,17 @@
           "alias": {
             "title": "Alias",
             "type": "string"
+          },
+          "effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort"
           }
         },
         "required": [

@@ -60,6 +60,7 @@ added and the old one gets a line pointing to it.
 | [0050](0050-the-owner-sets-the-models-in-the-app-and-every-change-is-recorded.md) | The owner sets the models in the app, every change is recorded, and a new model is not held back by the evaluation | Accepted |
 | [0051](0051-a-remote-job-has-no-commute-to-score.md) | A remote job has no commute to score | Accepted |
 | [0052](0052-the-web-client-has-a-design-system-and-a-sidebar-shell.md) | The web client has a design system and a sidebar shell | Accepted |
+| [0053](0053-a-trial-names-its-effort-and-a-call-records-the-effort-it-asked-for.md) | A trial names its effort, and a call records the effort it asked for | Accepted |
 
 ## Format
 

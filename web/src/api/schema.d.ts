@@ -1830,6 +1830,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Effort */
+            effort: string;
             /** Id */
             id: number;
             /** Model */
@@ -2376,6 +2378,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Effort */
+            effort: string;
             /** Entity Id */
             entity_id: number;
             /** Entity Type */
@@ -2420,6 +2424,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Effort */
+            effort: string;
             /** Entity Id */
             entity_id: number;
             /** Entity Type */
@@ -4586,6 +4592,8 @@ export interface components {
         TrialIn: {
             /** Alias */
             alias: string;
+            /** Effort */
+            effort?: string | null;
         };
         /** TrialOut */
         TrialOut: {

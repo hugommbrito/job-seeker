@@ -52,6 +52,9 @@ class LlmCall(TenantModel):
     # The gateway alias the call asked for. Empty on calls made before it was recorded, which
     # all asked for their task's default alias.
     alias = models.CharField(max_length=64, blank=True, default="", db_default="")
+    # The effort the call asked for. Empty on calls made before it was recorded, which count as
+    # their task's default effort, as an empty alias counts as its default alias.
+    effort = models.CharField(max_length=8, blank=True, default="", db_default="")
     outcome = models.CharField(max_length=16, choices=CallOutcome.choices)
     response = models.JSONField(null=True, blank=True)
     # A machine-readable reason for a failure (an HTTP status, a refusal category), never text
@@ -70,7 +73,8 @@ class LlmCall(TenantModel):
             models.CheckConstraint(
                 condition=models.Q(outcome__in=CallOutcome.values), name="llm_call_outcome_valid"
             ),
-            # One stored answer per input: what makes a retried task free.
+            # One stored answer per input, model and effort: what makes a retried task free,
+            # while a trial of the same model at another effort is asked again.
             models.UniqueConstraint(
                 fields=[
                     "user",
@@ -80,9 +84,10 @@ class LlmCall(TenantModel):
                     "prompt_version",
                     "input_hash",
                     "alias",
+                    "effort",
                 ],
                 condition=models.Q(outcome="ok"),
-                name="llm_call_one_answer_per_input_and_alias",
+                name="llm_call_one_answer_per_input_alias_and_effort",
             ),
         ]
         indexes: ClassVar = [models.Index(fields=["user", "created_at"])]

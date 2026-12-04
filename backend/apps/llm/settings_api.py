@@ -278,6 +278,8 @@ def _cost_of_one() -> Decimal | None:
 
 class TrialIn(Schema):
     alias: str
+    # One of the efforts a task can be set to; none asks the task's own.
+    effort: str | None = None
 
 
 class TrialOut(Schema):
@@ -293,10 +295,13 @@ def try_on(request: HttpRequest, call_id: int, payload: TrialIn) -> Status[Trial
     call = get_object_or_404(LlmCall, pk=call_id)
     if payload.alias not in settings.LLM_GATEWAY_ALIASES or payload.alias == config.EMBEDDER:
         raise HttpError(422, "That is not a model a task can use.")
+    if payload.effort is not None and payload.effort not in settings.LLM_EFFORTS:
+        raise HttpError(422, "That is not an effort a task can use.")
     if task_and_content(call) is None:
         raise HttpError(409, "What this call sent cannot be built again, so it cannot be tried.")
     user_id = current_user_id()
-    transaction.on_commit(lambda: try_call.delay(user_id, call_id, payload.alias), robust=True)
+    alias, effort = payload.alias, payload.effort
+    transaction.on_commit(lambda: try_call.delay(user_id, call_id, alias, effort), robust=True)
     return Status(202, TrialOut(queued=True))
 
 

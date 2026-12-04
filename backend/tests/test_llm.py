@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.llm import gateway as gateway_module
+from apps.llm.config import spec_for
 from apps.llm.gateway import (
     FALLBACK_BETA,
     AnthropicGateway,
@@ -397,8 +398,9 @@ def test_a_concurrent_duplicate_keeps_its_cost_and_the_first_answer(make_user, f
                 input_hash=_hash("The office is in Toronto."),
                 outcome=CallOutcome.OK,
                 response={"city": "First"},
-                # The other run asked for the same alias, as any run of this task does.
+                # The other run asked for the same alias and effort, as any run of this task does.
                 alias="extractor",
+                effort=spec_for(TASK.name).effort,
             )
         return ok("Second")
 

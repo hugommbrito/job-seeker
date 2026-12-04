@@ -75,6 +75,12 @@ class Spec:
         before aliases were recorded has none, and asked for its task's default."""
         return {self.alias, ""} if self.alias == self.default_alias else {self.alias}
 
+    @property
+    def efforts_of_record(self) -> set[str]:
+        """The values `llm_calls.effort` takes for a call made at this effort. A call recorded
+        before efforts were recorded has none, and counts as its task's default effort."""
+        return {self.effort, ""} if self.effort == self.default_effort else {self.effort}
+
 
 def _stored[ShapeT: pydantic.BaseModel](key: str, shape: type[ShapeT]) -> ShapeT:
     row = AiSetting.objects.filter(key=key).first()

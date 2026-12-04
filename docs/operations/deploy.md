@@ -1555,5 +1555,9 @@ No variable: the limits of 12.1 become the defaults the owner's settings overrid
    never evaluated. A model the worker's key may not call is marked as such: allow it first
    (12.2, step 2), or its calls fail and the work waits.
 5. **Verify** a trial: open a call of **Judging a posting**, choose **Try it on another model**,
-   pick `candidate-haiku`, and confirm. Within a minute its answer shows beside the call's. It
-   is a real call, paid for and counted in the day's limit.
+   pick `candidate-haiku` and an effort, and confirm. Within a minute its answer shows beside the
+   call's, headed by its model and effort. It is a real call, paid for and counted in the day's
+   limit. The same model at another effort is asked again; at the same effort, its stored answer
+   is shown ([ADR 0053](../adr/0053-a-trial-names-its-effort-and-a-call-records-the-effort-it-asked-for.md)).
+   The commit that added the effort carries a migration (a column with a default, and the
+   unique index on stored answers widened by it): take a manual backup before deploying it.

@@ -28,6 +28,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { OUTCOME_LABELS, percent, seconds, tokens, usd } from "@/lib/ai";
 import { formatInstant } from "@/lib/dates";
 
+/** A trial the owner sent: the model it asked for and at what effort. */
+type Trial = { alias: string; effort: string };
+
 /** A table that runs to the edges of its card, its first and last columns in line with the
  * card's title. */
 const FLUSH_TABLE =
@@ -142,18 +145,30 @@ function Answer({ response }: { response: unknown }) {
   );
 }
 
-/** The owner sends this call's input to another model, a real call, after saying so. */
+/** Which model and effort an answer came from, for the heading over it. */
+function answeredBy(answer: { model: string; alias: string; effort: string }): string {
+  const model = answer.model || answer.alias;
+  return answer.effort ? `${model} · effort ${answer.effort}` : model;
+}
+
+/** The owner sends this call's input to another model, at an effort of their choosing, a real
+ * call, after saying so. */
 function TryElsewhere({
   call,
   aliases,
+  efforts,
+  defaultEffort,
   onSent,
 }: {
   call: AiCallDetail;
   aliases: { alias: string; model: string }[];
-  onSent: (alias: string) => void;
+  efforts: string[];
+  defaultEffort: string;
+  onSent: (sent: Trial) => void;
 }) {
   const tryCall = useTryCall();
   const [alias, setAlias] = useState(aliases.find((entry) => entry.alias !== call.alias)?.alias ?? "");
+  const [effort, setEffort] = useState(defaultEffort);
   const [confirming, setConfirming] = useState(false);
   const model = aliases.find((entry) => entry.alias === alias)?.model ?? alias;
   const cost = call.trial_costs[alias];
@@ -178,6 +193,24 @@ function TryElsewhere({
             ))}
           </NativeSelect>
         </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="try-effort">Effort</Label>
+          <NativeSelect
+            id="try-effort"
+            value={effort}
+            onChange={(event) => {
+              setEffort(event.target.value);
+              setConfirming(false);
+            }}
+          >
+            {efforts.map((value) => (
+              <NativeSelectOption key={value} value={value}>
+                {value}
+                {value === call.effort ? ", as this call" : ""}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
         {!confirming && (
           <Button variant="outline" disabled={!alias} onClick={() => setConfirming(true)}>
             Send to {model}…
@@ -187,8 +220,9 @@ function TryElsewhere({
       {confirming && (
         <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 text-xs">
           <p className="leading-relaxed">
-            This is a real call, paid for and counted in your daily limit: about {usd(cost)} with {model}. What the app
-            uses does not change.
+            This is a real call, paid for and counted in your daily limit: about {usd(cost)} with {model} at effort{" "}
+            {effort}, judged from this call's tokens; another effort writes more or fewer. What the app uses does not
+            change.
           </p>
           <div className="flex gap-2">
             <Button
@@ -196,11 +230,11 @@ function TryElsewhere({
               disabled={tryCall.isPending}
               onClick={() =>
                 tryCall.mutate(
-                  { id: call.id, alias },
+                  { id: call.id, alias, effort },
                   {
                     onSuccess: () => {
                       setConfirming(false);
-                      onSent(alias);
+                      onSent({ alias, effort });
                     },
                   },
                 )
@@ -221,11 +255,14 @@ function TryElsewhere({
 
 /** One call: what it was about, how it ended, what it cost, what was sent and what came back. */
 function CallDialog({ id, onClose, canConfigure }: { id: number | null; onClose: () => void; canConfigure: boolean }) {
-  const [waitingFor, setWaitingFor] = useState<string | null>(null);
+  const [waitingFor, setWaitingFor] = useState<Trial | null>(null);
   const detail = useAiCall(id, waitingFor !== null);
   const call = detail.data;
   const settings = useAiSettings(canConfigure && id !== null);
-  const arrived = call?.alternatives.some((other) => other.alias === waitingFor);
+  const arrived = call?.alternatives.some(
+    (other) => other.alias === waitingFor?.alias && other.effort === waitingFor.effort,
+  );
+  const taskEffort = settings.data?.tasks.find((task) => task.name === call?.task)?.effort ?? "";
   if (waitingFor !== null && arrived) setWaitingFor(null);
   const triable = call && (call.prompt.status === "identical" || call.prompt.status === "changed");
   return (
@@ -246,6 +283,7 @@ function CallDialog({ id, onClose, canConfigure }: { id: number | null; onClose:
               {(
                 [
                   ["Model", call.model || "—"],
+                  ["Effort", call.effort || "not recorded"],
                   ["Prompt version", call.prompt_version],
                   ["About", `${call.entity_type.replaceAll("_", " ")} ${call.entity_id}`],
                   ["Prompt tokens", tokens(call.input_tokens)],
@@ -274,13 +312,13 @@ function CallDialog({ id, onClose, canConfigure }: { id: number | null; onClose:
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="flex min-w-0 flex-col gap-1.5">
-                    <span className="text-xs font-medium">This call · {call.model || call.alias}</span>
+                    <span className="text-xs font-medium">This call · {answeredBy(call)}</span>
                     {call.response ? <Answer response={call.response} /> : <p className="text-xs">Nothing usable.</p>}
                   </div>
                   {call.alternatives.map((other) => (
                     <div key={other.id} className="flex min-w-0 flex-col gap-1.5">
                       <span className="text-xs font-medium">
-                        {other.model || other.alias} · {usd(other.cost_usd)}
+                        {answeredBy(other)} · {usd(other.cost_usd)}
                         {!other.same_input && " · asked a newer version of the input"}
                       </span>
                       <Answer response={other.response} />
@@ -291,15 +329,18 @@ function CallDialog({ id, onClose, canConfigure }: { id: number | null; onClose:
             </section>
             {waitingFor !== null && (
               <p className="text-xs text-muted-foreground">
-                Waiting for {waitingFor} to answer… A call that fails is listed with the others.
+                Waiting for {waitingFor.alias} at effort {waitingFor.effort} to answer… A call that fails is listed
+                with the others.
               </p>
             )}
             {canConfigure && triable && settings.data && (
               <TryElsewhere
                 call={call}
                 aliases={settings.data.aliases}
-                onSent={(alias) => {
-                  setWaitingFor(alias);
+                efforts={settings.data.efforts}
+                defaultEffort={call.effort || taskEffort}
+                onSent={(sent) => {
+                  setWaitingFor(sent);
                   // A trial that failed brings no answer: stop asking after two minutes.
                   window.setTimeout(() => setWaitingFor(null), 120_000);
                 }}
