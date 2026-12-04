@@ -416,8 +416,10 @@ It prints one address.
 **Status on 2026-11-30: deployed. Seen on the server: the probes of 9.3, the tunnel and the
 catalog of 9.5, the first readings of 9.4, `verify` with the commute ladders (9.1, 9.7), the
 transit seed (9.7), embeddings (9.8), reproducible scores (9.9) and the first daily upkeep
-(9.14).** Every step below that has not been run there is marked **verify**. Phase 2 adds no
-service to the compose file.
+(9.14).** Seen on 2026-12-04: the daily digest by Telegram and by email (9.12, 9.13). Browser
+notifications are not set up, by the owner's choice for now, so the phase's acceptance has two
+of its three channels. Every step below that has not been run there is marked **verify**.
+Phase 2 adds no service to the compose file.
 
 Nothing below has to be done at once. Every part is off until what it needs is there, and the
 app runs as before without it:
@@ -956,12 +958,14 @@ table: it only records two new kinds of channel.
 **Email.**
 
 1. Set the `SMTP_` variables and redeploy.
-2. **Verify**: **Settings → Email → Turn email on**, then **Send a test**. It arrives at the
-   address you sign in with, outside quiet hours, as plain text.
+2. **Settings → Email → Turn email on**, then **Send a test**. It arrives at the address you
+   sign in with, outside quiet hours, as plain text. Seen on 2026-12-04: the daily digest
+   (9.13) arrived that way.
 3. **Verify** a wrong password is visible: in **Operations**, `notifications.deliver` shows
    `failed` or `waiting` above zero, and the notification is still in the app.
 
-**Browser notifications.**
+**Browser notifications.** Not set up on the first instance (2026-12-04), by the owner's
+choice: notifications reach the app, Telegram and email without them.
 
 1. Make the key pair. It prints the two variables to set, and stores nothing:
 
@@ -1003,7 +1007,9 @@ score is set there ([ADR 0026](../adr/0026-the-daily-digest-and-the-instant-aler
 2. With something due on the board or a posting judged the day before, the digest is in
    **Notifications** soon after the hour, and arrives on each channel that is on. That is the
    plan's acceptance for this phase: the digest on all three channels, once 7.4 and 9.12 are
-   set up.
+   set up. Seen on 2026-12-04: the digest arrived by Telegram and by email at the hour set,
+   five judged postings with their scores and the feed's address. The third channel waits on
+   browser notifications (9.12).
 3. Set **Strong matches** below the score of a posting waiting to be judged; after the next
    `ranking.rank` run that judges one at or above it, "A strong match" arrives once.
 
