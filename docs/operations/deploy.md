@@ -526,6 +526,12 @@ with its first two readings and none failed, so the live answer has the document
 how many postings they brought was not recorded. A reading that fails with "no results list"
 had another shape: the run is in `source_runs` with the outcome `changed`.
 
+Seen on 2026-12-04: 87 requests since the first, every one `ok`, about 17 a day for ten
+searches, and 1,270 postings stored. Over the same thirty days Adzuna's own dashboard, for the
+same application id, showed no hits at all: its **Stats** page lists only methods for the UK,
+and the app asks about Canada. Measure the app's use by its own runs (**Operations**, or
+`source_runs`), not by that page.
+
 ### 9.5 The admin, and filling the catalog of companies
 
 The admin is the owner's tool for the shared catalog: companies and their offices, the collected
