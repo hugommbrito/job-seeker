@@ -76,6 +76,5 @@ hygiene: ## Scan the full git history for personal data, stray documents and per
 image: ## Build the production image
 	docker build -f infra/Dockerfile -t job-seeker:local .
 
-pdf-check: image ## Build the image, then lay out a made-up CV in it and check the PDF
-	docker run --rm -e DJANGO_SECRET_KEY=pdf-check -e DATABASE_URL=postgres://none@localhost/none \
-		job-seeker:local manage check_cv_pdf
+pdf-check: image ## Build the image, then lay out a made-up CV in it as the server would and check the PDF
+	infra/pdf-check.sh job-seeker:local

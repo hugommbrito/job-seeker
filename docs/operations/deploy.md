@@ -1068,18 +1068,24 @@ Python packages. A CV is laid out by the worker only; the api never renders.
 
 Seen on the server on 2026-12-02: two pages in each language, the two fonts, the text layer
 matching, `OK`. That image printed `Fontconfig error: No writable cache directories` for each
-font lookup, because no font cache had been built and the app user can write none; the image
-now builds it. Run after a deploy that changes the image:
+font lookup, because no font cache had been built and the app user can write none. The image
+built after that still printed it on 2026-12-04, a hundred times a run, with a cache in place:
+the server's build kept the font directories' times only to the second, fontconfig took the
+cache as stale, and it had nowhere to build another. The app user now has a cache directory of
+its own, so fontconfig builds one there once per container. Run after a deploy that changes
+the image; the second line counts the errors and must print `0`:
 
 ```sh
-docker exec $(docker ps -qf name=worker-) entrypoint manage check_cv_pdf
+docker exec $(docker ps -qf name=worker-) entrypoint manage check_cv_pdf 2>&1 | grep -v 'Fontconfig error'
+docker exec $(docker ps -qf name=worker-) entrypoint manage check_cv_pdf 2>&1 | grep -c 'Fontconfig error'
 ```
 
 It lays out a made-up CV in English and in French that is too long on purpose, and ends with `OK`
 when each fits in two pages by dropping its lowest-priority bullets, uses Carlito, carries no
 image, and has a text layer that reads back exactly as printed. It touches no database and calls
-nothing outside. The same check runs locally with `make pdf-check`, against the image `make
-image` builds.
+nothing outside. The same check runs locally with `make pdf-check`, and in CI, against a fresh
+image: `infra/pdf-check.sh` first cuts the font directories' times to the second, as the
+server's build did, and fails on any fontconfig error.
 
 ### 10.2 The consistency audit
 

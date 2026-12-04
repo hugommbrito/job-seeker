@@ -35,16 +35,21 @@ ENV PYTHONUNBUFFERED=1 \
 # What WeasyPrint loads to lay out a CV (Pango, and HarfBuzz to subset the fonts it embeds), and
 # the fonts a CV is set in: Carlito is the template's, DejaVu stands in for a character Carlito
 # lacks. Fonts come from here and nowhere else: the renderer fetches no file.
-# `manage.py check_cv_pdf` says whether this is enough. The font cache is built here, as root:
-# the app user can write none, and without one every PDF scanned the fonts again and printed
-# "Fontconfig error: No writable cache directories" for each.
+# `manage.py check_cv_pdf` says whether this is enough. The font cache is built here, as root,
+# and the app user gets a cache directory of its own below. Fontconfig trusts a cache only while
+# each font directory's time matches the one it recorded, to the nanosecond, and a build that
+# keeps those times only to the second (the server's did) leaves this cache looking stale.
+# Fontconfig then builds another where it can write, once per container. With nowhere to write,
+# every PDF scanned the fonts again and printed "Fontconfig error: No writable cache
+# directories" for each lookup. `make pdf-check` reproduces that build.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fontconfig \
         fonts-crosextra-carlito fonts-dejavu-core \
     && fc-cache -f \
     && rm -rf /var/lib/apt/lists/*
-RUN groupadd --system app && useradd --system --gid app --home-dir /app --no-create-home app
+RUN groupadd --system app && useradd --system --gid app --home-dir /app --no-create-home app \
+    && install -d -o app -g app -m 700 /app/.cache /app/.cache/fontconfig
 WORKDIR /app
 COPY --from=python-deps /app/.venv /app/.venv
 COPY backend/ /app/

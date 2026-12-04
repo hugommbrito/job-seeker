@@ -149,3 +149,5 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -f infra/Dockerfile -t job-seeker:ci .
+      - name: A CV laid out in the image, as the server would
+        run: infra/pdf-check.sh job-seeker:ci
