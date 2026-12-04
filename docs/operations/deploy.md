@@ -1117,7 +1117,8 @@ worker task that makes the calls (`cv.analyse_posting`) runs under a seven-minut
    not in the bank, marked "from the feed's reading": no model call was made for it. Seen on
    2026-12-04 for two applications saved from the feed.
 2. Open an application captured by pasting a posting, and ask the same. It takes up to a few
-   minutes (two calls) and then shows the same parts, "read for this application".
+   minutes (two calls) and then shows the same parts, "judged against" the track with no "from
+   the feed's reading". Seen on 2026-12-04.
 3. Without the gateway, the card says the model is not set up, and the application is unchanged.
 
 ### 10.4 Tailored CVs
@@ -1141,6 +1142,12 @@ proposes the rewrites (`cv.propose_rewrites`, up to five minutes) and makes the 
    sent**.
 4. Without the gateway, step 2 still opens the review, with every line in your own words and the
    reason shown.
+
+If the review says "The model's answer was cut off", open the writer's call in **AI usage**. Its
+output limit is 16,000 tokens, and thinking counts toward it, so at effort `xhigh` or `max` the
+thinking can use the whole limit before the answer starts. Seen on 2026-12-04 with the writer set
+to `candidate-sonnet` at `max`: 16,000 tokens in 106 seconds, nothing usable. Set the writer back
+to its default effort and start a new CV. Cover letters use the same task.
 
 ### 10.5 The phase's acceptance: a CV for a real posting
 
@@ -1175,8 +1182,9 @@ are the person's own words.
 
 **Verify** on the server: **Settings → Screening answers**, add an answer of each kind you use;
 each application then lists them under **Screening answers**, the posting's language first, with
-a **Copy** button. Not set up on the first instance (2026-12-04), by the owner's choice for now:
-with no answers, an application shows none, and nothing else depends on them.
+a **Copy** button. Seen on 2026-12-04 with one English answer (salary expectation); the
+language order was not exercised. With no answers, an application shows none, and nothing else
+depends on them.
 
 ### 10.7 Cover letters
 
