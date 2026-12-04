@@ -1509,8 +1509,10 @@ labels (9.11) before any task is moved.
    done
    ```
 
-   Each answer names its model (`claude-sonnet-5-5`, `claude-haiku-5-5`). An error naming the
-   key means step 2 did not take.
+   Each answer ends its turn (`"stop_reason":"end_turn"`) and names the alias it was asked for,
+   not the model behind it: the gateway does not say which model answered, and the app prices a
+   call through its alias. An error naming the key means step 2 did not take; one saying the
+   budget was exceeded means the key's budget is spent (raise it as in 12.1, step 3).
 4. With a labelled and frozen set (9.11, steps 3 and 4), compare both at once. The threshold
    is fixed before the run:
 

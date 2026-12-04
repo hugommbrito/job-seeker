@@ -34,7 +34,7 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from apps.geo.index import stop_index
 from apps.llm import gateway as gateway_module
 from apps.llm.models import EvalOutcome, EvalResult
-from apps.llm.pricing import PRICES
+from apps.llm.pricing import PRICES, model_behind
 from apps.ranking import evaluation
 from apps.ranking.evaluation import (
     SERVICE_FAILURES,
@@ -88,7 +88,7 @@ def spend(calls: list[Call], failed: int) -> dict[str, Any]:
         # A model the price table does not list is priced as the default one: an overestimate
         # for a cheaper candidate, and said so beside the figure.
         "priced_as_default": sorted(
-            {call.model for call in calls if call.model and call.model not in PRICES}
+            {call.model for call in calls if call.model and model_behind(call.model) not in PRICES}
         ),
     }
 

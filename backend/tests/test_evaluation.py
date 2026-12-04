@@ -579,3 +579,25 @@ def test_the_reading_evaluation_plans_first_and_then_prints_its_numbers(use):
     assert {request.model for request in fake.requests} == {"extractor", "extractor-small"}
     with pytest.raises(CommandError, match="Only the extractor"):
         call_command("eval_extraction", set=str(READING), variant=["x:fit-judge=y"], max_drop=0.1)
+
+
+def test_a_candidate_answered_under_its_alias_is_priced_as_the_model_behind_it():
+    # The gateway answers with the alias it was asked for, not the model's id.
+    from apps.ranking.management.commands.eval_ranking import spend
+
+    call = evaluation.Call(
+        task="fit-judge",
+        outcome=CallOutcome.OK,
+        model="candidate-sonnet",
+        input_tokens=1_000_000,
+        output_tokens=100_000,
+        cache_write=0,
+        cache_read=0,
+        latency_ms=5,
+    )
+    totals = spend([call], failed=0)
+    assert totals["estimated_usd"] == "3.000000"
+    assert totals["priced_as_default"] == []
+    assert spend([evaluation.Call(**{**vars(call), "model": "unknown-model"})], 0)[
+        "priced_as_default"
+    ] == ["unknown-model"]

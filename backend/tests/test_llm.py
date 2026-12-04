@@ -250,10 +250,24 @@ def test_cost_estimate():
         cache_read=0,
     )
     assert cost == Decimal("6.000000")
-    # An alias is priced as the configured model.
+    # The gateway answers with the alias it was asked for: each is priced as the model behind it.
     assert estimate(
         "extractor", input_tokens=0, output_tokens=0, cache_write=0, cache_read=1_000_000
     ) == Decimal("0.200000")
+    assert estimate(
+        "candidate-sonnet",
+        input_tokens=1_000_000,
+        output_tokens=100_000,
+        cache_write=0,
+        cache_read=0,
+    ) == Decimal("3.000000")
+    assert estimate(
+        "candidate-haiku", input_tokens=1_000_000, output_tokens=0, cache_write=0, cache_read=0
+    ) == Decimal("0.100000")
+    # A name neither the table nor the gateway lists is priced as the default model.
+    assert estimate(
+        "some-new-model", input_tokens=1_000_000, output_tokens=0, cache_write=0, cache_read=0
+    ) == Decimal("4.000000")
 
 
 # --- Running a task for a user

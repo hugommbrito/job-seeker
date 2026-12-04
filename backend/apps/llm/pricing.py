@@ -62,10 +62,18 @@ def estimate_embedding(model: str, tokens: int) -> Decimal | None:
     return (tokens * price / MILLION).quantize(Decimal("0.000001"))
 
 
+def model_behind(name: str) -> str:
+    """The model a reported name stands for. The gateway answers with the alias it was asked
+    for (`candidate-sonnet`), not the model behind it, so an alias is looked up in the gateway's
+    configuration as the settings mirror it; any other name is returned without its prefix."""
+    name = name.rsplit("/", 1)[-1]
+    return settings.LLM_GATEWAY_ALIASES.get(name, name)
+
+
 def price_for(model: str) -> Price | None:
-    """The price of the model the gateway reported; aliases are priced as LLM_PRICED_AS."""
-    name = model.rsplit("/", 1)[-1]
-    return PRICES.get(name) or PRICES.get(settings.LLM_PRICED_AS)
+    """The price of the model the gateway reported, through its alias when it reported one.
+    A name the table does not list is priced as LLM_PRICED_AS."""
+    return PRICES.get(model_behind(model)) or PRICES.get(settings.LLM_PRICED_AS)
 
 
 def estimate(
