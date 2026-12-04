@@ -1114,7 +1114,8 @@ worker task that makes the calls (`cv.analyse_posting`) runs under a seven-minut
 1. Open an application saved from the feed whose posting was judged, and press **Read the posting
    against my bank** on **The posting against your bank**. Within seconds it shows coverage,
    each requirement with its verdict and the bullets it rests on, the gaps, and the tools in and
-   not in the bank, marked "from the feed's reading": no model call was made for it.
+   not in the bank, marked "from the feed's reading": no model call was made for it. Seen on
+   2026-12-04 for two applications saved from the feed.
 2. Open an application captured by pasting a posting, and ask the same. It takes up to a few
    minutes (two calls) and then shows the same parts, "read for this application".
 3. Without the gateway, the card says the model is not set up, and the application is unchanged.
