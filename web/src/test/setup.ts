@@ -13,6 +13,8 @@ globalThis.ResizeObserver ??= ResizeObserverStub as unknown as typeof ResizeObse
 Element.prototype.scrollIntoView ??= function scrollIntoView() {};
 Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.releasePointerCapture ??= () => {};
+// jsdom has scrollTo but only to say it is not implemented; the shell calls it on navigation.
+window.scrollTo = () => {};
 
 afterEach(() => {
   cleanup();

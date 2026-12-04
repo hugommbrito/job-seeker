@@ -59,6 +59,7 @@ added and the old one gets a line pointing to it.
 | [0049](0049-what-a-call-sent-is-rebuilt-and-proven-by-its-hash.md) | What a call sent is built again from its source and proven by its hash, never stored | Accepted |
 | [0050](0050-the-owner-sets-the-models-in-the-app-and-every-change-is-recorded.md) | The owner sets the models in the app, every change is recorded, and a new model is not held back by the evaluation | Accepted |
 | [0051](0051-a-remote-job-has-no-commute-to-score.md) | A remote job has no commute to score | Accepted |
+| [0052](0052-the-web-client-has-a-design-system-and-a-sidebar-shell.md) | The web client has a design system and a sidebar shell | Accepted |
 
 ## Format
 

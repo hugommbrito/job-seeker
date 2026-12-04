@@ -2,7 +2,11 @@ import { Link, Route, Routes } from "react-router";
 
 import { useSession } from "@/auth/session";
 import { UserContext } from "@/auth/user";
+import { CompassIcon, WifiOffIcon } from "lucide-react";
+
 import { AppShell } from "@/components/layout/AppShell";
+import { Page } from "@/components/layout/Page";
+import { EmptyState, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { ApplicationPage } from "@/pages/ApplicationPage";
 import { CoverLetterPage } from "@/pages/CoverLetterPage";
@@ -30,12 +34,20 @@ import { WelcomePage } from "@/pages/WelcomePage";
 
 function NotFound() {
   return (
-    <div className="flex flex-col items-center gap-2 py-16 text-center">
-      <h1 className="font-heading text-lg font-semibold">Nothing here</h1>
-      <Link to="/board" className="text-sm underline">
-        Back to the board
-      </Link>
-    </div>
+    <Page width="narrow">
+      <EmptyState
+        icon={CompassIcon}
+        title="Nothing here"
+        level={1}
+        action={
+          <Button asChild variant="outline" size="sm">
+            <Link to="/board">Back to the board</Link>
+          </Button>
+        }
+      >
+        The address may be old, or the page may have moved.
+      </EmptyState>
+    </Page>
   );
 }
 
@@ -44,15 +56,18 @@ export function App() {
 
   if (session.isPending) {
     return (
-      <p className="flex min-h-svh items-center justify-center text-sm text-muted-foreground">
-        Loading…
-      </p>
+      <div className="flex min-h-svh items-center justify-center">
+        <Loading />
+      </div>
     );
   }
   if (session.isError) {
     return (
-      <div className="flex min-h-svh flex-col items-center justify-center gap-3">
-        <p role="alert" className="text-sm">
+      <div className="flex min-h-svh flex-col items-center justify-center gap-4 p-4 text-center">
+        <span className="flex size-11 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+          <WifiOffIcon className="size-5" aria-hidden="true" />
+        </span>
+        <p role="alert" className="font-heading text-base font-semibold">
           Could not reach the server.
         </p>
         <Button variant="outline" onClick={() => void session.refetch()}>

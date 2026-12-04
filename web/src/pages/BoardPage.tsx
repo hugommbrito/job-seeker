@@ -8,6 +8,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import { CalendarClockIcon, SquareKanbanIcon } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
@@ -15,7 +16,9 @@ import { type Application, useApplications, useTransition } from "@/api/applicat
 import { MoveMenu } from "@/components/applications/MoveMenu";
 import { NewApplicationDialog } from "@/components/applications/NewApplicationDialog";
 import { useCanWrite } from "@/auth/user";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/common/Tag";
+import { Page, PageHeader } from "@/components/layout/Page";
+import { EmptyState, ErrorAlert, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,6 +37,7 @@ import {
   STAGES,
   type Stage,
 } from "@/lib/stages";
+import { OUTCOME_TONES, STAGE_TONES, type Tone, TONE_DOTS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
 const CLOSED = "closed";
@@ -44,17 +48,17 @@ function DueBadge({ application }: { application: Application }) {
   if (application.next_action_due) {
     const days = daysUntil(application.next_action_due);
     return (
-      <Badge variant={days < 0 ? "destructive" : "outline"}>
+      <Tag tone={days < 0 ? "danger" : days === 0 ? "warning" : "neutral"}>
         {days < 0 ? "Overdue" : days === 0 ? "Due today" : `Due ${formatDay(application.next_action_due)}`}
-      </Badge>
+      </Tag>
     );
   }
   if (application.decision_due_at && WAITING_ON_EMPLOYER.includes(application.stage)) {
     const days = daysUntil(application.decision_due_at);
     return (
-      <Badge variant={days < 0 ? "destructive" : "outline"}>
+      <Tag tone={days < 0 ? "danger" : "neutral"}>
         {days < 0 ? "Decision overdue" : `Decision by ${formatDay(application.decision_due_at)}`}
-      </Badge>
+      </Tag>
     );
   }
   return null;
@@ -77,23 +81,26 @@ function Card({ application, draggable }: { application: Application; draggable:
       {...listeners}
       aria-roledescription={draggable ? "draggable application" : undefined}
       className={cn(
-        "flex items-start gap-1 rounded-lg border bg-card p-2 text-sm shadow-xs",
-        isDragging && "relative z-10 opacity-80 shadow-md",
-        draggable && "cursor-grab active:cursor-grabbing",
+        "group/card flex items-start gap-1 rounded-lg border bg-card p-3 text-sm shadow-xs transition-[box-shadow,border-color] hover:border-primary/30 hover:shadow-md",
+        isDragging && "relative z-10 rotate-1 border-primary/40 shadow-lg",
+        draggable && "cursor-grab touch-manipulation active:cursor-grabbing",
       )}
     >
       <Link
         to={`/applications/${application.id}`}
-        className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="truncate font-medium">{application.company_name}</span>
         <span className="line-clamp-2 text-muted-foreground">{application.role_title}</span>
         {application.next_action && application.outcome === null && (
-          <span className="line-clamp-1 text-xs">{application.next_action}</span>
+          <span className="mt-1 flex items-center gap-1.5 text-xs text-foreground/80">
+            <CalendarClockIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="line-clamp-1">{application.next_action}</span>
+          </span>
         )}
-        <span className="flex flex-wrap gap-1">
+        <span className="mt-1 flex flex-wrap gap-1 empty:hidden">
           {application.outcome && (
-            <Badge variant="destructive">{OUTCOME_LABELS[application.outcome]}</Badge>
+            <Tag tone={OUTCOME_TONES[application.outcome]}>{OUTCOME_LABELS[application.outcome]}</Tag>
           )}
           <DueBadge application={application} />
         </span>
@@ -106,11 +113,13 @@ function Card({ application, draggable }: { application: Application; draggable:
 function Column({
   id,
   title,
+  tone,
   applications,
   draggable,
 }: {
   id: string;
   title: string;
+  tone: Tone;
   applications: Application[];
   draggable: boolean;
 }) {
@@ -120,15 +129,18 @@ function Column({
       ref={setNodeRef}
       aria-label={title}
       className={cn(
-        "flex w-64 shrink-0 flex-col gap-2 rounded-xl bg-muted/60 p-2 transition-colors",
-        isOver && "bg-muted ring-2 ring-ring/40",
+        "flex w-72 shrink-0 flex-col gap-3 rounded-xl border border-transparent bg-muted/70 p-2.5 transition-colors dark:bg-muted/40",
+        isOver && "border-primary/40 bg-accent/60",
       )}
     >
-      <h2 className="flex items-center justify-between px-1 text-sm font-medium">
+      <h2 className="flex items-center gap-2 px-1 pt-0.5 text-sm font-semibold">
+        <span className={cn("size-2 rounded-full", TONE_DOTS[tone])} aria-hidden="true" />
         {title}
-        <span className="text-xs text-muted-foreground">{applications.length}</span>
+        <span className="ml-auto rounded-full bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums dark:bg-card">
+          {applications.length}
+        </span>
       </h2>
-      <ul className="flex min-h-16 flex-col gap-2">
+      <ul className="flex min-h-20 flex-col gap-2">
         {applications.map((application) => (
           <Card key={application.id} application={application} draggable={draggable} />
         ))}
@@ -200,44 +212,45 @@ export function BoardPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="font-heading text-lg font-semibold">Board</h1>
-        {canWrite && <NewApplicationDialog />}
-      </div>
-      {applications.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {applications.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {applications.error.message}
-        </p>
-      )}
-      {move.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {move.error.message}
-        </p>
-      )}
+    <Page width="wide">
+      <PageHeader
+        title="Board"
+        description={
+          canWrite
+            ? "Your applications by stage. Drag a card to move it, or use its menu."
+            : "Your applications by stage."
+        }
+        actions={canWrite && <NewApplicationDialog />}
+      />
+      {applications.isPending && <Loading />}
+      {applications.isError && <ErrorAlert>{applications.error.message}</ErrorAlert>}
+      {move.isError && <ErrorAlert>{move.error.message}</ErrorAlert>}
       {applications.isSuccess && rows.length === 0 && (
-        <div className="flex flex-col items-center gap-2 py-16 text-center">
-          <h2 className="font-heading text-base font-semibold">No applications yet</h2>
-          <p className="max-w-sm text-sm text-muted-foreground">
-            Add the ones you are working on, and the ones that already ended, to start tracking
-            them here.
-          </p>
-        </div>
+        <EmptyState icon={SquareKanbanIcon} title="No applications yet">
+          Add the ones you are working on, and the ones that already ended, to start tracking
+          them here.
+        </EmptyState>
       )}
       {rows.length > 0 && (
         <DndContext sensors={sensors} onDragEnd={(event) => void onDragEnd(event)}>
-          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-4">
+          <div className="-mx-4 flex flex-1 gap-3 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
             {STAGES.map((stage) => (
               <Column
                 key={stage}
                 id={stage}
                 title={STAGE_LABELS[stage]}
+                tone={STAGE_TONES[stage]}
                 applications={open.filter((row) => row.stage === stage)}
                 draggable={canWrite}
               />
             ))}
-            <Column id={CLOSED} title="Closed" applications={closed} draggable={canWrite} />
+            <Column
+              id={CLOSED}
+              title="Closed"
+              tone="neutral"
+              applications={closed}
+              draggable={canWrite}
+            />
           </div>
         </DndContext>
       )}
@@ -249,6 +262,6 @@ export function BoardPage() {
           setClosing(null);
         }}
       />
-    </div>
+    </Page>
   );
 }
