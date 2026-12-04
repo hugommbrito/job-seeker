@@ -462,7 +462,8 @@ of the usual five.
 
 **Verify** on the server, as a member: **Experience → Read a document**, with a PDF that has a
 text layer. Within a few minutes the page shows the proposed roles; nothing is in the bank until
-**Save**. Without the gateway the page says so and shows the text it read.
+**Save**. Without the gateway the page says so and shows the text it read. Seen on the server:
+a CV read on 2026-11-29 is a source of the consistency audit (10.2) on 2026-12-04.
 
 ### 9.3 Sources
 
@@ -859,7 +860,7 @@ point at it.
 **Verify** once `ranking.rank` has judged something (9.9):
 
 1. **Feed → Ranked** shows postings with a score, and **Why it is here** opens the parts of the
-   score, which add up to it, and the verdict on each requirement.
+   score, which add up to it, and the verdict on each requirement. Seen on 2026-12-04.
 2. **Ruled out** names a filter and a fact on every row. If one filter accounts for nearly all of
    them, it is set too tight in **Settings**.
 3. **Save to board** puts the posting on the board as *Saved*; the application's page shows the
@@ -1098,6 +1099,9 @@ the audit is worked out in code from the bank and the readings already stored.
 agree?**, naming each source compared. Every role whose title, start or end differs between two
 sources is listed with each source's value. Correct one in the bank: it disappears. Tick another:
 it stays ticked after a reload. With only the bank as a source, the card is not shown.
+
+Seen on 2026-12-04: the card named the bank and one CV, and said they agree on every role's
+title and dates. Correcting and ticking were not exercised, since nothing differed.
 
 ### 10.3 The analysis of an application's posting
 
