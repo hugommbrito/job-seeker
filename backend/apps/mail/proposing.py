@@ -41,7 +41,7 @@ from apps.tenancy.context import tenant_context
 
 # The stage each kind of message shows an application has reached.
 STAGE_FOR_KIND = {
-    MailKind.CONFIRMATION: Stage.APPLIED,
+    MailKind.CONFIRMATION: Stage.CONFIRMED,
     MailKind.AVAILABILITY_REQUEST: Stage.RECRUITER,
     MailKind.INTERVIEW_INVITE: Stage.INTERVIEWS,
     MailKind.TAKE_HOME: Stage.INTERVIEWS,

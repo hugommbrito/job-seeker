@@ -139,6 +139,17 @@ def test_moving_records_the_change_and_dates_the_application(client, member):
     assert len(again["events"]) == len(body["events"])
 
 
+def test_a_card_moved_straight_to_confirmed_was_applied_to_by_then(client, member):
+    application = _create(client, stage="preparing").json()
+    body = client.post(
+        f"/api/applications/{application['id']}/stage",
+        data={"stage": "confirmed"},
+        content_type="application/json",
+    ).json()
+    assert body["stage"] == "confirmed"
+    assert body["applied_at"] == _today(member).isoformat()
+
+
 def test_closing_and_reopening(client):
     application = _create(client, stage="interviews").json()
     closed = client.post(

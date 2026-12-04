@@ -2015,7 +2015,7 @@ export interface components {
              */
             sort: "updated" | "company" | "applied" | "next_action";
             /** Stage */
-            stage?: ("discovered" | "saved" | "preparing" | "applied" | "recruiter" | "interviews" | "offer" | "accepted")[];
+            stage?: ("discovered" | "saved" | "preparing" | "applied" | "confirmed" | "recruiter" | "interviews" | "offer" | "accepted")[];
             /**
              * Status
              * @default all
@@ -4335,7 +4335,7 @@ export interface components {
          * Stage
          * @enum {string}
          */
-        Stage: "discovered" | "saved" | "preparing" | "applied" | "recruiter" | "interviews" | "offer" | "accepted";
+        Stage: "discovered" | "saved" | "preparing" | "applied" | "confirmed" | "recruiter" | "interviews" | "offer" | "accepted";
         /** StageIn */
         StageIn: {
             stage: components["schemas"]["Stage"];
@@ -4921,7 +4921,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "open" | "closed" | "all";
-                stage?: ("discovered" | "saved" | "preparing" | "applied" | "recruiter" | "interviews" | "offer" | "accepted")[];
+                stage?: ("discovered" | "saved" | "preparing" | "applied" | "confirmed" | "recruiter" | "interviews" | "offer" | "accepted")[];
                 q?: string;
                 sort?: "updated" | "company" | "applied" | "next_action";
             };

@@ -61,6 +61,7 @@ added and the old one gets a line pointing to it.
 | [0051](0051-a-remote-job-has-no-commute-to-score.md) | A remote job has no commute to score | Accepted |
 | [0052](0052-the-web-client-has-a-design-system-and-a-sidebar-shell.md) | The web client has a design system and a sidebar shell | Accepted |
 | [0053](0053-a-trial-names-its-effort-and-a-call-records-the-effort-it-asked-for.md) | A trial names its effort, and a call records the effort it asked for | Accepted |
+| [0054](0054-an-acknowledged-application-has-a-stage-of-its-own.md) | An acknowledged application has a stage of its own | Accepted |
 
 ## Format
 

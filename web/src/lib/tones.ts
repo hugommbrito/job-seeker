@@ -30,6 +30,7 @@ export const STAGE_TONES: Record<Stage, Tone> = {
   saved: "neutral",
   preparing: "neutral",
   applied: "brand",
+  confirmed: "brand",
   recruiter: "brand",
   interviews: "brand",
   offer: "success",

@@ -58,7 +58,9 @@ class ReplayApplication(_Strict):
     key: str
     company_name: str
     role_title: str
-    stage: Literal["saved", "preparing", "applied", "recruiter", "interviews", "offer"] = "applied"
+    stage: Literal[
+        "saved", "preparing", "applied", "confirmed", "recruiter", "interviews", "offer"
+    ] = "applied"
     # Addresses of people at the company, recorded as contacts: how a company that is in no
     # catalog gets its domain on the sender list.
     contacts: list[str] = []

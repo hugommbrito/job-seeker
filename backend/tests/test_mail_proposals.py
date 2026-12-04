@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import importlib
 from datetime import date, timedelta
 
 import pytest
+from django.db import connection
 
 from apps.accounts.models import Role
 from apps.applications import services as applications
@@ -169,6 +171,53 @@ def test_the_interview_date_the_person_gives_starts_the_45_day_clock(mailbox, im
     found = application(user, applied)
     assert found.last_interview_at == date(2026, 12, 8)
     assert found.decision_due_at == date(2026, 12, 8) + timedelta(days=45)
+
+
+def test_a_confirmation_moves_an_applied_card_to_confirmed(mailbox, imap, mail_model):
+    user, _ = mailbox
+    applied = card(user, "Example Corp", "Data Analyst")
+    [proposal] = deliver(mailbox, imap, synthetic(SYNTHETIC[0]))  # "application received"
+    assert (proposal.application_id, proposal.target_stage) == (applied, Stage.CONFIRMED)
+    assert application(user, applied).stage == Stage.APPLIED
+    approve(user, proposal)
+    assert application(user, applied).stage == Stage.CONFIRMED
+    with tenant_context(user.pk):
+        moved = ApplicationEvent.objects.get(application_id=applied, kind=EventKind.STAGE_CHANGED)
+    assert moved.payload == {"from": "applied", "to": "confirmed", "via": "email"}
+
+
+def test_a_confirmation_for_an_application_made_elsewhere_starts_its_card_confirmed(
+    mailbox, imap, mail_model
+):
+    user, _ = mailbox
+    [proposal] = deliver(mailbox, imap, synthetic(SYNTHETIC[0]))
+    assert proposal.link == "none"
+    approved = approve(user, proposal, create=True)
+    found = application(user, approved.result["application_id"])
+    assert (found.stage, found.applied_at) == (Stage.CONFIRMED, date(2026, 11, 30))
+
+
+def test_a_waiting_confirmation_made_before_confirmed_existed_asks_for_it_now(
+    mailbox, imap, mail_model
+):
+    # What the migration runs, as the app role: row-level security binds it the same way.
+    repoint = importlib.import_module("apps.mail.migrations.0006_confirmations_propose_confirmed")
+    user, _ = mailbox
+    [proposal] = deliver(mailbox, imap, synthetic(SYNTHETIC[0]))
+
+    def run_and_read(status: str) -> str:
+        with tenant_context(user.pk):
+            MailProposal.objects.filter(pk=proposal.pk).update(
+                target_stage="applied", status=status
+            )
+        with connection.cursor() as cursor:
+            cursor.execute(repoint._REPOINT.format(from_="applied", to="confirmed"))
+        with tenant_context(user.pk):
+            return MailProposal.objects.get(pk=proposal.pk).target_stage
+
+    assert run_and_read(ProposalStatus.PENDING) == Stage.CONFIRMED
+    # A decided proposal records what was approved; it is never rewritten.
+    assert run_and_read(ProposalStatus.APPROVED) == Stage.APPLIED
 
 
 def test_a_card_never_moves_backwards_and_a_closed_one_only_gets_the_email(

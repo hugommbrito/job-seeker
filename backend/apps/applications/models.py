@@ -27,6 +27,8 @@ class Stage(models.TextChoices):
     SAVED = "saved", "Saved"
     PREPARING = "preparing", "Preparing"
     APPLIED = "applied", "Applied"
+    # The employer acknowledged the application, usually with an automatic email.
+    CONFIRMED = "confirmed", "Confirmed"
     RECRUITER = "recruiter", "Recruiter"
     INTERVIEWS = "interviews", "Interviews"
     OFFER = "offer", "Offer"
@@ -43,7 +45,7 @@ class Outcome(models.TextChoices):
 
 # Stages in which the applicant is waiting on the employer: the ones the 45-day clock and the
 # quiet-days suggestion apply to.
-AWAITING_EMPLOYER = (Stage.APPLIED, Stage.RECRUITER, Stage.INTERVIEWS)
+AWAITING_EMPLOYER = (Stage.APPLIED, Stage.CONFIRMED, Stage.RECRUITER, Stage.INTERVIEWS)
 
 
 class Application(TenantModel):

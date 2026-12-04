@@ -125,7 +125,9 @@ def move_to_stage(application: Application, stage: str, *, via: str = "") -> App
     previous = application.stage
     application.stage = stage
     today = user_today()
-    if stage == Stage.APPLIED and application.applied_at is None:
+    # A confirmation is the employer's word that the application was made, so a card moved
+    # straight to it from an earlier stage was applied to by then.
+    if stage in (Stage.APPLIED, Stage.CONFIRMED) and application.applied_at is None:
         application.applied_at = today
     application.save(update_fields=["stage", "applied_at", "updated_at"])
     payload = {"from": previous, "to": stage, **({"via": via} if via else {})}

@@ -35,13 +35,12 @@ import {
   type Outcome,
   STAGE_LABELS,
   STAGES,
-  type Stage,
+  WAITING_ON_EMPLOYER,
 } from "@/lib/stages";
 import { OUTCOME_TONES, STAGE_TONES, type Tone, TONE_DOTS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
 const CLOSED = "closed";
-const WAITING_ON_EMPLOYER: readonly Stage[] = ["applied", "recruiter", "interviews"];
 
 function DueBadge({ application }: { application: Application }) {
   if (application.outcome !== null) return null;
@@ -53,7 +52,7 @@ function DueBadge({ application }: { application: Application }) {
       </Tag>
     );
   }
-  if (application.decision_due_at && WAITING_ON_EMPLOYER.includes(application.stage)) {
+  if (application.decision_due_at && WAITING_ON_EMPLOYER.has(application.stage)) {
     const days = daysUntil(application.decision_due_at);
     return (
       <Tag tone={days < 0 ? "danger" : "neutral"}>

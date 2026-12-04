@@ -95,9 +95,11 @@ def test_the_decision_clock(member, bot):
     assert "45 days since your last interview" in body
 
 
-def test_quiet_applications(member, bot):
+# A confirmation is the employer's automatic reply, not an answer: the wait goes on.
+@pytest.mark.parametrize("stage", [Stage.APPLIED, Stage.CONFIRMED])
+def test_quiet_applications(member, bot, stage):
     today = _today(member)
-    quiet = _application(member, stage=Stage.APPLIED)
+    quiet = _application(member, stage=stage)
     recent = _application(member, stage=Stage.APPLIED)
     saved = _application(member, stage=Stage.SAVED)
     with tenant_context(member.pk):

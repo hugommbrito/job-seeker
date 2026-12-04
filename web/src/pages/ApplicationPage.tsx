@@ -38,11 +38,16 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { daysUntil, formatDay, todayIso } from "@/lib/dates";
 import { type ApplicationDraft, EMPTY_DRAFT } from "@/lib/draft";
-import { isOutcome, isStage, OUTCOME_LABELS, STAGE_LABELS } from "@/lib/stages";
+import {
+  isOutcome,
+  isStage,
+  OUTCOME_LABELS,
+  STAGE_LABELS,
+  WAITING_ON_EMPLOYER,
+} from "@/lib/stages";
 import { type Tone, TONE_DOTS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
-const WAITING_ON_EMPLOYER = new Set(["applied", "recruiter", "interviews"]);
 
 /** The dot each kind of event gets on the timeline; its words say the same. */
 const EVENT_TONES: Record<TimelineEvent["kind"], Tone> = {

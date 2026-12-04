@@ -30,6 +30,22 @@ describe("BoardPage", () => {
     expect(within(column("Applied")).queryByText("Gamma")).not.toBeInTheDocument();
   });
 
+  it("has a column for confirmed applications between Applied and Recruiter", async () => {
+    serve({
+      "GET /api/applications": () =>
+        json(200, [application({ id: 4, company_name: "Delta", stage: "confirmed" })]),
+    });
+    renderPage(<BoardPage />);
+    expect(await screen.findByText("Delta")).toBeInTheDocument();
+    expect(within(column("Confirmed")).getByText("Delta")).toBeInTheDocument();
+    const titles = screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"));
+    expect(titles.slice(titles.indexOf("Applied"), titles.indexOf("Recruiter") + 1)).toEqual([
+      "Applied",
+      "Confirmed",
+      "Recruiter",
+    ]);
+  });
+
   it("moves a card from its menu", async () => {
     document.cookie = "csrftoken=token";
     let rows = ROWS;

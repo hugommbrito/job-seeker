@@ -1353,10 +1353,11 @@ approving would change ([ADR 0041](../adr/0041-a-message-is-linked-and-proposed-
   address) or whose company the email names, and whose role it names, is linked when it stands
   out. When several fit about as well, you pick. When none does, a new card is proposed, which
   is how an application made outside the app reaches the board.
-- **What approving does.** Application received moves the card to Applied, a request for your
-  availability to Recruiter, an invitation or a take-home to Interviews, an offer to Offer, and a
-  rejection closes it as Rejected on the email's date. A card never moves backwards, and a closed
-  card only gets the email. The email is attached to the card as a `.eml` document.
+- **What approving does.** Application received moves the card to Confirmed
+  ([ADR 0054](../adr/0054-an-acknowledged-application-has-a-stage-of-its-own.md)), a request for
+  your availability to Recruiter, an invitation or a take-home to Interviews, an offer to Offer,
+  and a rejection closes it as Rejected on the email's date. A card never moves backwards, and a
+  closed card only gets the email. The email is attached to the card as a `.eml` document.
 - **Interview dates.** An invitation sets no date by itself: approving records an interview only
   on the date you enter or pick, and that date starts the 45-day clock.
 - **Notifications.** While the last 90 days are being read, nothing is announced message by
