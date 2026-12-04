@@ -1170,7 +1170,8 @@ are the person's own words.
 
 **Verify** on the server: **Settings → Screening answers**, add an answer of each kind you use;
 each application then lists them under **Screening answers**, the posting's language first, with
-a **Copy** button.
+a **Copy** button. Not set up on the first instance (2026-12-04), by the owner's choice for now:
+with no answers, an application shows none, and nothing else depends on them.
 
 ### 10.7 Cover letters
 
