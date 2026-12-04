@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { ChevronRightIcon, HistoryIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { useParams } from "react-router";
 
 import {
   type AiCall,
@@ -16,9 +17,10 @@ import {
 import { DailyCharts } from "@/components/ai/DailyCharts";
 import { RejudgeCard } from "@/components/ai/RejudgeCard";
 import { TaskSettings } from "@/components/ai/TaskSettings";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/common/Tag";
+import { Page, PageHeader, Section } from "@/components/layout/Page";
+import { EmptyState, ErrorAlert, FormError, Loading, PageLoading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -26,8 +28,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { OUTCOME_LABELS, percent, seconds, tokens, usd } from "@/lib/ai";
 import { formatInstant } from "@/lib/dates";
 
-function Figures({ title, totals }: { title: string; totals: Totals }) {
-  const rows: [string, string][] = [
+/** A table that runs to the edges of its card, its first and last columns in line with the
+ * card's title. */
+const FLUSH_TABLE =
+  "[&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4";
+
+function figureRows(totals: Totals): [string, string][] {
+  return [
     ["Calls", String(totals.calls)],
     ["Answered", String(totals.answered)],
     ["Failed", String(totals.failed)],
@@ -38,24 +45,63 @@ function Figures({ title, totals }: { title: string; totals: Totals }) {
     ["Cost per answer", usd(totals.cost_per_answer)],
     ["Average wait", seconds(totals.average_latency_ms)],
   ];
+}
+
+/** The day and the month side by side, one measure a row, so the two read as a comparison. */
+function Figures({ periods }: { periods: { title: string; totals: Totals }[] }) {
+  const columns = periods.map((period) => figureRows(period.totals));
+  const labels = columns[0]?.map(([label]) => label) ?? [];
   return (
-    <div className="flex flex-col gap-1">
-      <h3 className="text-sm font-medium">{title}</h3>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-2 border-b py-0.5">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
+    <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
+      <table className="w-full text-sm tabular-nums">
+        <thead className="bg-muted/50 dark:bg-muted/30">
+          <tr>
+            <td className="px-4 py-2.5" />
+            {periods.map((period) => (
+              <th key={period.title} scope="col" className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">
+                {period.title}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {labels.map((label, row) => (
+            <tr key={label} className="border-t">
+              <th scope="row" className="px-4 py-2 text-left font-normal whitespace-nowrap text-muted-foreground">
+                {label}
+              </th>
+              {columns.map((rows, column) => (
+                <td key={periods[column]?.title} className="px-4 py-2 text-right font-medium whitespace-nowrap">
+                  {rows[row]?.[1]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
 
 function OutcomeBadge({ outcome }: { outcome: string }) {
-  const variant = outcome === "ok" ? "secondary" : outcome === "duplicate" ? "outline" : "destructive";
-  return <Badge variant={variant}>{OUTCOME_LABELS[outcome] ?? outcome}</Badge>;
+  const tone = outcome === "ok" ? "success" : outcome === "duplicate" ? "neutral" : "danger";
+  return <Tag tone={tone}>{OUTCOME_LABELS[outcome] ?? outcome}</Tag>;
+}
+
+/** Text from a model or a posting, in a quiet box: as text, never as markup. */
+const TEXT_BOX =
+  "max-h-80 overflow-auto rounded-lg border bg-muted/50 p-3 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap";
+
+function Disclosure({ summary, open, children }: { summary: ReactNode; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="group text-xs" open={open}>
+      <summary className="inline-flex w-fit list-none items-center gap-1 rounded-md font-medium outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon className="size-3.5 text-muted-foreground group-open:rotate-90" aria-hidden="true" />
+        {summary}
+      </summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
 }
 
 const SENT_STATUS: Record<string, string> = {
@@ -69,22 +115,20 @@ const SENT_STATUS: Record<string, string> = {
 function Sent({ prompt }: { prompt: AiCallDetail["prompt"] }) {
   const shown = prompt.system || prompt.content;
   return (
-    <section className="flex flex-col gap-1">
-      <h3 className="font-medium">What was sent</h3>
-      <p className="text-xs">
+    <section className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold">What was sent</h3>
+      <p className="text-xs leading-relaxed">
         <span className={prompt.status === "identical" ? "" : "text-destructive"}>{SENT_STATUS[prompt.status]}</span>{" "}
         {prompt.note && <span className="text-muted-foreground">{prompt.note}</span>}
       </p>
       {shown && (
         <>
-          <details className="text-xs">
-            <summary className="cursor-pointer">Instructions{prompt.output && ` (answer asked for: ${prompt.output})`}</summary>
-            <pre className="mt-1 max-h-80 overflow-auto rounded-md bg-muted p-2 whitespace-pre-wrap">{prompt.system}</pre>
-          </details>
-          <details className="text-xs" open>
-            <summary className="cursor-pointer">Content</summary>
-            <pre className="mt-1 max-h-80 overflow-auto rounded-md bg-muted p-2 whitespace-pre-wrap">{prompt.content}</pre>
-          </details>
+          <Disclosure summary={<>Instructions{prompt.output && ` (answer asked for: ${prompt.output})`}</>}>
+            <pre className={TEXT_BOX}>{prompt.system}</pre>
+          </Disclosure>
+          <Disclosure summary="Content" open>
+            <pre className={TEXT_BOX}>{prompt.content}</pre>
+          </Disclosure>
         </>
       )}
     </section>
@@ -94,9 +138,7 @@ function Sent({ prompt }: { prompt: AiCallDetail["prompt"] }) {
 function Answer({ response }: { response: unknown }) {
   // A model's answer, as the app checked and stored it: text, never markup.
   return (
-    <pre className="max-h-80 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">
-      {JSON.stringify(response, null, 2)}
-    </pre>
+    <pre className={TEXT_BOX}>{JSON.stringify(response, null, 2)}</pre>
   );
 }
 
@@ -116,8 +158,8 @@ function TryElsewhere({
   const model = aliases.find((entry) => entry.alias === alias)?.model ?? alias;
   const cost = call.trial_costs[alias];
   return (
-    <section className="flex flex-col gap-2 border-t pt-3">
-      <h3 className="font-medium">Try it on another model</h3>
+    <section className="flex flex-col gap-3 border-t pt-4">
+      <h3 className="text-sm font-semibold">Try it on another model</h3>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="try-alias">Model</Label>
@@ -137,14 +179,14 @@ function TryElsewhere({
           </NativeSelect>
         </div>
         {!confirming && (
-          <Button variant="outline" size="sm" disabled={!alias} onClick={() => setConfirming(true)}>
+          <Button variant="outline" disabled={!alias} onClick={() => setConfirming(true)}>
             Send to {model}…
           </Button>
         )}
       </div>
       {confirming && (
-        <div className="flex flex-col gap-2 rounded-md border p-2 text-xs">
-          <p>
+        <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 text-xs">
+          <p className="leading-relaxed">
             This is a real call, paid for and counted in your daily limit: about {usd(cost)} with {model}. What the app
             uses does not change.
           </p>
@@ -172,11 +214,7 @@ function TryElsewhere({
           </div>
         </div>
       )}
-      {tryCall.isError && (
-        <p role="alert" className="text-xs text-destructive">
-          {tryCall.error.message}
-        </p>
-      )}
+      {tryCall.isError && <FormError className="text-xs">{tryCall.error.message}</FormError>}
     </section>
   );
 }
@@ -197,18 +235,14 @@ function CallDialog({ id, onClose, canConfigure }: { id: number | null; onClose:
           <DialogTitle>Call {id}</DialogTitle>
           <DialogDescription>{call ? formatInstant(call.created_at) : "Loading…"}</DialogDescription>
         </DialogHeader>
-        {detail.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {detail.error.message}
-          </p>
-        )}
+        {detail.isError && <ErrorAlert>{detail.error.message}</ErrorAlert>}
         {call && (
-          <div className="flex flex-col gap-3 text-sm">
+          <div className="flex min-w-0 flex-col gap-5 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <OutcomeBadge outcome={call.outcome} />
               {call.error && <span className="text-xs text-muted-foreground">Reason: {call.error}</span>}
             </div>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs">
+            <dl className="grid gap-x-6 text-xs sm:grid-cols-2">
               {(
                 [
                   ["Model", call.model || "—"],
@@ -222,15 +256,15 @@ function CallDialog({ id, onClose, canConfigure }: { id: number | null; onClose:
                   ["Wait", seconds(call.latency_ms)],
                 ] as [string, string][]
               ).map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-2 border-b py-0.5">
+                <div key={label} className="flex justify-between gap-3 border-b py-1.5">
                   <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="tabular-nums">{value}</dd>
+                  <dd className="min-w-0 text-right font-medium break-words tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
             <Sent prompt={call.prompt} />
-            <section className="flex flex-col gap-1">
-              <h3 className="font-medium">What came back</h3>
+            <section className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold">What came back</h3>
               {call.alternatives.length === 0 ? (
                 call.response ? (
                   <Answer response={call.response} />
@@ -238,13 +272,13 @@ function CallDialog({ id, onClose, canConfigure }: { id: number | null; onClose:
                   <p className="text-xs text-muted-foreground">Nothing usable came back: see how it ended above.</p>
                 )
               ) : (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <div className="flex min-w-0 flex-col gap-1">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="flex min-w-0 flex-col gap-1.5">
                     <span className="text-xs font-medium">This call · {call.model || call.alias}</span>
                     {call.response ? <Answer response={call.response} /> : <p className="text-xs">Nothing usable.</p>}
                   </div>
                   {call.alternatives.map((other) => (
-                    <div key={other.id} className="flex min-w-0 flex-col gap-1">
+                    <div key={other.id} className="flex min-w-0 flex-col gap-1.5">
                       <span className="text-xs font-medium">
                         {other.model || other.alias} · {usd(other.cost_usd)}
                         {!other.same_input && " · asked a newer version of the input"}
@@ -285,30 +319,37 @@ function CallsTable({ task, canConfigure }: { task: string; canConfigure: boolea
 
   if (calls.isError) {
     return (
-      <p role="alert" className="text-sm text-destructive">
-        {calls.error.message}
-      </p>
+      <div className="px-4">
+        <ErrorAlert>{calls.error.message}</ErrorAlert>
+      </div>
     );
   }
   if (calls.isSuccess && items.length === 0) {
-    return <p className="text-sm text-muted-foreground">No calls yet.</p>;
+    return (
+      <div className="px-4">
+        <EmptyState icon={HistoryIcon} title="No calls yet." className="py-8" />
+      </div>
+    );
+  }
+  if (calls.isPending) {
+    return <Loading className="px-4" />;
   }
   return (
     <>
-      <Table>
+      <Table className={FLUSH_TABLE}>
         <TableHeader>
-          <TableRow>
-            <TableHead>When</TableHead>
-            <TableHead>How it ended</TableHead>
-            <TableHead className="text-right">Tokens</TableHead>
-            <TableHead className="text-right">Cost</TableHead>
+          <TableRow className="border-t bg-muted/50 hover:bg-muted/50 dark:bg-muted/30">
+            <TableHead className="h-9 text-xs font-medium text-muted-foreground">When</TableHead>
+            <TableHead className="h-9 text-xs font-medium text-muted-foreground">How it ended</TableHead>
+            <TableHead className="h-9 text-right text-xs font-medium text-muted-foreground">Tokens</TableHead>
+            <TableHead className="h-9 text-right text-xs font-medium text-muted-foreground">Cost</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {items.map((call) => (
             <TableRow key={call.id}>
               <TableCell>
-                <Button variant="link" className="h-auto px-0" onClick={() => setOpen(call.id)}>
+                <Button variant="link" className="h-auto px-0 tabular-nums" onClick={() => setOpen(call.id)}>
                   {formatInstant(call.created_at)}
                 </Button>
               </TableCell>
@@ -325,14 +366,16 @@ function CallsTable({ task, canConfigure }: { task: string; canConfigure: boolea
         </TableBody>
       </Table>
       {calls.hasNextPage && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={calls.isFetchingNextPage}
-          onClick={() => void calls.fetchNextPage()}
-        >
-          Older calls
-        </Button>
+        <div className="px-4">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={calls.isFetchingNextPage}
+            onClick={() => void calls.fetchNextPage()}
+          >
+            Older calls
+          </Button>
+        </div>
       )}
       <CallDialog id={open} onClose={() => setOpen(null)} canConfigure={canConfigure} />
     </>
@@ -347,13 +390,16 @@ function shownValue(value: unknown): string {
 /** The audit trail: each change of a setting, newest last. */
 export function Changes({ changes }: { changes: Change[] }) {
   return (
-    <ul className="flex flex-col text-sm">
+    <ul className="flex flex-col divide-y text-sm">
       {changes.map((change) => (
-        <li key={`${change.changed_at}-${change.key}-${change.field}`} className="flex justify-between gap-2 border-b py-1">
-          <span>
+        <li
+          key={`${change.changed_at}-${change.key}-${change.field}`}
+          className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 first:pt-0 last:pb-0"
+        >
+          <span className="min-w-0 break-words">
             {change.field}: {shownValue(change.before)} → {shownValue(change.after)}
           </span>
-          <span className="text-muted-foreground">{formatInstant(change.changed_at)}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">{formatInstant(change.changed_at)}</span>
         </li>
       ))}
     </ul>
@@ -365,29 +411,20 @@ function OwnerSettings({ name }: { name: string }) {
   const settings = useAiSettings(true);
   const task = settings.data?.tasks.find((entry) => entry.name === name);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Settings</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {settings.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {settings.error.message}
-          </p>
-        )}
-        {settings.data && task ? (
-          <TaskSettings key={`${task.alias}-${task.effort}`} settings={settings.data} task={task} />
-        ) : (
-          !settings.isError && <p className="text-sm text-muted-foreground">Loading…</p>
-        )}
-        {name === "fit-judge" && (
-          <section className="flex flex-col gap-2 border-t pt-3">
-            <h3 className="text-sm font-medium">Judge again with the model set now</h3>
-            <RejudgeCard />
-          </section>
-        )}
-      </CardContent>
-    </Card>
+    <Section title="Settings" contentClassName="flex flex-col gap-5">
+      {settings.isError && <ErrorAlert>{settings.error.message}</ErrorAlert>}
+      {settings.data && task ? (
+        <TaskSettings key={`${task.alias}-${task.effort}`} settings={settings.data} task={task} />
+      ) : (
+        !settings.isError && <Loading />
+      )}
+      {name === "fit-judge" && (
+        <section className="flex flex-col gap-3 border-t pt-5">
+          <h3 className="text-sm font-semibold">Judge again with the model set now</h3>
+          <RejudgeCard />
+        </section>
+      )}
+    </Section>
   );
 }
 
@@ -397,85 +434,71 @@ export function AiTaskPage() {
   const history = useAiHistory(name);
   const task = overview.data?.tasks.find((entry) => entry.name === name);
 
-  if (overview.isPending) return <p className="p-4 text-sm text-muted-foreground">Loading…</p>;
+  if (overview.isPending) return <PageLoading />;
   if (overview.isError || !task) {
     return (
-      <p role="alert" className="p-4 text-sm">
-        {overview.error?.message ?? "No such model task."}
-      </p>
+      <Page width="narrow">
+        <ErrorAlert>{overview.error?.message ?? "No such model task."}</ErrorAlert>
+      </Page>
     );
   }
   const errors = Object.entries(task.last_month.errors);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-      <Link className="text-sm underline" to="/operations/ai">
-        ← AI usage
-      </Link>
-      <h1 className="font-heading text-lg font-semibold">{task.label}</h1>
-      <p className="text-sm text-muted-foreground">{task.purpose}</p>
-      <p className="text-sm">
-        Asks <span className="font-medium">{task.model}</span> through the gateway's{" "}
-        <code className="text-xs">{task.alias}</code>
-        {task.effort && <>, at {task.effort} effort</>}.{" "}
-        {task.operations.length
-          ? `Called by ${task.operations.join(", ")}.`
-          : "Called only when you ask for it."}
-      </p>
-      <Card>
-        <CardContent className="grid gap-4 pt-4 sm:grid-cols-2">
-          <Figures title="Last 24 hours" totals={task.last_day} />
-          <Figures title="Last 30 days" totals={task.last_month} />
-        </CardContent>
-      </Card>
+    <Page width="narrow">
+      <PageHeader
+        back={{ to: "/operations/ai", label: "AI usage" }}
+        title={task.label}
+        description={
+          <>
+            <p>{task.purpose}</p>
+            <p>
+              Asks <span className="font-medium text-foreground">{task.model}</span> through the gateway's{" "}
+              <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs whitespace-nowrap text-foreground">{task.alias}</code>
+              {task.effort && <>, at {task.effort} effort</>}.{" "}
+              {task.operations.length
+                ? `Called by ${task.operations.join(", ")}.`
+                : "Called only when you ask for it."}
+            </p>
+          </>
+        }
+      />
+      <Figures
+        periods={[
+          { title: "Last 24 hours", totals: task.last_day },
+          { title: "Last 30 days", totals: task.last_month },
+        ]}
+      />
       {errors.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Why calls failed, last 30 days</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="text-sm">
-              {errors.map(([reason, count]) => (
-                <li key={reason} className="flex justify-between border-b py-1">
-                  <span>{reason}</span>
-                  <span className="tabular-nums">{count}</span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+        <Section title="Why calls failed, last 30 days">
+          <ul className="flex flex-col divide-y text-sm">
+            {errors.map(([reason, count]) => (
+              <li key={reason} className="flex justify-between gap-4 py-2 first:pt-0 last:pb-0">
+                <span className="min-w-0 break-words">{reason}</span>
+                <span className="font-medium tabular-nums">{count}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
       )}
       {overview.data.can_configure && task.configurable && <OwnerSettings name={name} />}
-      <Card>
-        <CardHeader>
-          <CardTitle>The last 30 days</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {history.data ? (
-            <DailyCharts days={history.data.days} changes={history.data.changes} />
-          ) : (
-            <p className="text-sm text-muted-foreground">{history.isError ? history.error.message : "Loading…"}</p>
-          )}
-        </CardContent>
-      </Card>
+      <Section title="The last 30 days">
+        {history.data ? (
+          <DailyCharts days={history.data.days} changes={history.data.changes} />
+        ) : history.isError ? (
+          <ErrorAlert>{history.error.message}</ErrorAlert>
+        ) : (
+          <Loading />
+        )}
+      </Section>
       {history.data && history.data.changes.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Changes to this task</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Changes changes={history.data.changes} />
-          </CardContent>
-        </Card>
+        <Section title="Changes to this task">
+          <Changes changes={history.data.changes} />
+        </Section>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>Calls</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          <CallsTable task={name} canConfigure={overview.data.can_configure} />
-        </CardContent>
-      </Card>
-    </div>
+      <Section title="Calls" contentClassName="flex flex-col gap-3 px-0">
+        <CallsTable task={name} canConfigure={overview.data.can_configure} />
+      </Section>
+    </Page>
   );
 }

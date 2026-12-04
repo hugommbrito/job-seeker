@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import { type AiSettings, type TaskSetting, useChangeTask } from "@/api/ai";
+import { FormError } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,6 +14,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { evaluationText } from "@/lib/ai";
+import { cn } from "@/lib/utils";
 
 function modelOf(settings: AiSettings, alias: string): string {
   return settings.aliases.find((entry) => entry.alias === alias)?.model ?? alias;
@@ -47,11 +49,11 @@ export function TaskSettings({ settings, task }: { settings: AiSettings; task: T
   }
 
   return (
-    <div className="flex flex-col gap-3 text-sm">
-      <form onSubmit={save} className="grid gap-3 sm:grid-cols-3 sm:items-end">
+    <div className="flex flex-col gap-4 text-sm">
+      <form onSubmit={save} className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`alias-${task.name}`}>Model</Label>
-          <NativeSelect id={`alias-${task.name}`} value={alias} onChange={(event) => setAlias(event.target.value)}>
+          <NativeSelect id={`alias-${task.name}`} className="w-full" value={alias} onChange={(event) => setAlias(event.target.value)}>
             {settings.aliases.map((entry) => (
               <NativeSelectOption key={entry.alias} value={entry.alias}>
                 {entry.model} ({entry.alias}){entry.alias === task.default_alias ? ", the default" : ""}
@@ -62,7 +64,7 @@ export function TaskSettings({ settings, task }: { settings: AiSettings; task: T
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`effort-${task.name}`}>Effort</Label>
-          <NativeSelect id={`effort-${task.name}`} value={effort} onChange={(event) => setEffort(event.target.value)}>
+          <NativeSelect id={`effort-${task.name}`} className="w-full" value={effort} onChange={(event) => setEffort(event.target.value)}>
             {settings.efforts.map((value) => (
               <NativeSelectOption key={value} value={value}>
                 {value}
@@ -75,21 +77,17 @@ export function TaskSettings({ settings, task }: { settings: AiSettings; task: T
           Save
         </Button>
       </form>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-4">
         <Button variant="outline" size="sm" onClick={() => setConfirming("pause")}>
           {task.paused ? "Resume this task" : "Pause this task"}
         </Button>
-        <span className="text-xs text-muted-foreground">
+        <span className="min-w-0 flex-1 basis-56 text-xs leading-relaxed text-muted-foreground">
           {task.paused
             ? "Paused: nothing is sent, and what it is for waits."
             : "A paused task sends nothing; what it is for waits until it is resumed."}
         </span>
       </div>
-      {change.isError && (
-        <p role="alert" className="text-destructive">
-          {change.error.message}
-        </p>
-      )}
+      {change.isError && <FormError>{change.error.message}</FormError>}
 
       <Dialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
         <DialogContent>
@@ -102,12 +100,19 @@ export function TaskSettings({ settings, task }: { settings: AiSettings; task: T
                   from now on.
                 </DialogDescription>
               </DialogHeader>
-              <div className="flex flex-col gap-2 text-sm">
-                <p className={task.evaluations[alias]?.decision === "may_replace" ? "" : "text-destructive"}>
+              <div className="flex flex-col gap-3 text-sm leading-relaxed">
+                <p
+                  className={cn(
+                    "rounded-lg border px-3 py-2.5",
+                    task.evaluations[alias]?.decision === "may_replace"
+                      ? "bg-muted/40"
+                      : "border-destructive/25 bg-destructive/5 text-destructive",
+                  )}
+                >
                   {evaluationText(task, alias)}
                 </p>
                 {chosen?.allowed === false && (
-                  <p className="text-destructive">
+                  <p className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-destructive">
                     The worker's key may not call {alias} yet: its calls will fail until it is allowed (runbook
                     12.2).
                   </p>

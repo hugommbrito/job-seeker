@@ -2,10 +2,16 @@ import { type FormEvent, useState } from "react";
 
 import { type Budget, useAiSettings, useChangeLimits } from "@/api/ai";
 import { Meter } from "@/components/ai/Meter";
+import { FormError } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatInstant } from "@/lib/dates";
+
+/** A time can end in "p.m.", which already closes the sentence that ends with it. */
+function beforeFullStop(text: string): string {
+  return text.replace(/\.$/, "");
+}
 
 const BUDGET_ERRORS: Record<string, string> = {
   no_gateway: "this server has no model gateway set up",
@@ -30,16 +36,19 @@ export function BudgetLine({ budget }: { budget: Budget | null }) {
   const spent = Number(budget.spend_usd ?? 0);
   const of = Number(budget.max_budget_usd ?? 0);
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2">
       {of > 0 ? (
         <Meter label="The gateway's budget, every member together" used={Number(spent.toFixed(2))} of={of} unit="US$ " />
       ) : (
         <p className="text-sm">The gateway has spent US$ {spent.toFixed(2)}, with no budget set on the key.</p>
       )}
       <p className="text-xs text-muted-foreground">
-        {budget.resets_at && `Resets ${formatInstant(budget.resets_at)}. `}
-        Read {formatInstant(budget.checked_at)}
-        {budget.error && ` (the last reading failed: ${BUDGET_ERRORS[budget.error] ?? budget.error})`}.
+        {budget.resets_at && `Resets ${beforeFullStop(formatInstant(budget.resets_at))}. `}
+        Read{" "}
+        {budget.error
+          ? `${formatInstant(budget.checked_at)} (the last reading failed: ${BUDGET_ERRORS[budget.error] ?? budget.error})`
+          : beforeFullStop(formatInstant(budget.checked_at))}
+        .
       </p>
     </div>
   );
@@ -67,7 +76,7 @@ export function LimitsEditor() {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3 text-sm sm:grid-cols-3 sm:items-end">
+    <form onSubmit={submit} className="grid gap-4 text-sm sm:grid-cols-[1fr_1fr_auto] sm:items-end">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="limit-daily">Model calls a person a day</Label>
         <Input
@@ -91,15 +100,11 @@ export function LimitsEditor() {
       <Button type="submit" variant="outline" disabled={change.isPending}>
         Save the limits
       </Button>
-      <p className="text-xs text-muted-foreground sm:col-span-3">
+      <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-3">
         Empty goes back to the server's default ({limits.default_daily_calls} and {limits.default_mail_reads}). The
         gateway's budget still bounds everything.
       </p>
-      {change.isError && (
-        <p role="alert" className="text-destructive sm:col-span-3">
-          {change.error.message}
-        </p>
-      )}
+      {change.isError && <FormError className="sm:col-span-3">{change.error.message}</FormError>}
     </form>
   );
 }

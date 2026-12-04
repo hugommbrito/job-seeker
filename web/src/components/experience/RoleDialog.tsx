@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 
 import { type Role, type RoleInput, useCreateRole, useUpdateRole } from "@/api/experience";
+import { FormError } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -69,7 +70,7 @@ function Form({ role, onDone }: { role?: Role; onDone: () => void }) {
           A job, a degree, a project. Dates can be a year or a year and month, whichever you know.
         </DialogDescription>
       </DialogHeader>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="role-title">Title</Label>
           <Input required maxLength={200} {...text("title")} />
@@ -111,7 +112,7 @@ function Form({ role, onDone }: { role?: Role; onDone: () => void }) {
             value={draft.is_current ? "" : draft.ended}
           />
         </div>
-        <div className="flex items-center gap-2 sm:col-span-2">
+        <div className="flex items-center gap-2 pt-1 sm:col-span-2">
           <Checkbox
             id="role-current"
             checked={draft.is_current}
@@ -122,11 +123,7 @@ function Form({ role, onDone }: { role?: Role; onDone: () => void }) {
           </Label>
         </div>
       </div>
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {save.error.message}
-        </p>
-      )}
+      {save.isError && <FormError>{save.error.message}</FormError>}
       <DialogFooter>
         <Button type="submit" disabled={save.isPending}>
           {save.isPending ? "Saving…" : "Save"}

@@ -1,3 +1,4 @@
+import { ShieldCheckIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import {
@@ -9,18 +10,28 @@ import {
   useMailAccounts,
   useMailSetup,
 } from "@/api/mail";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/common/Tag";
+import { ErrorAlert, FormError, Loading } from "@/components/layout/States";
+import { INSET, Unavailable } from "@/components/settings/Sections";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SendersList } from "@/components/settings/SendersList";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { formatInstant } from "@/lib/dates";
+import type { Tone } from "@/lib/tones";
+import { cn } from "@/lib/utils";
 
 const STATUS: Record<MailAccount["status"], string> = {
   connecting: "Connecting",
   connected: "Connected",
   failed: "Failed",
+};
+
+const STATUS_TONES: Record<MailAccount["status"], Tone> = {
+  connecting: "info",
+  connected: "success",
+  failed: "danger",
 };
 
 function folderList(text: string): string[] {
@@ -33,13 +44,17 @@ function folderList(text: string): string[] {
 /** What an app password gives away, said before anyone types one. */
 function Statement() {
   return (
-    <p className="text-muted-foreground">
-      An app password gives whoever holds it full access to your mailbox: reading, sending and
-      deleting. This app only reads. It opens each folder read-only, never marks a message as read,
-      and looks only at mail from application systems and from the companies you apply to or
-      follow. The password is sealed with a key that only the mail reader holds; the rest of this
-      server cannot read it back. Revoke the app password with your provider whenever you like.
-    </p>
+    <div className={cn("flex items-start gap-3 p-3", INSET)}>
+      <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <p className="text-muted-foreground">
+        An app password gives whoever holds it full access to your mailbox: reading, sending and
+        deleting. This app only reads. It opens each folder read-only, never marks a message as
+        read, and looks only at mail from application systems and from the companies you apply to
+        or follow. The password is sealed with a key that only the mail reader holds; the rest of
+        this server cannot read it back. Revoke the app password with your provider whenever you
+        like.
+      </p>
+    </div>
   );
 }
 
@@ -64,12 +79,13 @@ function ConnectForm({ providers }: { providers: MailProvider[] }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border p-3">
-      <div className="grid gap-2 sm:grid-cols-2">
+    <form onSubmit={submit} className="flex flex-col gap-4 rounded-lg border border-dashed p-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="mailbox-provider">Provider</Label>
           <NativeSelect
             id="mailbox-provider"
+            className="w-full"
             value={provider}
             onChange={(event) => setProvider(event.target.value)}
           >
@@ -112,20 +128,16 @@ function ConnectForm({ providers }: { providers: MailProvider[] }) {
         </div>
       </div>
       {chosen && (
-        <p className="text-muted-foreground">
+        <p className="-mt-1 text-xs break-words text-muted-foreground">
           {chosen.help} Server: {chosen.host}. Separate folders with commas.
         </p>
       )}
       <div>
-        <Button type="submit" size="sm" disabled={connect.isPending}>
+        <Button type="submit" disabled={connect.isPending}>
           Connect the mailbox
         </Button>
       </div>
-      {connect.error && (
-        <p role="alert" className="text-destructive">
-          {connect.error.message}
-        </p>
-      )}
+      {connect.error && <FormError>{connect.error.message}</FormError>}
     </form>
   );
 }
@@ -150,36 +162,36 @@ function Account({ account, providers }: { account: MailAccount; providers: Mail
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-lg border p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{account.address}</span>
-        <Badge variant={account.status === "failed" ? "destructive" : "secondary"}>
-          {STATUS[account.status]}
-        </Badge>
-      </div>
-      <p className="text-muted-foreground">
-        {label}. Reads {account.folders.join(", ")}.
-        {account.checked_at && ` Last checked ${formatInstant(account.checked_at)}.`}
-      </p>
-      {account.status === "connected" && (
-        <p className="text-muted-foreground">
-          {account.backfill_done_at
-            ? `${account.message_count} messages read from the last 90 days and since.`
-            : `Looking back over the last 90 days: ${account.message_count} messages so far.`}
+    <li className={cn("flex flex-col gap-3 p-4", INSET)}>
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium break-all">{account.address}</span>
+          <Tag tone={STATUS_TONES[account.status]}>{STATUS[account.status]}</Tag>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {label}. Reads {account.folders.join(", ")}.
+          {account.checked_at && ` Last checked ${formatInstant(account.checked_at)}.`}
         </p>
-      )}
+        {account.status === "connected" && (
+          <p className="text-xs text-muted-foreground">
+            {account.backfill_done_at
+              ? `${account.message_count} messages read from the last 90 days and since.`
+              : `Looking back over the last 90 days: ${account.message_count} messages so far.`}
+          </p>
+        )}
+      </div>
       {account.error_text && <p className="text-destructive">{account.error_text}</p>}
-      <label className="flex items-start gap-2">
+      <label className="flex items-start gap-2.5">
         <input
           type="checkbox"
-          className="mt-1"
+          className="mt-0.5 size-4 shrink-0 accent-primary"
           checked={account.suggest_senders}
           disabled={change.isPending}
           onChange={(event) =>
             change.mutate({ id: account.id, body: { suggest_senders: event.target.checked } })
           }
         />
-        <span>
+        <span className="text-sm leading-snug">
           Suggest other senders that look like they are about jobs. The app then reads the sender
           and the subject of the rest of this mailbox, never the text, by fixed rules and without
           a model, and keeps only the senders that match, for you to approve.
@@ -198,21 +210,21 @@ function Account({ account, providers }: { account: MailAccount; providers: Mail
               onChange={(event) => setPassword(event.target.value)}
             />
           </div>
-          <Button type="submit" size="sm" disabled={change.isPending}>
+          <Button type="submit" disabled={change.isPending}>
             Save the password
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
+          <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
             Cancel
           </Button>
         </form>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+          <Button variant="outline" onClick={() => setEditing(true)}>
             Change password
           </Button>
           <Button
             variant="ghost"
-            size="sm"
+            className="text-muted-foreground hover:text-destructive"
             disabled={disconnect.isPending}
             onClick={() => disconnect.mutate(account.id)}
           >
@@ -220,11 +232,7 @@ function Account({ account, providers }: { account: MailAccount; providers: Mail
           </Button>
         </div>
       )}
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error.message}
-        </p>
-      )}
+      {error && <FormError>{error.message}</FormError>}
     </li>
   );
 }
@@ -234,21 +242,13 @@ export function MailboxSection() {
   const accounts = useMailAccounts();
 
   const failure = setup.error ?? accounts.error;
-  if (failure) {
-    return (
-      <p role="alert" className="text-sm">
-        {failure.message}
-      </p>
-    );
-  }
-  if (!setup.data || !accounts.data) {
-    return <p className="text-sm text-muted-foreground">Loading…</p>;
-  }
+  if (failure) return <ErrorAlert>{failure.message}</ErrorAlert>;
+  if (!setup.data || !accounts.data) return <Loading />;
   if (!setup.data.available) {
-    return <p className="text-sm text-muted-foreground">Email reading is not set up on this server.</p>;
+    return <Unavailable>Email reading is not set up on this server.</Unavailable>;
   }
   return (
-    <div className="flex flex-col gap-3 text-sm">
+    <div className="flex flex-col gap-4 text-sm">
       <p>
         Connect the mailbox your applications reach. The app reads replies from employers and
         proposes what to change on your board; nothing changes until you approve it.

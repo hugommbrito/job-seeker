@@ -1,4 +1,4 @@
-import { Trash2Icon } from "lucide-react";
+import { InfoIcon, Trash2Icon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import {
@@ -8,11 +8,14 @@ import {
   useSavedSearches,
   useUpdateSearch,
 } from "@/api/searches";
+import { FormError } from "@/components/layout/States";
+import { INSET } from "@/components/settings/Sections";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatInstant } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 
 /** Why a search's last run found nothing, in words a person can act on. */
 function lastRun(search: SavedSearch): string {
@@ -52,28 +55,32 @@ export function SearchesSection() {
       <p className="text-muted-foreground">
         A saved search is repeated once a day, and what it finds joins your feed. Results come
         from{" "}
-        <a className="underline" href="https://www.adzuna.ca" target="_blank" rel="noopener noreferrer">
+        <a className="link" href="https://www.adzuna.ca" target="_blank" rel="noopener noreferrer">
           Adzuna
         </a>
         , which sends only the first lines of each posting: enough to find one, not to judge it.
       </p>
       {searches.data && !searches.data.available && (
-        <p role="status" className="rounded-lg border p-2">
+        <p role="status" className="flex items-start gap-2 rounded-lg border border-info/25 bg-info/5 px-3 py-2.5">
+          <InfoIcon className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
           This server is not set up to run searches yet. They are kept, and will run once it is.
         </p>
       )}
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2 empty:hidden">
         {searches.data?.searches.map((search) => (
-          <li key={search.id} className="flex items-start justify-between gap-2 rounded-lg border p-2">
-            <div className="flex min-w-0 flex-col">
-              <span className="font-medium">{search.name}</span>
-              <span className="text-muted-foreground">
+          <li
+            key={search.id}
+            className={cn("flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3", INSET)}
+          >
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-medium break-words">{search.name}</span>
+              <span className="break-words text-muted-foreground">
                 {search.what}
                 {search.where && ` · ${search.where}`}
               </span>
               <span className="text-xs text-muted-foreground">{lastRun(search)}</span>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2 sm:pt-0.5">
               <Checkbox
                 id={`search-active-${search.id}`}
                 checked={search.active}
@@ -87,6 +94,7 @@ export function SearchesSection() {
               <Button
                 variant="ghost"
                 size="icon-xs"
+                className="ml-1 text-muted-foreground hover:text-destructive"
                 aria-label={`Remove ${search.name}`}
                 onClick={() => remove.mutate(search.id)}
               >
@@ -96,7 +104,7 @@ export function SearchesSection() {
           </li>
         ))}
       </ul>
-      <form onSubmit={add} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
+      <form onSubmit={add} className="grid gap-4 rounded-lg border border-dashed p-4 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="search-name">Name</Label>
           <Input id="search-name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
@@ -109,11 +117,7 @@ export function SearchesSection() {
           <Label htmlFor="search-where">Where</Label>
           <Input id="search-where" maxLength={100} placeholder="Toronto" value={where} onChange={(e) => setWhere(e.target.value)} />
         </div>
-        {create.isError && (
-          <p role="alert" className="text-destructive sm:col-span-3">
-            {create.error.message}
-          </p>
-        )}
+        {create.isError && <FormError className="sm:col-span-3">{create.error.message}</FormError>}
         <div className="sm:col-span-3">
           <Button type="submit" variant="outline" disabled={create.isPending}>
             Save search

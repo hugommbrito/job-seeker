@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 
 import type { Bullet, BulletInput, EvidenceLevel } from "@/api/experience";
 import type { Track } from "@/api/profile";
+import { FormError } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -43,14 +44,15 @@ export function BulletForm({ formId, bullet, tracks, pending, error, onSubmit, o
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border p-3 text-sm">
+    <form onSubmit={submit} className="flex flex-col gap-4 rounded-lg border bg-muted/40 p-4 text-sm dark:bg-muted/25">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${formId}-text`}>What you did</Label>
         <Textarea
           id={`${formId}-text`}
           required
-          rows={2}
+          rows={3}
           maxLength={1000}
+          className="bg-background dark:bg-input/30"
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
@@ -60,7 +62,7 @@ export function BulletForm({ formId, bullet, tracks, pending, error, onSubmit, o
         <NativeSelect
           id={`${formId}-level`}
           required
-          className="w-full sm:w-96"
+          className="w-full bg-background sm:w-96 dark:bg-transparent"
           value={level}
           onChange={(event) => setLevel(event.target.value as EvidenceLevel | "")}
         >
@@ -72,12 +74,13 @@ export function BulletForm({ formId, bullet, tracks, pending, error, onSubmit, o
           ))}
         </NativeSelect>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${formId}-skills`}>Skills</Label>
           <Input
             id={`${formId}-skills`}
             placeholder="SQL, Power BI"
+            className="bg-background dark:bg-input/30"
             value={skills}
             onChange={(event) => setSkills(event.target.value)}
           />
@@ -87,6 +90,7 @@ export function BulletForm({ formId, bullet, tracks, pending, error, onSubmit, o
           <Input
             id={`${formId}-metrics`}
             placeholder="40% faster, 12 stores"
+            className="bg-background dark:bg-input/30"
             value={metrics}
             onChange={(event) => setMetrics(event.target.value)}
           />
@@ -95,7 +99,7 @@ export function BulletForm({ formId, bullet, tracks, pending, error, onSubmit, o
       {tracks.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <span className="font-medium">Tracks</span>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
+          <div className="flex flex-wrap gap-x-5 gap-y-2.5 pt-0.5">
             {tracks.map((track) => (
               <div key={track.id} className="flex items-center gap-2">
                 <Checkbox
@@ -112,16 +116,12 @@ export function BulletForm({ formId, bullet, tracks, pending, error, onSubmit, o
           <p className="text-xs text-muted-foreground">With none ticked, it counts toward every track.</p>
         </div>
       )}
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error.message}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={pending}>
+      {error && <FormError>{error.message}</FormError>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : bullet ? "Save" : "Add bullet"}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+        <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>

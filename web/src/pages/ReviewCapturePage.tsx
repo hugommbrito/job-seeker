@@ -1,3 +1,11 @@
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  GitCompareArrowsIcon,
+  LoaderCircleIcon,
+  Trash2Icon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
@@ -11,8 +19,9 @@ import {
   useSaveCapture,
 } from "@/api/captures";
 import { useCanWrite } from "@/auth/user";
+import { Page, PageHeader, Section } from "@/components/layout/Page";
+import { Callout, ErrorAlert, FormError, PageLoading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -119,14 +128,17 @@ const REASONS: Record<string, string> = {
 function Hint({ quote, flagged }: { quote?: string; flagged?: boolean }) {
   if (flagged) {
     return (
-      <p className="text-xs text-destructive">
-        The value read here was not found in the posting, so it was left out. Check the text.
+      <p className="flex items-start gap-1.5 text-xs leading-relaxed text-destructive">
+        <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        <span>The value read here was not found in the posting, so it was left out. Check the text.</span>
       </p>
     );
   }
   if (!quote) return null;
   // The quote is untrusted posting text: shown as text, never as markup.
-  return <p className="text-xs text-muted-foreground">From the posting: “{quote}”</p>;
+  return (
+    <p className="text-xs leading-relaxed break-words text-muted-foreground">From the posting: “{quote}”</p>
+  );
 }
 
 function Field({
@@ -145,7 +157,7 @@ function Field({
   wide?: boolean;
 }) {
   return (
-    <div className={wide ? "flex flex-col gap-1 sm:col-span-2" : "flex flex-col gap-1"}>
+    <div className={wide ? "flex flex-col gap-1.5 sm:col-span-2" : "flex flex-col gap-1.5"}>
       <Label htmlFor={id}>{label}</Label>
       {children}
       <Hint quote={quote} flagged={flagged} />
@@ -212,7 +224,7 @@ function ReviewForm({ capture, initial }: { capture: Capture; initial: Review })
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    <form onSubmit={submit} className="flex flex-col gap-6">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="review-title" label="Role" quote={proposal?.title_quote} flagged={issues.has("title")}>
           <Input required maxLength={300} {...input("title")} />
@@ -279,13 +291,13 @@ function ReviewForm({ capture, initial }: { capture: Capture; initial: Review })
         >
           <Input type="date" {...input("application_deadline")} />
         </Field>
-        <fieldset className="grid gap-3 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-4">
-          <legend className="px-1 text-xs text-muted-foreground">Salary</legend>
+        <fieldset className="grid min-w-0 grid-cols-2 gap-4 rounded-xl border px-4 pt-2 pb-4 sm:col-span-2 sm:grid-cols-4">
+          <legend className="px-1.5 text-sm font-medium">Salary</legend>
           <Field id="review-salary_min" label="From">
-            <Input inputMode="decimal" {...input("salary_min")} />
+            <Input inputMode="decimal" className="tabular-nums" {...input("salary_min")} />
           </Field>
           <Field id="review-salary_max" label="To">
-            <Input inputMode="decimal" {...input("salary_max")} />
+            <Input inputMode="decimal" className="tabular-nums" {...input("salary_max")} />
           </Field>
           <Field id="review-salary_currency" label="Currency">
             <Input maxLength={3} placeholder="CAD" {...input("salary_currency")} />
@@ -305,7 +317,7 @@ function ReviewForm({ capture, initial }: { capture: Capture; initial: Review })
               ]}
             />
           </Field>
-          <div className="sm:col-span-4">
+          <div className="col-span-2 empty:hidden sm:col-span-4">
             <Hint quote={proposal?.salary_quote} flagged={issues.has("salary")} />
           </div>
         </fieldset>
@@ -335,8 +347,8 @@ function ReviewForm({ capture, initial }: { capture: Capture; initial: Review })
         </Field>
       </div>
 
-      <fieldset className="grid gap-4 rounded-lg border p-3 sm:grid-cols-2">
-        <legend className="px-1 text-xs text-muted-foreground">The application</legend>
+      <fieldset className="grid min-w-0 gap-4 rounded-xl border px-4 pt-2 pb-4 sm:grid-cols-2">
+        <legend className="px-1.5 text-sm font-medium">The application</legend>
         <Field id="review-stage" label="Stage">
           <Choice
             id="review-stage"
@@ -356,13 +368,10 @@ function ReviewForm({ capture, initial }: { capture: Capture; initial: Review })
         </Field>
       </fieldset>
 
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {save.error.message}
-        </p>
-      )}
-      <div>
+      {save.isError && <FormError>{save.error.message}</FormError>}
+      <div className="border-t pt-5">
         <Button type="submit" disabled={save.isPending}>
+          {save.isPending && <LoaderCircleIcon className="animate-spin" aria-hidden="true" />}
           {save.isPending ? "Saving…" : "Save as an application"}
         </Button>
       </div>
@@ -379,12 +388,12 @@ export function ReviewCapturePage() {
   const navigate = useNavigate();
   const [byHand, setByHand] = useState(false);
 
-  if (capture.isPending) return <p className="p-4 text-sm text-muted-foreground">Loading…</p>;
+  if (capture.isPending) return <PageLoading />;
   if (capture.isError) {
     return (
-      <p role="alert" className="p-4 text-sm">
-        {capture.error.message}
-      </p>
+      <Page width="narrow">
+        <ErrorAlert>{capture.error.message}</ErrorAlert>
+      </Page>
     );
   }
 
@@ -392,33 +401,63 @@ export function ReviewCapturePage() {
   const reading = data.extraction_status === "pending" && !byHand;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4">
-      <Link to="/capture" className="text-sm text-muted-foreground">
-        ← Add a posting
-      </Link>
-      <h1 className="font-heading text-lg font-semibold">Review the posting</h1>
+    <Page>
+      <PageHeader title="Review the posting" back={{ to: "/capture", label: "Add a posting" }} />
 
       {data.application_id !== null && (
-        <p className="text-sm">
-          Already saved.{" "}
-          <Link to={`/applications/${data.application_id}`} className="underline">
-            Open the application
-          </Link>
-        </p>
+        <Callout tone="success" icon={CircleCheckIcon}>
+          <p>
+            Already saved.{" "}
+            <Link to={`/applications/${data.application_id}`} className="link">
+              Open the application
+            </Link>
+          </p>
+        </Callout>
       )}
 
       {reading && (
-        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+        <Callout
+          role="status"
+          tone="info"
+          busy
+          actions={
+            canWrite && (
+              <Button variant="outline" size="sm" onClick={() => setByHand(true)}>
+                Fill in by hand instead
+              </Button>
+            )
+          }
+        >
           <span>Reading the posting…</span>
-          {canWrite && (
-            <Button variant="outline" size="sm" onClick={() => setByHand(true)}>
-              Fill in by hand instead
-            </Button>
-          )}
-        </div>
+        </Callout>
       )}
       {data.extraction_status === "not_evaluated" && (
-        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+        <Callout
+          role="status"
+          tone="warning"
+          icon={TriangleAlertIcon}
+          actions={
+            (!data.description_text || canWrite) && (
+              <>
+                {!data.description_text && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link to="/capture">Paste it</Link>
+                  </Button>
+                )}
+                {canWrite && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={readAgain.isPending}
+                    onClick={() => readAgain.mutate()}
+                  >
+                    Try reading it again
+                  </Button>
+                )}
+              </>
+            )
+          }
+        >
           <span>
             The posting was not read automatically
             {data.extraction_error && REASONS[data.extraction_error]
@@ -426,79 +465,58 @@ export function ReviewCapturePage() {
               : ""}
             . {data.description_text ? "Fill in the fields below." : "Paste the posting's text instead."}
           </span>
-          {!data.description_text && (
-            <Link to="/capture" className="underline underline-offset-4">
-              Paste it
-            </Link>
-          )}
-          {canWrite && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={readAgain.isPending}
-              onClick={() => readAgain.mutate()}
-            >
-              Try reading it again
-            </Button>
-          )}
-        </div>
+        </Callout>
       )}
 
       {(data.proposal?.conflicts?.length ?? 0) > 0 && (
-        <p role="status" className="rounded-lg border p-3 text-sm">
-          The posting's own data and its text disagree about:{" "}
-          {data.proposal?.conflicts?.map((field) => field.replaceAll("_", " ")).join(", ")}. What
-          the posting's data says is shown; check it against the text.
-        </p>
+        <Callout role="status" tone="warning" icon={GitCompareArrowsIcon}>
+          <p>
+            The posting's own data and its text disagree about:{" "}
+            {data.proposal?.conflicts?.map((field) => field.replaceAll("_", " ")).join(", ")}. What
+            the posting's data says is shown; check it against the text.
+          </p>
+        </Callout>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Fields</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {reading ? (
-              <p className="text-sm text-muted-foreground">
-                The fields appear here once the posting has been read.
-              </p>
-            ) : canWrite && data.application_id === null ? (
-              // Keyed by status so the form starts over from the proposal when a reading lands.
-              <ReviewForm
-                key={`${data.extraction_status}-${byHand}`}
-                capture={data}
-                initial={reviewFrom(data)}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">Nothing to review.</p>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>The posting</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {/* Untrusted text: rendered as text, never as markup. */}
-            <p className="max-h-[70svh] overflow-y-auto text-sm whitespace-pre-wrap">
-              {data.description_text}
+      {/* Side by side where there is room, so each field can be checked against the text. */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Section title="Fields">
+          {reading ? (
+            <p className="text-sm text-muted-foreground">
+              The fields appear here once the posting has been read.
             </p>
-          </CardContent>
-        </Card>
+          ) : canWrite && data.application_id === null ? (
+            // Keyed by status so the form starts over from the proposal when a reading lands.
+            <ReviewForm
+              key={`${data.extraction_status}-${byHand}`}
+              capture={data}
+              initial={reviewFrom(data)}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">Nothing to review.</p>
+          )}
+        </Section>
+        <Section title="The posting" className="xl:sticky xl:top-8">
+          {/* Untrusted text: rendered as text, never as markup. */}
+          <p className="max-h-[70svh] overflow-y-auto text-sm leading-relaxed break-words whitespace-pre-wrap">
+            {data.description_text}
+          </p>
+        </Section>
       </div>
 
       {canWrite && data.application_id === null && (
         <div>
           <Button
-            variant="ghost"
+            variant="destructive"
             size="sm"
             disabled={discard.isPending}
             onClick={() => discard.mutate(data.id, { onSuccess: () => void navigate("/capture") })}
           >
+            <Trash2Icon aria-hidden="true" />
             Discard this posting
           </Button>
         </div>
       )}
-    </div>
+    </Page>
   );
 }

@@ -1,42 +1,65 @@
+import {
+  ArchiveIcon,
+  CornerDownRightIcon,
+  InboxIcon,
+  type LucideIcon,
+  MailCheckIcon,
+  MailIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
 import { type Proposal, type ProposalStatus, useInboxCounts, useProposals } from "@/api/mail";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { SegmentedTabs } from "@/components/common/SegmentedTabs";
+import { AuthTag } from "@/components/mail/AuthTag";
+import { Page, PageHeader } from "@/components/layout/Page";
+import { EmptyState, ErrorAlert, Loading } from "@/components/layout/States";
 import { formatInstant } from "@/lib/dates";
-import { authSummary, changeText, linkText, proposalTitle } from "@/lib/mail";
+import { changeText, linkText, proposalTitle } from "@/lib/mail";
 
-const VIEWS: { status: ProposalStatus; label: string; empty: string }[] = [
+const VIEWS: { status: ProposalStatus; label: string; empty: string; why?: string; icon: LucideIcon }[] = [
   {
     status: "pending",
     label: "Waiting for you",
-    empty: "Nothing to decide. Replies from employers show up here once your mailbox is read.",
+    empty: "Nothing to decide.",
+    why: "Replies from employers show up here once your mailbox is read.",
+    icon: InboxIcon,
   },
-  { status: "approved", label: "Approved", empty: "Nothing approved yet." },
-  { status: "dismissed", label: "Dismissed", empty: "Nothing dismissed." },
+  { status: "approved", label: "Approved", empty: "Nothing approved yet.", icon: MailCheckIcon },
+  { status: "dismissed", label: "Dismissed", empty: "Nothing dismissed.", icon: ArchiveIcon },
 ];
 
 function Row({ proposal }: { proposal: Proposal }) {
-  const auth = authSummary(proposal.message.authentication);
   const change = changeText(proposal.change);
   return (
     <li>
       <Link
         to={`/inbox/${proposal.id}`}
-        className="flex flex-col gap-1 rounded-lg border p-3 text-sm hover:bg-muted"
+        className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm shadow-xs transition-[box-shadow,border-color] outline-none hover:border-primary/30 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{proposalTitle(proposal)}</span>
-          <Badge variant={auth.trusted ? "secondary" : "outline"}>{auth.text}</Badge>
+        <span className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium break-words">{proposalTitle(proposal)}</span>
+            <AuthTag authentication={proposal.message.authentication} />
+          </span>
+          {proposal.message.sent_at && (
+            <time dateTime={proposal.message.sent_at} className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              {formatInstant(proposal.message.sent_at)}
+            </time>
+          )}
         </span>
-        <span className="text-muted-foreground">
-          {proposal.message.subject || "(no subject)"}
-          {proposal.message.sent_at && ` · ${formatInstant(proposal.message.sent_at)}`}
+        <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
+          <MailIcon className="size-4 shrink-0" aria-hidden="true" />
+          <span className="truncate" title={proposal.message.subject || undefined}>
+            {proposal.message.subject || "(no subject)"}
+          </span>
         </span>
-        <span>
-          {linkText(proposal)}
-          {change && `. ${change}.`}
+        <span className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2 dark:bg-muted/40">
+          <CornerDownRightIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            {linkText(proposal)}
+            {change && `. ${change}.`}
+          </span>
         </span>
       </Link>
     </li>
@@ -47,54 +70,46 @@ export function InboxPage() {
   const [status, setStatus] = useState<ProposalStatus>("pending");
   const proposals = useProposals(status);
   const counts = useInboxCounts();
-  const empty = VIEWS.find((entry) => entry.status === status)?.empty;
+  const view = VIEWS.find((entry) => entry.status === status);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-lg font-semibold">Inbox</h1>
-        <p className="text-sm text-muted-foreground">
-          What each email from an employer would change on your board. Nothing changes until you
-          approve it.
-        </p>
-        {counts.data && counts.data.unread > 0 && (
-          <p className="text-sm text-muted-foreground">
-            {counts.data.unread} more {counts.data.unread === 1 ? "email is" : "emails are"} waiting
-            to be read.
-          </p>
-        )}
-      </div>
-      <div role="tablist" className="flex flex-wrap gap-2">
-        {VIEWS.map((entry) => (
-          <Button
-            key={entry.status}
-            role="tab"
-            size="sm"
-            variant={entry.status === status ? "default" : "outline"}
-            aria-selected={entry.status === status}
-            onClick={() => setStatus(entry.status)}
-          >
-            {entry.label}
-            {entry.status === "pending" && counts.data ? ` (${counts.data.pending})` : ""}
-          </Button>
-        ))}
-      </div>
-      {proposals.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {proposals.error.message}
-        </p>
-      )}
-      {proposals.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {proposals.data && proposals.data.length === 0 && (
-        <p className="text-sm text-muted-foreground">{empty}</p>
+    <Page>
+      <PageHeader
+        title="Inbox"
+        description="What each email from an employer would change on your board. Nothing changes until you approve it."
+        meta={
+          counts.data &&
+          counts.data.unread > 0 && (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <MailIcon className="size-3.5" aria-hidden="true" />
+              {counts.data.unread} more {counts.data.unread === 1 ? "email is" : "emails are"} waiting
+              to be read.
+            </p>
+          )
+        }
+      />
+      <SegmentedTabs
+        value={status}
+        onChange={setStatus}
+        options={VIEWS.map((entry) => ({
+          value: entry.status,
+          label: `${entry.label}${entry.status === "pending" && counts.data ? ` (${counts.data.pending})` : ""}`,
+        }))}
+      />
+      {proposals.isError && <ErrorAlert>{proposals.error.message}</ErrorAlert>}
+      {proposals.isPending && <Loading />}
+      {proposals.data && proposals.data.length === 0 && view && (
+        <EmptyState icon={view.icon} title={view.empty}>
+          {view.why}
+        </EmptyState>
       )}
       {proposals.data && proposals.data.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-3">
           {proposals.data.map((proposal) => (
             <Row key={proposal.id} proposal={proposal} />
           ))}
         </ul>
       )}
-    </div>
+    </Page>
   );
 }

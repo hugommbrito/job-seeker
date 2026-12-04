@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import { type Profile, useUpdateProfile } from "@/api/profile";
-import { Button } from "@/components/ui/button";
+import { Saving } from "@/components/settings/Sections";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { splitList } from "@/lib/lists";
@@ -47,15 +47,15 @@ export function RankingSection({ profile }: { profile: Profile }) {
         thing out; the weights need not add up to anything. Changing them costs nothing: scores
         are computed again from what is already known.
       </p>
-      <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+      <div className="grid gap-x-8 sm:grid-cols-2">
         {Object.entries(COMPONENT_LABELS).map(([name, label]) => (
-          <div key={name} className="flex items-center justify-between gap-2">
-            <Label htmlFor={`weight-${name}`} className="font-normal">
+          <div key={name} className="flex items-center justify-between gap-3 border-b border-border/60 py-2">
+            <Label htmlFor={`weight-${name}`} className="leading-snug font-normal">
               {label}
             </Label>
             <Input
               id={`weight-${name}`}
-              className="w-20"
+              className="w-20 shrink-0 text-right tabular-nums"
               inputMode="decimal"
               value={weights[name]}
               onChange={(event) => setWeights({ ...weights, [name]: event.target.value })}
@@ -63,7 +63,7 @@ export function RankingSection({ profile }: { profile: Profile }) {
           </div>
         ))}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 pt-2 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="soft-target">Salary you are aiming for (a year)</Label>
           <Input id="soft-target" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
@@ -85,17 +85,7 @@ export function RankingSection({ profile }: { profile: Profile }) {
           <Input id="soft-skills" value={skills} onChange={(e) => setSkills(e.target.value)} />
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={update.isPending}>
-          {update.isPending ? "Saving…" : "Save"}
-        </Button>
-        {update.isSuccess && !update.isPending && <span className="text-muted-foreground">Saved.</span>}
-        {update.isError && (
-          <p role="alert" className="text-destructive">
-            {update.error.message}
-          </p>
-        )}
-      </div>
+      <Saving error={update.error} pending={update.isPending} label="Save" saved={update.isSuccess} />
     </form>
   );
 }

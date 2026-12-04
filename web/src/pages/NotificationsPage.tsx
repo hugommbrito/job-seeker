@@ -1,7 +1,10 @@
+import { ArrowRightIcon, BellIcon, CheckCheckIcon } from "lucide-react";
 import { Link } from "react-router";
 
 import { useMarkRead, useNotifications } from "@/api/notifications";
 import { useCanWrite } from "@/auth/user";
+import { Page, PageHeader } from "@/components/layout/Page";
+import { EmptyState, ErrorAlert, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { formatInstant } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -18,46 +21,64 @@ export function NotificationsPage() {
   const items = notifications.data?.items ?? [];
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="font-heading text-lg font-semibold">Notifications</h1>
-        {canWrite && (notifications.data?.unread ?? 0) > 0 && (
-          <Button variant="outline" size="sm" onClick={() => markRead.mutate(undefined)}>
-            Mark all as read
-          </Button>
-        )}
-      </div>
-      {notifications.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {notifications.error.message}
-        </p>
+    <Page width="narrow">
+      <PageHeader
+        title="Notifications"
+        actions={
+          canWrite &&
+          (notifications.data?.unread ?? 0) > 0 && (
+            <Button variant="outline" onClick={() => markRead.mutate(undefined)}>
+              <CheckCheckIcon aria-hidden="true" />
+              Mark all as read
+            </Button>
+          )
+        }
+      />
+      {notifications.isPending && <Loading />}
+      {notifications.isError && <ErrorAlert>{notifications.error.message}</ErrorAlert>}
+      {notifications.isSuccess && items.length === 0 && <EmptyState icon={BellIcon} title="Nothing yet." />}
+      {items.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {items.map((item) => (
+            <li
+              key={item.id}
+              className={cn(
+                "flex gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs",
+                !item.read && "border-primary/30 bg-accent/40 dark:bg-accent/25",
+              )}
+            >
+              {/* Unread is a dot and a heavier title, not a colour alone. */}
+              <span
+                aria-hidden="true"
+                className={cn("mt-1.5 size-2 shrink-0 rounded-full", item.read ? "bg-transparent" : "bg-primary")}
+              />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+                  <span className={cn("min-w-0 break-words", item.read ? "font-medium" : "font-semibold")}>
+                    {item.title}
+                  </span>
+                  <time dateTime={item.created_at} className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {formatInstant(item.created_at)}
+                  </time>
+                </div>
+                {item.body && (
+                  <p className="leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">{item.body}</p>
+                )}
+                {item.link && isAppPath(item.link) && (
+                  <Link
+                    to={item.link}
+                    className="link mt-0.5 inline-flex w-fit items-center gap-1"
+                    onClick={() => canWrite && !item.read && markRead.mutate([item.id])}
+                  >
+                    Open
+                    <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
-      {notifications.isSuccess && items.length === 0 && (
-        <p className="py-8 text-center text-sm text-muted-foreground">Nothing yet.</p>
-      )}
-      <ul className="flex flex-col gap-2">
-        {items.map((item) => (
-          <li
-            key={item.id}
-            className={cn("rounded-lg border p-3 text-sm", !item.read && "border-primary/40 bg-muted/40")}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <span className="font-medium">{item.title}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">{formatInstant(item.created_at)}</span>
-            </div>
-            {item.body && <p className="mt-1 whitespace-pre-wrap">{item.body}</p>}
-            {item.link && isAppPath(item.link) && (
-              <Link
-                to={item.link}
-                className="mt-1 inline-block underline underline-offset-4"
-                onClick={() => canWrite && !item.read && markRead.mutate([item.id])}
-              >
-                Open
-              </Link>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
+    </Page>
   );
 }

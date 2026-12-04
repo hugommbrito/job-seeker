@@ -1,52 +1,67 @@
+import { ChevronRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { type AiTask, useAiOverview } from "@/api/ai";
 import { BudgetLine, LimitsEditor } from "@/components/ai/BudgetCard";
 import { Meter } from "@/components/ai/Meter";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tag } from "@/components/common/Tag";
+import { Page, PageHeader } from "@/components/layout/Page";
+import { ErrorAlert, PageLoading } from "@/components/layout/States";
 import { percent, usd } from "@/lib/ai";
+
+const DESCRIPTION =
+  "Your own model calls: what each task is for, how its calls ended and what they cost. Nobody else's calls are counted here, and nobody else sees yours.";
+
+/** One figure of the dashboard, on its own raised tile. */
+function Tile({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs">{children}</div>;
+}
+
+function Figure({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-sm font-medium tabular-nums">{children}</dd>
+    </div>
+  );
+}
 
 function TaskRow({ task }: { task: AiTask }) {
   const day = task.last_day;
   return (
-    <li className="flex flex-col gap-1 rounded-lg border p-3 text-sm">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <Link className="font-medium underline-offset-2 hover:underline" to={`/operations/ai/${task.name}`}>
-          {task.label}
-        </Link>
+    <li className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1.5">
+        <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <Link
+              className="group/title rounded-sm font-heading font-semibold underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              to={`/operations/ai/${task.name}`}
+            >
+              {task.label}
+              <ChevronRightIcon
+                className="ml-0.5 inline size-4 align-[-3px] text-muted-foreground transition-colors group-hover/title:text-primary"
+                aria-hidden="true"
+              />
+            </Link>
+            {task.paused && <Tag tone="warning">Paused</Tag>}
+          </span>
+          <p className="text-sm leading-relaxed text-muted-foreground">{task.purpose}</p>
+        </div>
         <span className="text-xs text-muted-foreground">
           {task.model}
           {task.effort && ` · ${task.effort} effort`}
-          {task.paused && (
-            <Badge variant="destructive" className="ml-2">
-              Paused
-            </Badge>
-          )}
         </span>
       </div>
-      <p className="text-xs text-muted-foreground">{task.purpose}</p>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs sm:grid-cols-4">
-        <div>
-          <dt className="text-muted-foreground">Last 24 h</dt>
-          <dd className="tabular-nums">
-            {day.answered} answered
-            {day.failed > 0 && `, ${day.failed} failed`}
-            {day.not_sent > 0 && `, ${day.not_sent} not sent`}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Cost, 24 h</dt>
-          <dd className="tabular-nums">{usd(day.cost_usd)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Per answer, 30 days</dt>
-          <dd className="tabular-nums">{usd(task.last_month.cost_per_answer)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">From the cache, 30 days</dt>
-          <dd className="tabular-nums">{percent(task.last_month.cache_hit_rate)}</dd>
-        </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-3 sm:grid-cols-4">
+        <Figure label="Last 24 h">
+          {day.answered} answered
+          {day.failed > 0 && `, ${day.failed} failed`}
+          {day.not_sent > 0 && `, ${day.not_sent} not sent`}
+        </Figure>
+        <Figure label="Cost, 24 h">{usd(day.cost_usd)}</Figure>
+        <Figure label="Per answer, 30 days">{usd(task.last_month.cost_per_answer)}</Figure>
+        <Figure label="From the cache, 30 days">{percent(task.last_month.cache_hit_rate)}</Figure>
       </dl>
     </li>
   );
@@ -55,54 +70,58 @@ function TaskRow({ task }: { task: AiTask }) {
 export function AiPage() {
   const overview = useAiOverview();
 
-  if (overview.isPending) return <p className="p-4 text-sm text-muted-foreground">Loading…</p>;
+  if (overview.isPending) return <PageLoading />;
   if (overview.isError) {
     return (
-      <p role="alert" className="p-4 text-sm">
-        {overview.error.message}
-      </p>
+      <Page>
+        <PageHeader title="AI usage" description={DESCRIPTION} />
+        <ErrorAlert>{overview.error.message}</ErrorAlert>
+      </Page>
     );
   }
   const { limits, tasks, last_day: day, budget, can_configure: canConfigure } = overview.data;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-      <h1 className="font-heading text-lg font-semibold">AI usage</h1>
-      <p className="text-sm text-muted-foreground">
-        Your own model calls: what each task is for, how its calls ended and what they cost.
-        Nobody else's calls are counted here, and nobody else sees yours.
-      </p>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            Last 24 hours: {day.calls} call(s), {usd(day.cost_usd)}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <Meter label="Calls that reached the model" used={limits.daily_calls_used} of={limits.daily_calls} />
-          <Meter label="Emails read" used={limits.mail_reads_used} of={limits.mail_reads} />
-          <p className="text-xs text-muted-foreground">
-            {limits.judged_per_day === null
-              ? "No postings are judged until your ranking settings are fixed in Settings."
-              : `Up to ${limits.judged_per_day} postings are judged a day (Settings → Ranking).`}{" "}
-            A call over a limit is not sent; what it was for waits for the next day.
-          </p>
-          <BudgetLine budget={budget ?? null} />
-          {canConfigure && (
-            <details className="text-sm">
-              <summary className="cursor-pointer text-muted-foreground">Change the daily limits</summary>
-              <div className="mt-2">
-                <LimitsEditor />
-              </div>
-            </details>
-          )}
-        </CardContent>
-      </Card>
-      <ul className="flex flex-col gap-2">
+    <Page>
+      <PageHeader title="AI usage" description={DESCRIPTION} />
+      <section className="flex flex-col gap-3">
+        <h2 className="font-heading text-base font-semibold tracking-tight">
+          Last 24 hours: {day.calls} call(s), {usd(day.cost_usd)}
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Tile>
+            <Meter label="Calls that reached the model" used={limits.daily_calls_used} of={limits.daily_calls} />
+          </Tile>
+          <Tile>
+            <Meter label="Emails read" used={limits.mail_reads_used} of={limits.mail_reads} />
+          </Tile>
+          <Tile>
+            <BudgetLine budget={budget ?? null} />
+          </Tile>
+        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {limits.judged_per_day === null
+            ? "No postings are judged until your ranking settings are fixed in Settings."
+            : `Up to ${limits.judged_per_day} postings are judged a day (Settings → Ranking).`}{" "}
+          A call over a limit is not sent; what it was for waits for the next day.
+        </p>
+        {canConfigure && (
+          <details className="group rounded-xl border bg-card text-sm shadow-xs">
+            <summary className="flex list-none items-center gap-2 rounded-xl px-4 py-3 font-medium outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+              <ChevronRightIcon className="size-4 text-muted-foreground group-open:rotate-90" aria-hidden="true" />
+              Change the daily limits
+            </summary>
+            <div className="border-t px-4 py-4">
+              <LimitsEditor />
+            </div>
+          </details>
+        )}
+      </section>
+      <ul className="flex flex-col gap-3">
         {tasks.map((task) => (
           <TaskRow key={task.name} task={task} />
         ))}
       </ul>
-    </div>
+    </Page>
   );
 }

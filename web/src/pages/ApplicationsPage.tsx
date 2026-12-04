@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { BriefcaseBusinessIcon, ChevronDownIcon, SearchXIcon } from "lucide-react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { useApplications } from "@/api/applications";
@@ -6,6 +7,8 @@ import { ImportDialog } from "@/components/applications/ImportDialog";
 import { NewApplicationDialog } from "@/components/applications/NewApplicationDialog";
 import { StatusBadge } from "@/components/applications/StatusBadge";
 import { useCanWrite } from "@/auth/user";
+import { Page, PageHeader } from "@/components/layout/Page";
+import { EmptyState, ErrorAlert, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -18,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -48,6 +50,22 @@ const STATUS_LABELS: Record<StatusFilter, string> = {
   closed: "Closed",
 };
 
+/**
+ * A soft shadow at an edge with more columns past it, so a phone shows that the table scrolls.
+ * The covers move with the content and hide each shadow once its edge is reached.
+ */
+const SCROLL_SHADOWS: CSSProperties = {
+  background: [
+    "linear-gradient(to right, var(--card) 30%, transparent) left center / 3rem 100% no-repeat local",
+    "linear-gradient(to left, var(--card) 30%, transparent) right center / 3rem 100% no-repeat local",
+    "radial-gradient(farthest-side at 0 50%, color-mix(in oklch, var(--foreground) 14%, transparent), transparent) left center / 0.875rem 100% no-repeat scroll",
+    "radial-gradient(farthest-side at 100% 50%, color-mix(in oklch, var(--foreground) 14%, transparent), transparent) right center / 0.875rem 100% no-repeat scroll",
+  ].join(", "),
+};
+
+/** The small label above each control in the filter bar. */
+const FILTER_LABEL = "text-xs font-medium text-muted-foreground";
+
 /** A search box that writes to the URL after the typing stops, not on every key. */
 function SearchBox({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [text, setText] = useState(value);
@@ -63,15 +81,15 @@ function SearchBox({ value, onChange }: { value: string; onChange: (value: strin
     return () => clearTimeout(timer);
   }, [text, value, onChange]);
   return (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor="filter-q" className="text-xs">
+    <div className="col-span-2 flex flex-col gap-1.5">
+      <Label htmlFor="filter-q" className={FILTER_LABEL}>
         Search
       </Label>
       <Input
         id="filter-q"
         type="search"
         placeholder="Company or role"
-        className="w-56"
+        className="w-full bg-card sm:w-64"
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
@@ -87,25 +105,30 @@ export function ApplicationsPage() {
   const rows = applications.data ?? [];
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="font-heading text-lg font-semibold">Applications</h1>
-        {canWrite && (
-          <div className="flex gap-2">
-            <ImportDialog />
-            <NewApplicationDialog />
-          </div>
-        )}
-      </div>
+    <Page>
+      <PageHeader
+        title="Applications"
+        description="Every application in one table. Search, filter and sort it, and open a row to see the whole application."
+        actions={
+          canWrite && (
+            <>
+              <ImportDialog />
+              <NewApplicationDialog />
+            </>
+          )
+        }
+      />
 
-      <div className="flex flex-wrap items-end gap-3">
+      {/* Two columns on a phone, one wrapping row from there up. */}
+      <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
         <SearchBox value={filters.q} onChange={(q) => setFilters({ q })} />
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="filter-status" className="text-xs">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="filter-status" className={FILTER_LABEL}>
             Status
           </Label>
           <NativeSelect
             id="filter-status"
+            className="w-full bg-card sm:w-fit"
             value={filters.status}
             onChange={(event) => setFilters({ status: event.target.value as StatusFilter })}
           >
@@ -116,23 +139,32 @@ export function ApplicationsPage() {
             ))}
           </NativeSelect>
         </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium">Stages</span>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className={FILTER_LABEL}>Stages</span>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8">
-                {filters.stages.length === 0
-                  ? "Any stage"
-                  : filters.stages.map((stage) => STAGE_LABELS[stage]).join(", ")}
+              <Button
+                variant="outline"
+                className="w-full justify-between bg-card font-normal sm:w-auto sm:max-w-72"
+              >
+                <span className="truncate">
+                  {filters.stages.length === 0
+                    ? "Any stage"
+                    : filters.stages.map((stage) => STAGE_LABELS[stage]).join(", ")}
+                </span>
+                <ChevronDownIcon className="text-muted-foreground" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48">
+            <DropdownMenuContent align="start" className="w-52">
               <DropdownMenuLabel>Show stages</DropdownMenuLabel>
               {STAGES.map((stage) => {
                 const id = `filter-stage-${stage}`;
                 const checked = filters.stages.includes(stage);
                 return (
-                  <div key={stage} className="flex items-center gap-2 px-2 py-1.5 text-sm">
+                  <div
+                    key={stage}
+                    className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted"
+                  >
                     <Checkbox
                       id={id}
                       checked={checked}
@@ -144,7 +176,7 @@ export function ApplicationsPage() {
                         })
                       }
                     />
-                    <Label htmlFor={id} className="font-normal">
+                    <Label htmlFor={id} className="flex-1 font-normal">
                       {STAGE_LABELS[stage]}
                     </Label>
                   </div>
@@ -153,12 +185,13 @@ export function ApplicationsPage() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="filter-sort" className="text-xs">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="filter-sort" className={FILTER_LABEL}>
             Sort by
           </Label>
           <NativeSelect
             id="filter-sort"
+            className="w-full bg-card sm:w-fit"
             value={filters.sort}
             onChange={(event) => setFilters({ sort: event.target.value as SortKey })}
           >
@@ -170,67 +203,93 @@ export function ApplicationsPage() {
           </NativeSelect>
         </div>
         {activeFilterCount(filters) > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => setFilters(DEFAULT_FILTERS)}>
+          <Button
+            variant="ghost"
+            className="self-end text-muted-foreground"
+            onClick={() => setFilters(DEFAULT_FILTERS)}
+          >
             Clear filters
           </Button>
         )}
       </div>
 
-      {applications.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {applications.error.message}
-        </p>
-      )}
+      {applications.isPending && <Loading />}
+      {applications.isError && <ErrorAlert>{applications.error.message}</ErrorAlert>}
       {applications.isSuccess && rows.length === 0 && (
-        <p className="py-8 text-center text-sm text-muted-foreground">
+        <EmptyState
+          icon={activeFilterCount(filters) > 0 ? SearchXIcon : BriefcaseBusinessIcon}
+          title={
+            activeFilterCount(filters) > 0
+              ? "No application matches these filters."
+              : "No applications yet."
+          }
+        >
           {activeFilterCount(filters) > 0
-            ? "No application matches these filters."
-            : "No applications yet."}
-        </p>
+            ? "Try another search, or clear the filters to see every application."
+            : "The applications you add or import are listed here."}
+        </EmptyState>
       )}
       {rows.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Company</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Applied</TableHead>
-              <TableHead>Next action</TableHead>
-              <TableHead>Updated</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow
-                key={row.id}
-                className="cursor-pointer"
-                onClick={() => void navigate(`/applications/${row.id}`)}
-              >
-                <TableCell className="font-medium">
-                  <Link to={`/applications/${row.id}`} onClick={(e) => e.stopPropagation()}>
-                    {row.company_name}
-                  </Link>
-                </TableCell>
-                <TableCell className="max-w-64 truncate">{row.role_title}</TableCell>
-                <TableCell>
-                  <StatusBadge stage={row.stage} outcome={row.outcome} />
-                </TableCell>
-                <TableCell>{formatDay(row.applied_at)}</TableCell>
-                <TableCell className="max-w-56 truncate">
-                  {row.next_action}
-                  {row.next_action_due && (
-                    <span className="text-muted-foreground"> · {formatDay(row.next_action_due)}</span>
-                  )}
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {formatInstant(row.updated_at)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+          {/* The generated Table's own scroll box cannot take the shadows, so this is that box. */}
+          <div className="overflow-x-auto" style={SCROLL_SHADOWS}>
+            <table data-slot="table" className="w-full caption-bottom text-sm">
+              {/* A narrow role column on a phone, so the status starts in view; the rest scrolls. */}
+              <TableHeader className="bg-muted/50 dark:bg-muted/30">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="h-10 px-4 text-xs text-muted-foreground">Company</TableHead>
+                  <TableHead className="h-10 px-4 text-xs text-muted-foreground">Role</TableHead>
+                  <TableHead className="h-10 px-4 text-xs text-muted-foreground">Status</TableHead>
+                  <TableHead className="h-10 px-4 text-xs text-muted-foreground">Applied</TableHead>
+                  <TableHead className="h-10 px-4 text-xs text-muted-foreground">Next action</TableHead>
+                  <TableHead className="h-10 px-4 text-xs text-muted-foreground">Updated</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    className="cursor-pointer hover:bg-accent/60 dark:hover:bg-accent/40"
+                    onClick={() => void navigate(`/applications/${row.id}`)}
+                  >
+                    <TableCell className="px-4 py-3 font-medium">
+                      <Link
+                        to={`/applications/${row.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="rounded-sm underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        {row.company_name}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="max-w-40 truncate px-4 py-3 sm:max-w-64" title={row.role_title}>
+                      {row.role_title}
+                    </TableCell>
+                    <TableCell className="px-4 py-3">
+                      {/* One line, so a closed row is as tall as the rest when the table scrolls. */}
+                      <span className="inline-flex w-max align-middle">
+                        <StatusBadge stage={row.stage} outcome={row.outcome} />
+                      </span>
+                    </TableCell>
+                    <TableCell className="px-4 py-3 tabular-nums">{formatDay(row.applied_at)}</TableCell>
+                    <TableCell className="max-w-56 truncate px-4 py-3">
+                      {row.next_action}
+                      {row.next_action_due && (
+                        <span className="text-muted-foreground tabular-nums">
+                          {" "}
+                          · {formatDay(row.next_action_due)}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="px-4 py-3 text-muted-foreground tabular-nums">
+                      {formatInstant(row.updated_at)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </table>
+          </div>
+        </div>
       )}
-    </div>
+    </Page>
   );
 }

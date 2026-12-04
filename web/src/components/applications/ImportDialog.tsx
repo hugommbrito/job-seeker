@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { UploadIcon } from "lucide-react";
+import { CircleCheckIcon, UploadIcon } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 
 import { api } from "@/api/client";
 import type { components, paths } from "@/api/schema";
+import { ErrorAlert } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -51,7 +52,7 @@ export function ImportDialog() {
     <Dialog onOpenChange={(open) => !open && upload.reset()}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <UploadIcon /> Import
+          <UploadIcon aria-hidden="true" /> Import
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
@@ -64,35 +65,40 @@ export function ImportDialog() {
             row has a problem, nothing is imported; a row already imported is skipped.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="flex flex-col gap-3">
-          <Label htmlFor="import-file">File</Label>
-          <Input
-            id="import-file"
-            ref={input}
-            type="file"
-            accept=".csv,.json"
-            onChange={(event) => setChosen(Boolean(event.target.files?.length))}
-          />
-          <div>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="import-file">File</Label>
+            <Input
+              id="import-file"
+              ref={input}
+              type="file"
+              accept=".csv,.json"
+              onChange={(event) => setChosen(Boolean(event.target.files?.length))}
+            />
+          </div>
+          <div className="flex justify-end">
             <Button type="submit" disabled={!chosen || upload.isPending}>
               {upload.isPending ? "Importing…" : "Import"}
             </Button>
           </div>
         </form>
-        {upload.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {upload.error.message}
-          </p>
-        )}
+        {upload.isError && <ErrorAlert>{upload.error.message}</ErrorAlert>}
         {result && result.errors.length === 0 && (
-          <p role="status" className="text-sm">
+          <p
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-success/25 bg-success/5 px-3 py-2.5 text-sm text-success"
+          >
+            <CircleCheckIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             Imported {result.created}; {result.skipped} already there.
           </p>
         )}
         {result && result.errors.length > 0 && (
-          <div role="alert" className="flex flex-col gap-1 text-sm text-destructive">
-            <p>Nothing was imported:</p>
-            <ul className="list-disc pl-5">
+          <div
+            role="alert"
+            className="flex flex-col gap-1.5 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
+          >
+            <p className="font-medium">Nothing was imported:</p>
+            <ul className="flex list-disc flex-col gap-0.5 pl-5 break-words">
               {result.errors.slice(0, 20).map((error) => (
                 <li key={error}>{error}</li>
               ))}

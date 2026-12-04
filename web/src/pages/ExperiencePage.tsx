@@ -1,9 +1,10 @@
-import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, FileUserIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
 import {
   type Bullet,
+  type EvidenceLevel,
   type Role,
   useAddBullet,
   useDeleteBullet,
@@ -13,12 +14,13 @@ import {
 } from "@/api/experience";
 import { type Track, useTracks } from "@/api/profile";
 import { useCanWrite } from "@/auth/user";
+import { Tag } from "@/components/common/Tag";
 import { AuditCard } from "@/components/experience/AuditCard";
 import { BulletForm } from "@/components/experience/BulletForm";
 import { RoleDialog } from "@/components/experience/RoleDialog";
-import { Badge } from "@/components/ui/badge";
+import { Page, PageHeader, Section } from "@/components/layout/Page";
+import { EmptyState, ErrorAlert, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   EVIDENCE_LABELS,
   EVIDENCE_LEVELS,
@@ -26,6 +28,17 @@ import {
   formatPeriod,
   KIND_LABELS,
 } from "@/lib/experience";
+import type { Tone } from "@/lib/tones";
+
+/** The level is a claim about the person, not a status: doing the work is the strongest one. */
+const EVIDENCE_TONES: Record<EvidenceLevel, Tone> = {
+  hands_on: "brand",
+  led: "info",
+  supervised: "neutral",
+};
+
+/** Small icon buttons beside an item: there when needed, quieter than what they act on. */
+const QUIET = "text-muted-foreground hover:text-foreground";
 
 function BulletRow({
   bullet,
@@ -46,7 +59,7 @@ function BulletRow({
 
   if (editing) {
     return (
-      <li>
+      <li className="py-3 first:pt-0 last:pb-0">
         <BulletForm
           formId={`bullet-${bullet.id}`}
           bullet={bullet}
@@ -72,22 +85,24 @@ function BulletRow({
   ].filter(Boolean);
 
   return (
-    <li className="flex items-start justify-between gap-2">
-      <div className="flex min-w-0 flex-col gap-1">
+    <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <div className="flex min-w-0 flex-col gap-1.5">
         {/* The user's own words, rendered as text. */}
-        <p className="whitespace-pre-wrap">
-          <Badge variant="secondary" className="mr-2 align-middle">
+        <p className="leading-relaxed break-words whitespace-pre-wrap">{bullet.text}</p>
+        {/* Inline, so a long line of details wraps beside the level instead of under it. */}
+        <div className="text-xs leading-6 break-words text-muted-foreground">
+          <Tag tone={EVIDENCE_TONES[bullet.evidence_level]} className="mr-2 align-middle">
             {EVIDENCE_LABELS[bullet.evidence_level]}
-          </Badge>
-          {bullet.text}
-        </p>
-        {details.length > 0 && <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>}
+          </Tag>
+          {details.length > 0 && <span>{details.join(" · ")}</span>}
+        </div>
       </div>
       {canWrite && (
-        <div className="flex shrink-0 gap-0.5">
+        <div className="-ml-1 flex shrink-0 gap-0.5 sm:ml-0">
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
+            className={QUIET}
             aria-label="Move up"
             disabled={isFirst || update.isPending}
             onClick={() => update.mutate({ id: bullet.id, changes: { position: bullet.position - 1 } })}
@@ -96,19 +111,27 @@ function BulletRow({
           </Button>
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
+            className={QUIET}
             aria-label="Move down"
             disabled={isLast || update.isPending}
             onClick={() => update.mutate({ id: bullet.id, changes: { position: bullet.position + 1 } })}
           >
             <ArrowDownIcon />
           </Button>
-          <Button variant="ghost" size="icon-xs" aria-label="Edit bullet" onClick={() => setEditing(true)}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className={QUIET}
+            aria-label="Edit bullet"
+            onClick={() => setEditing(true)}
+          >
             <PencilIcon />
           </Button>
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
+            className="text-muted-foreground hover:text-destructive"
             aria-label="Remove bullet"
             onClick={() => remove.mutate(bullet.id)}
           >
@@ -129,42 +152,47 @@ function RoleCard({ role, tracks }: { role: Role; tracks: Track[] }) {
   const facts = [formatPeriod(role), role.location, KIND_LABELS[role.kind]].filter(Boolean);
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 flex-col gap-1">
-            <CardTitle>
-              {role.title}
-              <span className="font-normal text-muted-foreground"> · {role.organisation}</span>
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">{facts.join(" · ")}</p>
-          </div>
-          {canWrite && (
-            <div className="flex shrink-0 gap-0.5">
-              <RoleDialog role={role}>
-                <Button variant="ghost" size="icon-xs" aria-label={`Edit ${role.title}`}>
-                  <PencilIcon />
-                </Button>
-              </RoleDialog>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Remove ${role.title}`}
-                onClick={() => setConfirming(true)}
-              >
-                <Trash2Icon />
+    <Section
+      title={
+        <>
+          {role.title}
+          <span className="font-normal text-muted-foreground"> · {role.organisation}</span>
+        </>
+      }
+      description={facts.join(" · ")}
+      actions={
+        canWrite && (
+          <div className="flex gap-0.5">
+            <RoleDialog role={role}>
+              <Button variant="ghost" size="icon-sm" className={QUIET} aria-label={`Edit ${role.title}`}>
+                <PencilIcon />
               </Button>
-            </div>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-sm">
-        {confirming && (
-          <div role="alertdialog" aria-label="Remove role" className="flex flex-wrap items-center gap-2 rounded-lg border p-2">
-            <span>
-              Remove this role
-              {role.bullets.length > 0 && ` and its ${role.bullets.length} bullet(s)`}?
-            </span>
+            </RoleDialog>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground hover:text-destructive"
+              aria-label={`Remove ${role.title}`}
+              onClick={() => setConfirming(true)}
+            >
+              <Trash2Icon />
+            </Button>
+          </div>
+        )
+      }
+      contentClassName="flex flex-col gap-4"
+    >
+      {confirming && (
+        <div
+          role="alertdialog"
+          aria-label="Remove role"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2.5"
+        >
+          <span className="mr-auto">
+            Remove this role
+            {role.bullets.length > 0 && ` and its ${role.bullets.length} bullet(s)`}?
+          </span>
+          <div className="flex gap-2">
             <Button size="sm" variant="destructive" onClick={() => remove.mutate(role.id)}>
               Remove
             </Button>
@@ -172,43 +200,41 @@ function RoleCard({ role, tracks }: { role: Role; tracks: Track[] }) {
               Keep
             </Button>
           </div>
-        )}
-        {role.bullets.length === 0 && !adding && (
-          <p className="text-muted-foreground">No bullets yet.</p>
-        )}
-        <ul className="flex flex-col gap-3">
-          {role.bullets.map((bullet, index) => (
-            <BulletRow
-              key={bullet.id}
-              bullet={bullet}
-              tracks={tracks}
-              isFirst={index === 0}
-              isLast={index === role.bullets.length - 1}
-            />
-          ))}
-        </ul>
-        {canWrite &&
-          (adding ? (
-            <BulletForm
-              formId={`role-${role.id}-new`}
-              tracks={tracks}
-              pending={add.isPending}
-              error={add.error}
-              onSubmit={(input) => add.mutate(input, { onSuccess: () => setAdding(false) })}
-              onCancel={() => {
-                add.reset();
-                setAdding(false);
-              }}
-            />
-          ) : (
-            <div>
-              <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-                <PlusIcon /> Add bullet
-              </Button>
-            </div>
-          ))}
-      </CardContent>
-    </Card>
+        </div>
+      )}
+      {role.bullets.length === 0 && !adding && <p className="text-muted-foreground">No bullets yet.</p>}
+      <ul className="flex flex-col divide-y empty:hidden">
+        {role.bullets.map((bullet, index) => (
+          <BulletRow
+            key={bullet.id}
+            bullet={bullet}
+            tracks={tracks}
+            isFirst={index === 0}
+            isLast={index === role.bullets.length - 1}
+          />
+        ))}
+      </ul>
+      {canWrite &&
+        (adding ? (
+          <BulletForm
+            formId={`role-${role.id}-new`}
+            tracks={tracks}
+            pending={add.isPending}
+            error={add.error}
+            onSubmit={(input) => add.mutate(input, { onSuccess: () => setAdding(false) })}
+            onCancel={() => {
+              add.reset();
+              setAdding(false);
+            }}
+          />
+        ) : (
+          <div className={role.bullets.length > 0 ? "border-t pt-3" : undefined}>
+            <Button size="sm" variant="ghost" className="-ml-2 text-primary hover:text-primary" onClick={() => setAdding(true)}>
+              <PlusIcon /> Add bullet
+            </Button>
+          </div>
+        ))}
+    </Section>
   );
 }
 
@@ -218,45 +244,45 @@ export function ExperiencePage() {
   const canWrite = useCanWrite();
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="font-heading text-lg font-semibold">Experience</h1>
-        {canWrite && (
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/experience/import">Read a document</Link>
-            </Button>
-            <RoleDialog>
-              <Button size="sm">
-                <PlusIcon /> Add role
+    <Page width="narrow">
+      <PageHeader
+        title="Experience"
+        description={
+          <p>
+            What you have done, one bullet at a time. Postings are judged against this, and a
+            tailored CV is only ever built from it, so each bullet says how you were involved:{" "}
+            {EVIDENCE_LEVELS.map(
+              (level) => `${EVIDENCE_LABELS[level].toLowerCase()} (${EVIDENCE_MEANING[level]})`,
+            ).join(", ")}
+            .
+          </p>
+        }
+        actions={
+          canWrite && (
+            <>
+              <Button variant="outline" asChild>
+                <Link to="/experience/import">Read a document</Link>
               </Button>
-            </RoleDialog>
-          </div>
-        )}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        What you have done, one bullet at a time. Postings are judged against this, and a tailored
-        CV is only ever built from it, so each bullet says how you were involved:{" "}
-        {EVIDENCE_LEVELS.map(
-          (level) => `${EVIDENCE_LABELS[level].toLowerCase()} (${EVIDENCE_MEANING[level]})`,
-        ).join(", ")}
-        .
-      </p>
-      {roles.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {roles.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {roles.error.message}
-        </p>
-      )}
+              <RoleDialog>
+                <Button>
+                  <PlusIcon /> Add role
+                </Button>
+              </RoleDialog>
+            </>
+          )
+        }
+      />
+      {roles.isPending && <Loading />}
+      {roles.isError && <ErrorAlert>{roles.error.message}</ErrorAlert>}
       {roles.isSuccess && roles.data.length === 0 && (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          Nothing here yet. Start with your current or latest role.
-        </p>
+        <EmptyState icon={FileUserIcon} title="Nothing here yet.">
+          Start with your current or latest role.
+        </EmptyState>
       )}
       <AuditCard />
       {roles.data?.map((role) => (
         <RoleCard key={role.id} role={role} tracks={tracks.data ?? []} />
       ))}
-    </div>
+    </Page>
   );
 }

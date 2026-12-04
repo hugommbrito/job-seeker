@@ -1,6 +1,8 @@
+import { CircleCheckIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useRejudge, useRejudgePreview } from "@/api/ai";
+import { FormError, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -24,11 +26,12 @@ export function RejudgeCard() {
   const data = preview.data;
 
   if (!data) {
-    return <p className="text-sm text-muted-foreground">{preview.isError ? preview.error.message : "Counting…"}</p>;
+    return preview.isError ? <FormError>{preview.error.message}</FormError> : <Loading>Counting…</Loading>;
   }
   if (rejudge.isSuccess) {
     return (
-      <p className="text-sm">
+      <p className="flex items-start gap-2 text-sm">
+        <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
         {rejudge.data.queued} posting(s) put back in line. They keep their score until judged again, a few a day.
       </p>
     );
@@ -39,17 +42,15 @@ export function RejudgeCard() {
   const cost = data.estimated_cost_usd === null ? "an amount not yet known" : `about ${usd(data.estimated_cost_usd)}`;
 
   return (
-    <div className="flex flex-col gap-2 text-sm">
-      <p>
+    <div className="flex flex-col gap-3 text-sm">
+      <p className="leading-relaxed">
         {data.postings} judged posting(s) got their verdicts from another model than {data.model}. Judging them again
         would cost {cost}
         {data.days !== null && `, over about ${data.days} day(s) at your daily number`}.
       </p>
-      <div>
-        <Button variant="outline" onClick={() => setOpen(true)}>
-          Judge them again…
-        </Button>
-      </div>
+      <Button variant="outline" className="w-fit" onClick={() => setOpen(true)}>
+        Judge them again…
+      </Button>
       <Dialog
         open={open}
         onOpenChange={(next) => {
@@ -65,17 +66,13 @@ export function RejudgeCard() {
               your daily number.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex items-start gap-2 text-sm">
-            <Checkbox id="rejudge-agree" checked={agreed} onCheckedChange={(value) => setAgreed(value === true)} />
-            <Label htmlFor="rejudge-agree" className="font-normal">
+          <div className="flex items-start gap-2.5 rounded-lg border bg-muted/40 p-3 text-sm">
+            <Checkbox id="rejudge-agree" className="mt-0.5" checked={agreed} onCheckedChange={(value) => setAgreed(value === true)} />
+            <Label htmlFor="rejudge-agree" className="leading-relaxed font-normal">
               I understand this spends {cost} of the model budget.
             </Label>
           </div>
-          {rejudge.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {rejudge.error.message}
-            </p>
-          )}
+          {rejudge.isError && <FormError>{rejudge.error.message}</FormError>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>
               Cancel

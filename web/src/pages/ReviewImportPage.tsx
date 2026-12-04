@@ -1,5 +1,13 @@
+import {
+  ChevronRightIcon,
+  CircleCheckIcon,
+  FileSearchIcon,
+  LoaderCircleIcon,
+  LockIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 
 import {
   type BankImport,
@@ -15,9 +23,11 @@ import {
   useSaveImport,
 } from "@/api/experience";
 import { useCanWrite } from "@/auth/user";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/common/Tag";
+import { Page, PageHeader } from "@/components/layout/Page";
+import { EmptyState, ErrorAlert, FormError, PageLoading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,6 +43,7 @@ import {
   PARTIAL_DATE,
 } from "@/lib/experience";
 import { splitList } from "@/lib/lists";
+import { cn } from "@/lib/utils";
 
 interface DraftBullet {
   keep: boolean;
@@ -148,9 +159,10 @@ function RoleReview({
   const isNew = draft.destination === "new";
 
   return (
-    <Card className={draft.keep ? undefined : "opacity-60"}>
+    // Not a Section: its title is the checkbox that keeps or drops the whole role.
+    <Card className={cn("gap-0 transition-opacity", !draft.keep && "opacity-60")}>
       <CardHeader>
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-3">
           <Checkbox
             id={`${id}-keep`}
             className="mt-1"
@@ -158,26 +170,29 @@ function RoleReview({
             onCheckedChange={(on) => set({ keep: on === true })}
           />
           <div className="flex min-w-0 flex-col gap-1">
-            <CardTitle>
-              <Label htmlFor={`${id}-keep`} className="text-base">
+            <h2 className="font-heading text-base font-semibold tracking-tight">
+              <Label htmlFor={`${id}-keep`} className="inline text-base leading-snug font-semibold">
                 {draft.title || "Untitled"}
                 <span className="font-normal text-muted-foreground"> · {draft.organisation}</span>
               </Label>
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">
+            </h2>
+            <CardDescription>
               {[formatPeriod(draft), draft.location, KIND_LABELS[draft.kind]].filter(Boolean).join(" · ")}
-            </p>
+            </CardDescription>
           </div>
         </div>
       </CardHeader>
       {draft.keep && (
-        <CardContent className="flex flex-col gap-4 text-sm">
+        <CardContent className="mt-4 flex flex-col gap-4 border-t pt-4 text-sm">
           {draft.issues.length > 0 && (
-            <ul className="flex flex-col gap-1 rounded-lg border border-destructive/40 p-2">
-              {draft.issues.map((issue) => (
-                <li key={issue}>{ISSUE_NOTES[issue] ?? issue}</li>
-              ))}
-            </ul>
+            <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2.5">
+              <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+              <ul className="flex flex-col gap-1">
+                {draft.issues.map((issue) => (
+                  <li key={issue}>{ISSUE_NOTES[issue] ?? issue}</li>
+                ))}
+              </ul>
+            </div>
           )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-destination`}>Where it goes</Label>
@@ -196,7 +211,7 @@ function RoleReview({
             </NativeSelect>
           </div>
           {isNew && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`${id}-title`}>Title</Label>
                 <Input id={`${id}-title`} required maxLength={200} value={draft.title} onChange={(e) => set({ title: e.target.value })} />
@@ -221,15 +236,21 @@ function RoleReview({
               </div>
             </div>
           )}
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-2">
             {draft.bullets.map((bullet, at) => {
               const bulletId = `${id}-bullet-${at}`;
               return (
-                <li key={at} className="flex flex-col gap-2 rounded-lg border p-3">
-                  <div className="flex items-start gap-2">
+                <li
+                  key={at}
+                  className={cn(
+                    "flex flex-col gap-3 rounded-lg border p-3 transition-colors",
+                    bullet.keep ? "bg-muted/40 dark:bg-muted/25" : "border-dashed",
+                  )}
+                >
+                  <div className="flex items-start gap-3">
                     <Checkbox
                       id={`${bulletId}-keep`}
-                      className="mt-1"
+                      className="mt-2.5"
                       aria-label={`Keep: ${bullet.text}`}
                       checked={bullet.keep}
                       onCheckedChange={(on) => setBullet(at, { keep: on === true })}
@@ -238,25 +259,26 @@ function RoleReview({
                       aria-label="Bullet text"
                       rows={2}
                       maxLength={1000}
+                      className={cn("bg-background dark:bg-input/30", !bullet.keep && "text-muted-foreground")}
                       value={bullet.text}
                       onChange={(event) => setBullet(at, { text: event.target.value })}
                     />
                   </div>
                   {!bullet.verbatim && (
-                    <p>
-                      <Badge variant="destructive">Check this one</Badge> These words were not found
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-7 text-sm">
+                      <Tag tone="warning">Check this one</Tag> These words were not found
                       as written in the document.
                     </p>
                   )}
                   {bullet.keep && (
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <div className="flex flex-col gap-1">
+                    <div className="grid gap-3 pl-7 sm:grid-cols-3">
+                      <div className="flex flex-col gap-1.5">
                         <Label htmlFor={`${bulletId}-level`} className="text-xs">
                           How you were involved
                         </Label>
                         <NativeSelect
                           id={`${bulletId}-level`}
-                          className="w-full"
+                          className="w-full bg-background dark:bg-transparent"
                           aria-invalid={!bullet.level}
                           value={bullet.level}
                           onChange={(event) => setBullet(at, { level: event.target.value as EvidenceLevel | "" })}
@@ -269,17 +291,17 @@ function RoleReview({
                           ))}
                         </NativeSelect>
                       </div>
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-1.5">
                         <Label htmlFor={`${bulletId}-skills`} className="text-xs">
                           Skills
                         </Label>
-                        <Input id={`${bulletId}-skills`} value={bullet.skills} onChange={(event) => setBullet(at, { skills: event.target.value })} />
+                        <Input id={`${bulletId}-skills`} className="bg-background dark:bg-input/30" value={bullet.skills} onChange={(event) => setBullet(at, { skills: event.target.value })} />
                       </div>
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-1.5">
                         <Label htmlFor={`${bulletId}-metrics`} className="text-xs">
                           Numbers it states
                         </Label>
-                        <Input id={`${bulletId}-metrics`} value={bullet.metrics} onChange={(event) => setBullet(at, { metrics: event.target.value })} />
+                        <Input id={`${bulletId}-metrics`} className="bg-background dark:bg-input/30" value={bullet.metrics} onChange={(event) => setBullet(at, { metrics: event.target.value })} />
                       </div>
                     </div>
                   )}
@@ -305,7 +327,7 @@ function Proposal({ record, bank }: { record: BankImport; bank: Role[] }) {
   const items = toItems(drafts);
 
   if (drafts.length === 0) {
-    return <p className="text-sm text-muted-foreground">No roles were found in this document.</p>;
+    return <EmptyState icon={FileSearchIcon} title="No roles were found in this document." />;
   }
   return (
     <form
@@ -315,7 +337,7 @@ function Proposal({ record, bank }: { record: BankImport; bank: Role[] }) {
         save.mutate(items, { onSuccess: () => void navigate("/experience") });
       }}
     >
-      <p className="text-sm text-muted-foreground">
+      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
         These are proposals. Untick what you would not say in an interview, correct what is wrong,
         and for each bullet say how you were involved: {EVIDENCE_LEVELS.map(
           (level) => `${EVIDENCE_LABELS[level].toLowerCase()} (${EVIDENCE_MEANING[level]})`,
@@ -331,18 +353,21 @@ function Proposal({ record, bank }: { record: BankImport; bank: Role[] }) {
           onChange={(next) => setDrafts(drafts.map((d, i) => (i === index ? next : d)))}
         />
       ))}
-      {undecided > 0 && (
-        <p role="status" className="text-sm">
-          Choose how you were involved for {undecided} bullet(s), or untick them.
-        </p>
-      )}
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {save.error.message}
-        </p>
-      )}
-      <div>
-        <Button type="submit" disabled={save.isPending || undecided > 0 || items.length === 0}>
+      {/* Kept in view while the review is long, so what is left to decide is always visible. */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur-md sm:bottom-4 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:rounded-xl sm:border sm:bg-card/95 sm:shadow-lg">
+        <div className="flex min-w-0 flex-col gap-1">
+          {undecided > 0 && (
+            <p role="status" className="text-sm">
+              Choose how you were involved for {undecided} bullet(s), or untick them.
+            </p>
+          )}
+          {save.isError && <FormError>{save.error.message}</FormError>}
+        </div>
+        <Button
+          type="submit"
+          className="shrink-0 sm:ml-auto"
+          disabled={save.isPending || undecided > 0 || items.length === 0}
+        >
           {save.isPending
             ? "Saving…"
             : `Save ${keptBullets.length} bullet(s) in ${items.length} role(s)`}
@@ -361,53 +386,48 @@ export function ReviewImportPage() {
   const readAgain = useReadImportAgain(id);
   const discard = useDiscardImport();
 
-  if (record.isPending || roles.isPending) {
-    return <p className="p-4 text-sm text-muted-foreground">Loading…</p>;
-  }
+  if (record.isPending || roles.isPending) return <PageLoading />;
   if (record.isError) {
     return (
-      <p role="alert" className="p-4 text-sm">
-        {record.error.message}
-      </p>
+      <Page width="narrow">
+        <ErrorAlert>{record.error.message}</ErrorAlert>
+      </Page>
     );
   }
   const data = record.data;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="font-heading text-lg font-semibold">{data.filename || "Pasted text"}</h1>
-        <Link to="/experience" className="text-sm underline underline-offset-4">
-          Back to experience
-        </Link>
-      </div>
+    <Page width="narrow">
+      <PageHeader title={data.filename || "Pasted text"} back={{ to: "/experience", label: "Back to experience" }} />
       {data.status === "pending" && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <LoaderCircleIcon className="size-4 shrink-0 animate-spin" aria-hidden="true" />
           Reading the document. This can take a few minutes; the page updates by itself.
         </p>
       )}
       {data.status === "saved" && (
-        <p className="text-sm text-muted-foreground">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <CircleCheckIcon className="size-4 shrink-0 text-success" aria-hidden="true" />
           Reviewed and saved. What you kept is in your experience.
         </p>
       )}
       {data.status === "not_evaluated" && (
         <div className="flex flex-col gap-3 text-sm">
-          <p role="alert">{importErrorMessage(data.error)}</p>
+          <ErrorAlert>{importErrorMessage(data.error)}</ErrorAlert>
           <p className="text-muted-foreground">
             You can still add roles by hand on the experience page
             {data.text ? ", copying from the text below." : "."}
           </p>
           {canWrite && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {data.text && (
-                <Button size="sm" variant="outline" disabled={readAgain.isPending} onClick={() => readAgain.mutate()}>
+                <Button variant="outline" disabled={readAgain.isPending} onClick={() => readAgain.mutate()}>
                   Read again
                 </Button>
               )}
               <Button
-                size="sm"
                 variant="ghost"
+                className="text-muted-foreground hover:text-destructive"
                 onClick={() => discard.mutate(id, { onSuccess: () => void navigate("/experience/import") })}
               >
                 Discard
@@ -421,15 +441,26 @@ export function ReviewImportPage() {
           // Keyed on the reading, so a new one starts the review from its own proposal.
           <Proposal key={data.id} record={data} bank={roles.data ?? []} />
         ) : (
-          <p className="text-sm text-muted-foreground">Reviewing is not part of the demo.</p>
+          <EmptyState icon={LockIcon} title="Reviewing is not part of the demo." />
         ))}
       {data.text && (
-        <details className="rounded-lg border p-3 text-sm">
-          <summary className="cursor-pointer font-medium">What was read from the document</summary>
+        <details className="group rounded-xl border bg-card text-sm shadow-xs">
+          <summary className="flex list-none items-center gap-2 rounded-xl px-4 py-3 font-medium outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+            <ChevronRightIcon
+              className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+              aria-hidden="true"
+            />
+            What was read from the document
+          </summary>
           {/* The document's text, rendered as text. */}
-          <pre className="mt-2 font-sans whitespace-pre-wrap">{data.text}</pre>
+          {/* Focusable, so a keyboard can scroll it once it is taller than its box. */}
+          <pre
+            tabIndex={0}
+            className="max-h-[32rem] overflow-auto border-t px-4 py-3 font-sans leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+            {data.text}
+          </pre>
         </details>
       )}
-    </div>
+    </Page>
   );
 }

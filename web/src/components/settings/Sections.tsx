@@ -1,4 +1,4 @@
-import { Trash2Icon } from "lucide-react";
+import { CheckIcon, CircleSlashIcon, LocateFixedIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 
 import {
@@ -11,6 +11,7 @@ import {
   useTracks,
   useUpdateProfile,
 } from "@/api/profile";
+import { FormError } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { splitList, toggle } from "@/lib/lists";
+import { cn } from "@/lib/utils";
 
 /** What every section gets: the profile, and what its button says and does after saving. */
 export interface SectionProps {
@@ -26,7 +28,21 @@ export interface SectionProps {
   onSaved?: () => void;
 }
 
-function Saving({
+/** A surface nested inside a settings card: an item in a list, or a form that adds one. */
+export const INSET = "rounded-lg border bg-muted/40 dark:bg-muted/25";
+
+/** Something this server or this browser cannot do, said quietly. */
+export function Unavailable({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 text-sm text-muted-foreground">
+      <CircleSlashIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      {children}
+    </p>
+  );
+}
+
+/** The end of a settings form: its button, then whether the last save went through. */
+export function Saving({
   error,
   pending,
   label,
@@ -38,16 +54,19 @@ function Saving({
   saved: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button type="submit" disabled={pending}>
-        {pending ? "Saving…" : label}
-      </Button>
-      {saved && !pending && !error && <span className="text-sm text-muted-foreground">Saved.</span>}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error.message}
-        </p>
-      )}
+    <div className="flex flex-col gap-2 pt-1">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : label}
+        </Button>
+        {saved && !pending && !error && (
+          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <CheckIcon className="size-4 text-success" aria-hidden="true" />
+            Saved.
+          </span>
+        )}
+      </div>
+      {error && <FormError>{error.message}</FormError>}
     </div>
   );
 }
@@ -64,7 +83,7 @@ function Checks<T extends string>({
   onChange: (next: T[]) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-2">
+    <div className="flex flex-wrap gap-x-5 gap-y-2.5 pt-0.5">
       {options.map(([option, label]) => {
         const id = `${name}-${option}`;
         return (
@@ -169,18 +188,19 @@ export function TracksSection({ submitLabel, onSaved }: Omit<SectionProps, "prof
         A track is one kind of role you are after. Postings will be judged against the track they
         fit best, so a person can look for more than one kind of job.
       </p>
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2 empty:hidden">
         {tracks.data?.map((track) => (
-          <li key={track.id} className="flex items-start justify-between gap-2 rounded-lg border p-2 text-sm">
-            <div className="flex flex-col">
-              <span className="font-medium">{track.name}</span>
+          <li key={track.id} className={cn("flex items-start justify-between gap-3 px-3 py-2.5", INSET)}>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-medium break-words">{track.name}</span>
               {track.target_titles.length > 0 && (
-                <span className="text-muted-foreground">{track.target_titles.join(", ")}</span>
+                <span className="text-xs break-words text-muted-foreground">{track.target_titles.join(", ")}</span>
               )}
             </div>
             <Button
               variant="ghost"
               size="icon-xs"
+              className="text-muted-foreground hover:text-destructive"
               aria-label={`Remove ${track.name}`}
               onClick={() => remove.mutate(track.id)}
             >
@@ -189,29 +209,28 @@ export function TracksSection({ submitLabel, onSaved }: Omit<SectionProps, "prof
           </li>
         ))}
       </ul>
-      <form onSubmit={add} className="flex flex-col gap-3 rounded-lg border p-3">
-        <Row label="Track name" htmlFor="track-name">
-          <Input id="track-name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-        </Row>
-        <Row label="Job titles" htmlFor="track-titles" hint="Separated by commas.">
-          <Input id="track-titles" value={titles} onChange={(e) => setTitles(e.target.value)} />
-        </Row>
+      <form onSubmit={add} className="flex flex-col gap-4 rounded-lg border border-dashed p-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Row label="Track name" htmlFor="track-name">
+            <Input id="track-name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+          </Row>
+          <Row label="Job titles" htmlFor="track-titles" hint="Separated by commas.">
+            <Input id="track-titles" value={titles} onChange={(e) => setTitles(e.target.value)} />
+          </Row>
+        </div>
         <Row label="What you would bring" htmlFor="track-summary">
           <Textarea id="track-summary" rows={3} maxLength={5000} value={summary} onChange={(e) => setSummary(e.target.value)} />
         </Row>
-        {create.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {create.error.message}
-          </p>
-        )}
+        {create.isError && <FormError>{create.error.message}</FormError>}
         <div>
           <Button type="submit" variant="outline" disabled={create.isPending}>
+            <PlusIcon aria-hidden="true" />
             Add track
           </Button>
         </div>
       </form>
       {onSaved && (
-        <div>
+        <div className="pt-1">
           <Button onClick={onSaved}>{submitLabel ?? "Continue"}</Button>
         </div>
       )}
@@ -283,7 +302,7 @@ export function FiltersSection({ profile, submitLabel = "Save", onSaved }: Secti
       <Row label="Locations" htmlFor="filter-locations" hint="Cities or regions, separated by commas.">
         <Input id="filter-locations" value={locations} onChange={(e) => setLocations(e.target.value)} />
       </Row>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Row label="Lowest salary" htmlFor="filter-floor">
           <Input id="filter-floor" inputMode="decimal" value={floor} onChange={(e) => setFloor(e.target.value)} />
         </Row>
@@ -355,7 +374,7 @@ export function HomeSection({ profile, submitLabel = "Save", onSaved }: SectionP
       <Row label="Name for it" htmlFor="home-label" hint="Shown only to you, such as a nearby intersection.">
         <Input id="home-label" maxLength={100} value={label} onChange={(e) => setLabel(e.target.value)} />
       </Row>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Row label="Latitude" htmlFor="home-latitude">
           <Input id="home-latitude" inputMode="decimal" value={latitude} onChange={(e) => setLatitude(e.target.value)} />
         </Row>
@@ -365,6 +384,7 @@ export function HomeSection({ profile, submitLabel = "Save", onSaved }: SectionP
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" onClick={useMyLocation}>
+          <LocateFixedIcon aria-hidden="true" />
           Use my current location
         </Button>
         {locating && <span className="text-sm text-muted-foreground">{locating}</span>}
@@ -428,7 +448,7 @@ export function NotificationsSection({
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <Row label="Remind me">
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5 pt-0.5">
           {toggles.map(([id, label, value, set]) => (
             <div key={id} className="flex items-center gap-2">
               <Checkbox id={id} checked={value} onCheckedChange={(on) => set(on === true)} />
@@ -449,7 +469,7 @@ export function NotificationsSection({
             From
           </Label>
           <Input aria-label="Quiet from" type="time" className="w-32" disabled={!quiet} value={start} onChange={(e) => setStart(e.target.value)} />
-          <span className="text-sm">to</span>
+          <span className="text-sm text-muted-foreground">to</span>
           <Input aria-label="Quiet until" type="time" className="w-32" disabled={!quiet} value={end} onChange={(e) => setEnd(e.target.value)} />
         </div>
       </Row>

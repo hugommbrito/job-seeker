@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import type { CvDetails } from "@/api/help";
+import { FormError } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,8 +57,9 @@ export function DetailsForm({
   );
 
   return (
-    <form id={formId} onSubmit={submit} className="flex flex-col gap-3 text-sm">
-      <div className="grid gap-3 sm:grid-cols-2">
+    // Two columns where the form itself has the room: it sits in a page section and in settings.
+    <form id={formId} onSubmit={submit} className="@container flex flex-col gap-4 text-sm">
+      <div className="grid gap-4 @md:grid-cols-2">
         {field("name", "Your name")}
         {field("headline", "Headline", "Data analyst")}
         {field("location", "City", "Toronto, ON")}
@@ -75,13 +77,9 @@ export function DetailsForm({
           onChange={(event) => setDraft({ ...draft, summary: event.target.value })}
         />
       </div>
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error.message}
-        </p>
-      )}
+      {error && <FormError>{error.message}</FormError>}
       <div>
-        <Button type="submit" size="sm" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {submitLabel}
         </Button>
       </div>

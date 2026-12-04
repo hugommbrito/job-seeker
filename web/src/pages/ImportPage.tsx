@@ -1,8 +1,11 @@
+import { FileTextIcon, LockIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { type ImportKind, useCreateImport, useImports } from "@/api/experience";
 import { useCanWrite } from "@/auth/user";
+import { Page, PageHeader, Section } from "@/components/layout/Page";
+import { EmptyState, FormError } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,19 +39,17 @@ export function ImportPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="font-heading text-lg font-semibold">Read a document</h1>
-        <Link to="/experience" className="text-sm underline underline-offset-4">
-          Back to experience
-        </Link>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        Give a CV or an export of your professional profile, and its roles and bullets are
-        proposed for your experience. Nothing is saved until you have looked at each one.
-      </p>
+    <Page width="narrow">
+      <PageHeader
+        title="Read a document"
+        back={{ to: "/experience", label: "Back to experience" }}
+        description="Give a CV or an export of your professional profile, and its roles and bullets are proposed for your experience. Nothing is saved until you have looked at each one."
+      />
       {canWrite ? (
-        <form onSubmit={submit} className="flex flex-col gap-4 rounded-lg border p-4">
+        <form
+          onSubmit={submit}
+          className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs sm:p-6"
+        >
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="import-kind">What it is</Label>
             <NativeSelect
@@ -70,6 +71,7 @@ export function ImportPage() {
               id="import-file"
               type="file"
               accept=".pdf,.txt,.md"
+              className="h-auto py-1.5 file:mr-3 file:rounded-md file:bg-muted file:px-2.5 file:py-0.5 file:text-foreground dark:file:bg-foreground/10"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
           </div>
@@ -78,43 +80,49 @@ export function ImportPage() {
             <Textarea
               id="import-text"
               rows={8}
+              className="min-h-40"
               disabled={file !== null}
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
           </div>
-          {create.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {create.error.message}
-            </p>
-          )}
-          <div>
+          {create.isError && <FormError>{create.error.message}</FormError>}
+          <div className="pt-1">
             <Button type="submit" disabled={create.isPending || (!file && !text.trim())}>
               {create.isPending ? "Sending…" : "Read it"}
             </Button>
           </div>
         </form>
       ) : (
-        <p className="text-sm text-muted-foreground">Reading documents is not part of the demo.</p>
+        <EmptyState icon={LockIcon} title="Reading documents is not part of the demo." />
       )}
       {(imports.data?.length ?? 0) > 0 && (
-        <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium">Earlier documents</h2>
-          <ul className="flex flex-col gap-2 text-sm">
+        <Section title="Earlier documents">
+          <ul className="-my-1 flex flex-col divide-y">
             {imports.data?.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-2 rounded-lg border p-2">
-                <Link to={`/experience/import/${item.id}`} className="underline underline-offset-4">
-                  {item.filename || "Pasted text"}
-                </Link>
-                <span className="text-muted-foreground">
+              <li
+                key={item.id}
+                className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <FileTextIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <Link
+                    to={`/experience/import/${item.id}`}
+                    title={item.filename || undefined}
+                    className="link truncate"
+                  >
+                    {item.filename || "Pasted text"}
+                  </Link>
+                </span>
+                <span className="pl-6 text-xs text-muted-foreground sm:pl-0 sm:text-right">
                   {IMPORT_KIND_LABELS[item.kind]} · {STATUS_LABELS[item.status]} ·{" "}
                   {formatInstant(item.created_at)}
                 </span>
               </li>
             ))}
           </ul>
-        </div>
+        </Section>
       )}
-    </div>
+    </Page>
   );
 }

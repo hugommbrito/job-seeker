@@ -1,6 +1,6 @@
-import { ArrowLeftIcon, ExternalLinkIcon, Trash2Icon } from "lucide-react";
+import { ChevronDownIcon, ExternalLinkIcon, FileTextIcon, ScaleIcon, Trash2Icon } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 
 import {
   type ApplicationDetail,
@@ -21,8 +21,9 @@ import { DocumentsSection } from "@/components/applications/DocumentsSection";
 import { MoveMenu } from "@/components/applications/MoveMenu";
 import { StatusBadge } from "@/components/applications/StatusBadge";
 import { useCanWrite } from "@/auth/user";
+import { BackLink, Page, PageHeader, Section } from "@/components/layout/Page";
+import { ErrorAlert, FormError, PageLoading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -38,8 +39,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { daysUntil, formatDay, todayIso } from "@/lib/dates";
 import { type ApplicationDraft, EMPTY_DRAFT } from "@/lib/draft";
 import { isOutcome, isStage, OUTCOME_LABELS, STAGE_LABELS } from "@/lib/stages";
+import { type Tone, TONE_DOTS } from "@/lib/tones";
+import { cn } from "@/lib/utils";
 
 const WAITING_ON_EMPLOYER = new Set(["applied", "recruiter", "interviews"]);
+
+/** The dot each kind of event gets on the timeline; its words say the same. */
+const EVENT_TONES: Record<TimelineEvent["kind"], Tone> = {
+  created: "neutral",
+  stage_changed: "brand",
+  closed: "neutral",
+  reopened: "brand",
+  interview: "info",
+  note: "neutral",
+};
 
 function describe(event: TimelineEvent): string {
   const payload = event.payload as Record<string, string | undefined>;
@@ -67,22 +80,38 @@ function DecisionClock({ application }: { application: ApplicationDetail }) {
   if (!application.last_interview_at || !application.decision_due_at) return null;
   const waiting = application.outcome === null && WAITING_ON_EMPLOYER.has(application.stage);
   const days = daysUntil(application.decision_due_at);
+  const overdue = waiting && days < 0;
   return (
-    <div className="rounded-lg border p-3 text-sm">
-      <p>
-        Last interview on {formatDay(application.last_interview_at)}. In Ontario, an employer with
-        25 or more employees must say whether a decision has been made by{" "}
-        <strong>{formatDay(application.decision_due_at)}</strong>.
-      </p>
-      {waiting && (
-        <p className={days < 0 ? "mt-1 text-destructive" : "mt-1 text-muted-foreground"}>
-          {days < 0
-            ? `${-days} day${days === -1 ? "" : "s"} past that date.`
-            : days === 0
-              ? "That is today."
-              : `${days} day${days === 1 ? "" : "s"} left.`}
-        </p>
+    <div
+      className={cn(
+        "flex gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs",
+        overdue && "border-destructive/25 bg-destructive/5",
       )}
+    >
+      <span
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-lg bg-info/10 text-info dark:bg-info/15",
+          overdue && "bg-destructive/10 text-destructive dark:bg-destructive/15",
+        )}
+      >
+        <ScaleIcon className="size-4" aria-hidden="true" />
+      </span>
+      <div className="flex min-w-0 flex-col gap-1 leading-relaxed">
+        <p>
+          Last interview on {formatDay(application.last_interview_at)}. In Ontario, an employer with
+          25 or more employees must say whether a decision has been made by{" "}
+          <strong className="font-semibold">{formatDay(application.decision_due_at)}</strong>.
+        </p>
+        {waiting && (
+          <p className={days < 0 ? "font-medium text-destructive" : "text-muted-foreground"}>
+            {days < 0
+              ? `${-days} day${days === -1 ? "" : "s"} past that date.`
+              : days === 0
+                ? "That is today."
+                : `${days} day${days === 1 ? "" : "s"} left.`}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -129,22 +158,20 @@ function Details({ application }: { application: ApplicationDetail }) {
 
   if (draft) {
     return (
-      <form onSubmit={save} className="flex flex-col gap-4">
-        <ApplicationFields value={draft} onChange={setDraft} pastFields={false} stageField={false} />
-        {update.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {update.error.message}
-          </p>
-        )}
-        <div className="flex gap-2">
-          <Button type="submit" disabled={update.isPending}>
-            {update.isPending ? "Saving…" : "Save"}
-          </Button>
-          <Button type="button" variant="outline" onClick={() => setDraft(null)}>
-            Cancel
-          </Button>
-        </div>
-      </form>
+      <Section title="Details">
+        <form onSubmit={save} className="flex flex-col gap-4">
+          <ApplicationFields value={draft} onChange={setDraft} pastFields={false} stageField={false} />
+          {update.isError && <FormError>{update.error.message}</FormError>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={update.isPending}>
+              {update.isPending ? "Saving…" : "Save"}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setDraft(null)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </Section>
     );
   }
 
@@ -159,38 +186,47 @@ function Details({ application }: { application: ApplicationDetail }) {
         : "",
     ],
   ];
+  const shown = rows.filter(([, value]) => value);
 
   return (
-    <div className="flex flex-col gap-3 text-sm">
-      {application.posting_url && (
-        <a
-          href={application.posting_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 break-all underline underline-offset-4"
-        >
-          Posting <ExternalLinkIcon className="size-3.5" />
-        </a>
-      )}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-        {rows
-          .filter(([, value]) => value)
-          .map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-      </dl>
-      {application.notes && <p className="whitespace-pre-wrap">{application.notes}</p>}
-      {canWrite && (
-        <div>
+    <Section
+      title="Details"
+      actions={
+        canWrite && (
           <Button variant="outline" size="sm" onClick={() => setDraft(toDraft(application))}>
             Edit details
           </Button>
-        </div>
-      )}
-    </div>
+        )
+      }
+    >
+      <div className="flex flex-col gap-4 text-sm">
+        {shown.length > 0 && (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+            {shown.map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="min-w-0 break-words">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {application.posting_url && (
+          <a
+            href={application.posting_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="link inline-flex w-fit items-center gap-1 break-all"
+          >
+            Posting <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+          </a>
+        )}
+        {application.notes && (
+          <p className="rounded-lg bg-muted/60 px-3 py-2.5 leading-relaxed break-words whitespace-pre-wrap dark:bg-muted/40">
+            {application.notes}
+          </p>
+        )}
+      </div>
+    </Section>
   );
 }
 
@@ -214,14 +250,18 @@ function AddToTimeline({ applicationId }: { applicationId: number }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 rounded-lg border p-3">
-      <div className="flex flex-wrap gap-2">
-        <div className="flex flex-col gap-1">
+    <form
+      onSubmit={submit}
+      className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 dark:bg-muted/20"
+    >
+      <div className="grid grid-cols-2 gap-3 sm:flex">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor="event-kind" className="text-xs">
             Add
           </Label>
           <NativeSelect
             id="event-kind"
+            className="w-full bg-card sm:w-36"
             value={kind}
             onChange={(event) => setKind(event.target.value === "interview" ? "interview" : "note")}
           >
@@ -229,7 +269,7 @@ function AddToTimeline({ applicationId }: { applicationId: number }) {
             <NativeSelectOption value="interview">Interview</NativeSelectOption>
           </NativeSelect>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor="event-day" className="text-xs">
             Date
           </Label>
@@ -237,6 +277,7 @@ function AddToTimeline({ applicationId }: { applicationId: number }) {
             id="event-day"
             type="date"
             required
+            className="bg-card sm:w-44"
             value={day}
             onChange={(event) => setDay(event.target.value)}
           />
@@ -249,15 +290,12 @@ function AddToTimeline({ applicationId }: { applicationId: number }) {
         id="event-text"
         rows={2}
         maxLength={5000}
+        className="bg-card"
         placeholder={kind === "interview" ? "Who, what kind of interview…" : "What happened"}
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
-      {add.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {add.error.message}
-        </p>
-      )}
+      {add.isError && <FormError>{add.error.message}</FormError>}
       <div>
         <Button type="submit" size="sm" disabled={add.isPending}>
           Add to timeline
@@ -271,18 +309,33 @@ function Timeline({ application }: { application: ApplicationDetail }) {
   const canWrite = useCanWrite();
   const remove = useDeleteEvent(application.id);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-5">
       {canWrite && <AddToTimeline applicationId={application.id} />}
-      <ol className="flex flex-col gap-3 border-l pl-4">
+      <ol className="flex flex-col">
         {application.events.map((event) => (
-          <li key={event.id} className="flex flex-col gap-0.5 text-sm">
-            <span className="flex items-center gap-2">
+          <li key={event.id} className="group/event relative flex flex-col gap-1 pb-5 pl-6 text-sm last:pb-0">
+            {/* The line runs from this dot to the next one; the last event has none below it. */}
+            <span
+              aria-hidden="true"
+              className="absolute top-2.5 -bottom-2.5 left-[4.5px] w-px bg-border group-last/event:hidden"
+            />
+            <span
+              aria-hidden="true"
+              className={cn(
+                "absolute top-[5px] left-0 size-2.5 rounded-full ring-4 ring-card",
+                TONE_DOTS[EVENT_TONES[event.kind]],
+              )}
+            />
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
               <span className="font-medium">{describe(event)}</span>
-              <span className="text-muted-foreground">{formatDay(event.occurred_on)}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {formatDay(event.occurred_on)}
+              </span>
               {canWrite && event.editable && (
                 <Button
                   variant="ghost"
                   size="icon-xs"
+                  className="-my-1 ml-auto text-muted-foreground hover:text-destructive"
                   aria-label={`Delete this ${event.kind}`}
                   onClick={() => remove.mutate(event.id)}
                 >
@@ -290,7 +343,11 @@ function Timeline({ application }: { application: ApplicationDetail }) {
                 </Button>
               )}
             </span>
-            {event.text && <p className="whitespace-pre-wrap">{event.text}</p>}
+            {event.text && (
+              <p className="leading-relaxed break-words whitespace-pre-wrap text-foreground/80">
+                {event.text}
+              </p>
+            )}
           </li>
         ))}
       </ol>
@@ -303,10 +360,17 @@ function PostingSnapshot({ application }: { application: ApplicationDetail }) {
   const description = typeof snapshot.description === "string" ? snapshot.description : "";
   if (!description) return null;
   return (
-    <details className="rounded-lg border p-3 text-sm">
-      <summary className="cursor-pointer font-medium">The posting, as it was saved</summary>
+    <details className="group/posting rounded-xl border bg-card text-sm shadow-xs">
+      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-xl px-4 py-3.5 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <FileTextIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        The posting, as it was saved
+        <ChevronDownIcon
+          className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-open/posting:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
       {/* Posting text is untrusted: it is rendered as text, never as markup. */}
-      <p className="mt-2 whitespace-pre-wrap">{description}</p>
+      <p className="border-t px-4 py-4 leading-relaxed break-words whitespace-pre-wrap">{description}</p>
     </details>
   );
 }
@@ -317,8 +381,13 @@ function DeleteButton({ application }: { application: ApplicationDetail }) {
   const [confirming, setConfirming] = useState(false);
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
-        <Trash2Icon /> Delete
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        onClick={() => setConfirming(true)}
+      >
+        <Trash2Icon aria-hidden="true" /> Delete
       </Button>
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
@@ -356,108 +425,63 @@ export function ApplicationPage() {
   const canWrite = useCanWrite();
 
   if (application.isPending) {
-    return <p className="p-4 text-sm text-muted-foreground">Loading…</p>;
+    return <PageLoading />;
   }
   if (application.isError) {
     return (
-      <div className="flex flex-col gap-2 p-4">
-        <p role="alert" className="text-sm">
-          {application.error.message}
-        </p>
-        <Link to="/board" className="text-sm underline">
-          Back to the board
-        </Link>
-      </div>
+      <Page width="narrow">
+        <ErrorAlert>{application.error.message}</ErrorAlert>
+        <BackLink to="/board">Back to the board</BackLink>
+      </Page>
     );
   }
 
   const data = application.data;
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-      <Link to="/board" className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-        <ArrowLeftIcon className="size-4" /> Board
-      </Link>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="font-heading text-xl font-semibold break-words">{data.company_name}</h1>
-          <p className="text-muted-foreground break-words">{data.role_title}</p>
-          <StatusBadge stage={data.stage} outcome={data.outcome} />
-        </div>
-        {canWrite && (
-          <div className="flex items-center gap-1">
-            <MoveMenu application={data} />
-            <DeleteButton application={data} />
-          </div>
-        )}
-      </div>
-      <DecisionClock application={data} />
-      <Card>
-        <CardHeader>
-          <CardTitle>Details</CardTitle>
-        </CardHeader>
-        <CardContent>
+    // Narrow for reading; from the widest screens up, a side column for the people and files.
+    <Page width="narrow" className="xl:max-w-6xl">
+      <PageHeader
+        back={{ to: "/board", label: "Board" }}
+        title={data.company_name}
+        description={<p className="break-words">{data.role_title}</p>}
+        meta={<StatusBadge stage={data.stage} outcome={data.outcome} />}
+        actions={
+          canWrite && (
+            <>
+              <MoveMenu application={data} variant="outline" />
+              <DeleteButton application={data} />
+            </>
+          )
+        }
+      />
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <DecisionClock application={data} />
           <Details application={data} />
-        </CardContent>
-      </Card>
-      <PostingSnapshot application={data} />
-      <Card>
-        <CardHeader>
-          <CardTitle>The posting against your bank</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <AnalysisSection application={data} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Tailored CV</CardTitle>
-        </CardHeader>
-        <CardContent>
+          <PostingSnapshot application={data} />
+          <Section title="The posting against your bank">
+            <AnalysisSection application={data} />
+          </Section>
           <CvSection application={data} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Cover letter</CardTitle>
-        </CardHeader>
-        <CardContent>
           <LetterSection application={data} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Screening answers</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <AnswersCard language={String((data.posting_snapshot as Record<string, unknown>).language ?? "en").slice(0, 2)} />
-        </CardContent>
-      </Card>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Contacts</CardTitle>
-          </CardHeader>
-          <CardContent>
+          <Section title="Screening answers">
+            <AnswersCard
+              language={String((data.posting_snapshot as Record<string, unknown>).language ?? "en").slice(0, 2)}
+            />
+          </Section>
+          <Section title="Timeline">
+            <Timeline application={data} />
+          </Section>
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <Section title="Contacts">
             <ContactsSection application={data} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Documents sent</CardTitle>
-          </CardHeader>
-          <CardContent>
+          </Section>
+          <Section title="Documents sent">
             <DocumentsSection application={data} />
-          </CardContent>
-        </Card>
+          </Section>
+        </div>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Timeline</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Timeline application={data} />
-        </CardContent>
-      </Card>
-    </div>
+    </Page>
   );
 }

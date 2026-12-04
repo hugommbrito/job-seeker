@@ -1,5 +1,5 @@
+import { CheckIcon, ListChecksIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router";
 
 import {
   type LabelVerdict,
@@ -9,7 +9,9 @@ import {
   useRemoveLabel,
 } from "@/api/labels";
 import { useCanWrite } from "@/auth/user";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/common/Tag";
+import { Page, PageHeader } from "@/components/layout/Page";
+import { EmptyState, ErrorAlert, FormError, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,13 +55,13 @@ function Item({ item }: { item: SampleItem }) {
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border p-3 text-sm">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 className="font-medium">
+    <li className="flex flex-col gap-4 rounded-xl border bg-card p-4 text-sm shadow-xs sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="text-[0.9375rem] leading-snug font-medium break-words">
             {address ? (
               <a
-                className="underline-offset-2 hover:underline"
+                className="rounded-sm underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                 href={address}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -70,41 +72,59 @@ function Item({ item }: { item: SampleItem }) {
               item.posting.title
             )}
           </h2>
-          <span className="text-muted-foreground">{whereText(item.posting)}</span>
+          <span className="break-words text-muted-foreground">{whereText(item.posting)}</span>
         </div>
-        {item.label && <Badge variant="secondary">Labelled</Badge>}
+        {item.label && (
+          <Tag tone="success" className="shrink-0">
+            <CheckIcon aria-hidden="true" />
+            Labelled
+          </Tag>
+        )}
       </div>
       {/* Text from outside: shown as text, with its line breaks. */}
-      <p className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/40 p-2 text-muted-foreground">
+      <p className="max-h-72 overflow-y-auto rounded-lg border bg-muted/40 p-3 leading-relaxed break-words whitespace-pre-wrap text-muted-foreground dark:bg-muted/25">
         {item.description_text}
       </p>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <fieldset disabled={!canWrite} className="flex flex-col gap-1.5">
-          <legend className="pb-1 font-medium">How good a fit is it for you?</legend>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
+      <form onSubmit={submit} className="flex flex-col gap-5">
+        <fieldset disabled={!canWrite} className="flex min-w-0 flex-col">
+          <legend className="pb-2.5 font-medium">How good a fit is it for you?</legend>
+          <div className="flex flex-wrap gap-2">
             {FIT_LABELS.map((label, index) => (
-              <label key={label} className="flex items-center gap-1.5">
+              <label
+                key={label}
+                className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-1.5 transition-colors hover:bg-muted has-checked:border-primary/40 has-checked:bg-accent has-checked:text-accent-foreground has-disabled:cursor-default has-disabled:opacity-60 has-disabled:hover:bg-background dark:bg-input/30 dark:has-checked:bg-accent"
+              >
                 <input
                   type="radio"
+                  className="accent-primary"
                   name={name}
                   checked={fit === index + 1}
                   onChange={() => setFit(index + 1)}
                 />
-                {index + 1} · {label}
+                <span>
+                  <span className="font-medium tabular-nums">{index + 1}</span> · {label}
+                </span>
               </label>
             ))}
           </div>
         </fieldset>
         {item.must_haves.length > 0 && (
-          <fieldset disabled={!canWrite} className="flex flex-col gap-2">
-            <legend className="pb-1 font-medium">Do you meet what it requires?</legend>
+          <fieldset disabled={!canWrite} className="flex min-w-0 flex-col gap-3">
+            <legend className="pb-2.5 font-medium">Do you meet what it requires?</legend>
             {item.must_haves.map((requirement) => (
-              <div key={requirement.id} className="grid items-center gap-1 sm:grid-cols-[1fr_10rem]">
-                <Label htmlFor={`must-${item.id}-${requirement.id}`} className="font-normal">
+              <div
+                key={requirement.id}
+                className="grid items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_10rem] sm:gap-4"
+              >
+                <Label
+                  htmlFor={`must-${item.id}-${requirement.id}`}
+                  className="leading-snug font-normal break-words"
+                >
                   {requirement.quote}
                 </Label>
                 <NativeSelect
                   id={`must-${item.id}-${requirement.id}`}
+                  className="w-full"
                   value={verdicts[requirement.id] ?? ""}
                   onChange={(event) =>
                     setVerdicts({
@@ -133,15 +153,10 @@ function Item({ item }: { item: SampleItem }) {
                 onChange={(event) => setNote(event.target.value)}
               />
             </div>
-            {error && (
-              <p role="alert" className="text-destructive">
-                {error.message}
-              </p>
-            )}
-            <div className="flex gap-2">
+            {error && <FormError>{error.message}</FormError>}
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="submit"
-                size="sm"
                 aria-label={`Save the label for ${item.posting.title}`}
                 disabled={fit === null || give.isPending}
               >
@@ -150,8 +165,8 @@ function Item({ item }: { item: SampleItem }) {
               {item.label && (
                 <Button
                   type="button"
-                  size="sm"
-                  variant="ghost"
+                  variant="destructive"
+                  className="ml-auto"
                   aria-label={`Remove the label for ${item.posting.title}`}
                   disabled={remove.isPending}
                   onClick={() => remove.mutate(item.id)}
@@ -172,43 +187,40 @@ export function LabelsPage() {
   const labelled = sample.data ? Object.values(sample.data.labelled).reduce((a, b) => a + b, 0) : 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-      <h1 className="font-heading text-lg font-semibold">Label a sample</h1>
-      <p className="text-sm text-muted-foreground">
-        Say what you think of each posting. Your answers are what the ranking is measured
-        against, so the page does not show what the ranking made of any of them. The sample
-        mixes postings that were ranked, postings still waiting and postings your filters ruled
-        out. <Link className="underline" to="/feed">Back to the feed</Link>
-      </p>
-      {sample.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {sample.error.message}
-        </p>
-      )}
-      {sample.data && (
-        <p role="status" className="text-sm">
-          {labelled} labelled.{" "}
-          <span className="text-muted-foreground">
-            {Object.entries(sample.data.labelled)
-              .map(
-                ([place, count]) =>
-                  `${PLACE_LABELS[place] ?? place} ${count} of ${sample.data.per_stratum}`,
-              )
-              .join(" · ")}
-          </span>
-        </p>
-      )}
+    <Page width="narrow">
+      <PageHeader
+        title="Label a sample"
+        back={{ to: "/feed", label: "Back to the feed" }}
+        description="Say what you think of each posting. Your answers are what the ranking is measured against, so the page does not show what the ranking made of any of them. The sample mixes postings that were ranked, postings still waiting and postings your filters ruled out."
+        meta={
+          sample.data && (
+            <p role="status" className="text-sm font-medium tabular-nums">
+              {labelled} labelled.{" "}
+              <span className="font-normal text-muted-foreground">
+                {Object.entries(sample.data.labelled)
+                  .map(
+                    ([place, count]) =>
+                      `${PLACE_LABELS[place] ?? place} ${count} of ${sample.data.per_stratum}`,
+                  )
+                  .join(" · ")}
+              </span>
+            </p>
+          )
+        }
+      />
+      {sample.isPending && <Loading />}
+      {sample.isError && <ErrorAlert>{sample.error.message}</ErrorAlert>}
       {sample.isSuccess && sample.data.items.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          There is nothing to label yet. Postings appear here once some have been ranked.
-        </p>
+        <EmptyState icon={ListChecksIcon} title="There is nothing to label yet.">
+          Postings appear here once some have been ranked.
+        </EmptyState>
       )}
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-4 empty:hidden">
         {sample.data?.items.map((item) => (
           // Keyed by the label's last change too, so that a saved answer is what the form shows.
           <Item key={`${item.id}-${item.label?.updated_at ?? "new"}`} item={item} />
         ))}
       </ul>
-    </div>
+    </Page>
   );
 }

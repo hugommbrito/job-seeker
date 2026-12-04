@@ -1,3 +1,4 @@
+import { PencilIcon, PlusIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import {
@@ -9,12 +10,15 @@ import {
   useChangeAnswer,
   useDeleteAnswer,
 } from "@/api/help";
+import { ErrorAlert, FormError } from "@/components/layout/States";
+import { INSET } from "@/components/settings/Sections";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { ANSWER_KINDS } from "@/lib/cv";
+import { cn } from "@/lib/utils";
 
 const BLANK: AnswerInput = { kind: "salary", question: "", text: "", language: "en" };
 
@@ -41,12 +45,13 @@ function AnswerForm({
     onSubmit(draft);
   }
   return (
-    <form id={formId} onSubmit={submit} className="flex flex-col gap-2 rounded-lg border p-3">
-      <div className="grid gap-2 sm:grid-cols-3">
+    <form id={formId} onSubmit={submit} className={cn("flex flex-col gap-4 p-4", INSET)}>
+      <div className="grid gap-4 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${formId}-kind`}>Question</Label>
           <NativeSelect
             id={`${formId}-kind`}
+            className="w-full"
             value={draft.kind}
             onChange={(event) => setDraft({ ...draft, kind: event.target.value as AnswerKind })}
           >
@@ -61,6 +66,7 @@ function AnswerForm({
           <Label htmlFor={`${formId}-language`}>Language</Label>
           <NativeSelect
             id={`${formId}-language`}
+            className="w-full"
             value={draft.language}
             onChange={(event) => setDraft({ ...draft, language: event.target.value as "en" | "fr" })}
           >
@@ -86,17 +92,13 @@ function AnswerForm({
           onChange={(event) => setDraft({ ...draft, text: event.target.value })}
         />
       </div>
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error.message}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={pending || !draft.text.trim()}>
+      {error && <FormError>{error.message}</FormError>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={pending || !draft.text.trim()}>
           {submitLabel}
         </Button>
         {onCancel && (
-          <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
         )}
@@ -125,20 +127,27 @@ function AnswerRow({ answer }: { answer: Answer }) {
     );
   }
   return (
-    <li className="flex items-start justify-between gap-2">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="font-medium">
+    <li className={cn("flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3", INSET)}>
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="font-medium break-words">
           {ANSWER_KINDS[answer.kind]}
           {answer.question && <span className="font-normal text-muted-foreground"> · {answer.question}</span>}
           <span className="font-normal text-muted-foreground"> · {answer.language === "fr" ? "French" : "English"}</span>
         </p>
-        <p className="whitespace-pre-wrap">{answer.text}</p>
+        <p className="whitespace-pre-wrap break-words">{answer.text}</p>
       </div>
-      <div className="flex shrink-0 gap-1">
-        <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+      <div className="-ml-2 flex shrink-0 gap-1 sm:ml-0">
+        <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => setEditing(true)}>
+          <PencilIcon aria-hidden="true" />
           Edit
         </Button>
-        <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(answer.id)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-muted-foreground hover:text-destructive"
+          disabled={remove.isPending}
+          onClick={() => remove.mutate(answer.id)}
+        >
           Remove
         </Button>
       </div>
@@ -152,17 +161,13 @@ export function AnswersSection() {
   const [adding, setAdding] = useState(false);
 
   return (
-    <div className="flex flex-col gap-3 text-sm">
+    <div className="flex flex-col gap-4 text-sm">
       <p className="text-muted-foreground">
         Your replies to what application forms ask, in your words, ready to copy from each
         application: salary expectation, why the company, availability, work authorisation.
       </p>
-      {answers.isError && (
-        <p role="alert" className="text-destructive">
-          {answers.error.message}
-        </p>
-      )}
-      <ul className="flex flex-col gap-3">
+      {answers.isError && <ErrorAlert>{answers.error.message}</ErrorAlert>}
+      <ul className="flex flex-col gap-2 empty:hidden">
         {answers.data?.map((answer) => (
           <AnswerRow key={answer.id} answer={answer} />
         ))}
@@ -179,7 +184,8 @@ export function AnswersSection() {
         />
       ) : (
         <div>
-          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+          <Button variant="outline" onClick={() => setAdding(true)}>
+            <PlusIcon aria-hidden="true" />
             Add an answer
           </Button>
         </div>

@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 
 import { useCreateApplication } from "@/api/applications";
 import { ApplicationFields } from "@/components/applications/ApplicationFields";
+import { FormError } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,11 +42,11 @@ export function NewApplicationDialog() {
     >
       <DialogTrigger asChild>
         <Button size="sm">
-          <PlusIcon /> Add application
+          <PlusIcon aria-hidden="true" /> Add application
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
-        <form onSubmit={submit} className="flex flex-col gap-4">
+        <form onSubmit={submit} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>Add an application</DialogTitle>
             <DialogDescription>
@@ -53,11 +54,7 @@ export function NewApplicationDialog() {
             </DialogDescription>
           </DialogHeader>
           <ApplicationFields value={draft} onChange={setDraft} />
-          {create.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {create.error.message}
-            </p>
-          )}
+          {create.isError && <FormError>{create.error.message}</FormError>}
           <DialogFooter>
             <Button type="submit" disabled={create.isPending}>
               {create.isPending ? "Saving…" : "Save"}

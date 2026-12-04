@@ -6,6 +6,8 @@ import {
   useTestChannels,
   useUnsubscribeBrowser,
 } from "@/api/notifications";
+import { FormError } from "@/components/layout/States";
+import { Unavailable } from "@/components/settings/Sections";
 import { Button } from "@/components/ui/button";
 import {
   pushSupported,
@@ -42,18 +44,14 @@ export function PushSection() {
 
   if (!push) return null;
   if (!push.available) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Browser notifications are not set up on this server.
-      </p>
-    );
+    return <Unavailable>Browser notifications are not set up on this server.</Unavailable>;
   }
   if (!supported) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <Unavailable>
         This browser cannot be sent notifications by a website. On an iPhone or iPad, add the app
         to the Home Screen first and open it from there.
-      </p>
+      </Unavailable>
     );
   }
   const on = Boolean(here.data);
@@ -72,29 +70,25 @@ export function PushSection() {
       <div className="flex flex-wrap gap-2">
         {on ? (
           <>
-            <Button variant="outline" size="sm" disabled={test.isPending} onClick={() => test.mutate()}>
+            <Button variant="outline" disabled={test.isPending} onClick={() => test.mutate()}>
               Send a test
             </Button>
-            <Button variant="ghost" size="sm" disabled={turnOff.isPending} onClick={() => turnOff.mutate()}>
+            <Button variant="ghost" disabled={turnOff.isPending} onClick={() => turnOff.mutate()}>
               Turn off in this browser
             </Button>
           </>
         ) : (
-          <Button size="sm" disabled={turnOn.isPending} onClick={() => turnOn.mutate(push.public_key)}>
+          <Button disabled={turnOn.isPending} onClick={() => turnOn.mutate(push.public_key)}>
             Turn on in this browser
           </Button>
         )}
       </div>
       {test.isSuccess && (
-        <p className="text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Sent to every channel that is on, unless it is quiet time.
         </p>
       )}
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error.message}
-        </p>
-      )}
+      {error && <FormError>{error.message}</FormError>}
     </div>
   );
 }

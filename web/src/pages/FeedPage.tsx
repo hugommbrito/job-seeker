@@ -1,4 +1,21 @@
-import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  BanIcon,
+  BookmarkPlusIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CircleHelpIcon,
+  EyeIcon,
+  HourglassIcon,
+  InfoIcon,
+  ListFilterIcon,
+  type LucideIcon,
+  MapPinIcon,
+  SparklesIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 
@@ -19,9 +36,11 @@ import {
   useThumb,
 } from "@/api/feed";
 import { useCanWrite } from "@/auth/user";
-import { Badge } from "@/components/ui/badge";
+import { SegmentedTabs } from "@/components/common/SegmentedTabs";
+import { Tag } from "@/components/common/Tag";
+import { Page, PageHeader, Section } from "@/components/layout/Page";
+import { Callout, EmptyState, ErrorAlert, FormError, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatInstant } from "@/lib/dates";
@@ -36,16 +55,32 @@ import {
   whereText,
 } from "@/lib/feed";
 import { COMMUTE, COMPONENT_LABELS, LEANS } from "@/lib/ranking";
+import type { Tone } from "@/lib/tones";
+import { cn } from "@/lib/utils";
 
-const VIEWS: { view: FeedView; label: string; empty: string }[] = [
+// The empty text is split into a title and what follows it, so the empty state reads as a
+// heading with its reason; the words are the same.
+const VIEWS: { view: FeedView; label: string; empty: string; hint?: string; icon: LucideIcon }[] = [
   {
     view: "ranked",
     label: "Ranked",
-    empty: "Nothing has been judged yet. Postings are ranked a few times a day.",
+    empty: "Nothing has been judged yet.",
+    hint: "Postings are ranked a few times a day.",
+    icon: SparklesIcon,
   },
-  { view: "waiting", label: "Not judged yet", empty: "Nothing is waiting to be judged." },
-  { view: "ruled_out", label: "Ruled out", empty: "Your filters have ruled nothing out." },
+  { view: "waiting", label: "Not judged yet", empty: "Nothing is waiting to be judged.", icon: HourglassIcon },
+  { view: "ruled_out", label: "Ruled out", empty: "Your filters have ruled nothing out.", icon: ListFilterIcon },
 ];
+
+/** How a verdict reads at a glance. The word beside it carries the meaning; the colour helps. */
+const VERDICT_TONES: Record<string, Tone> = {
+  met: "success",
+  partial: "warning",
+  missing: "danger",
+  unknown: "neutral",
+};
+
+const SUBHEAD = "font-heading text-sm font-semibold";
 
 /** Where the posting was found, said the way the source's terms ask. */
 function Source({ item }: { item: FeedItem }) {
@@ -53,9 +88,30 @@ function Source({ item }: { item: FeedItem }) {
   return (
     <span>
       Found by{" "}
-      <a className="underline" href="https://www.adzuna.ca" target="_blank" rel="noopener noreferrer">
+      <a className="link" href="https://www.adzuna.ca" target="_blank" rel="noopener noreferrer">
         Adzuna
       </a>
+    </span>
+  );
+}
+
+/** The score as a chip: the number first, and a bar that shows it out of 100 at a glance. */
+function Score({ score }: { score: number }) {
+  const value = Math.round(score);
+  return (
+    <span
+      aria-label={`Score ${value} out of 100`}
+      className="flex w-14 shrink-0 flex-col items-center gap-1.5 rounded-xl bg-primary/10 px-2 pt-2 pb-2.5 ring-1 ring-primary/15 ring-inset dark:bg-primary/15"
+    >
+      <span className="font-heading text-xl leading-none font-semibold text-primary tabular-nums">
+        {value}
+      </span>
+      <span aria-hidden="true" className="h-1 w-full overflow-hidden rounded-full bg-primary/15">
+        <span
+          className="block h-full rounded-full bg-primary"
+          style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
+        />
+      </span>
     </span>
   );
 }
@@ -72,17 +128,17 @@ function Breakdown({ item }: { item: FeedItem }) {
   );
   return (
     <table className="w-full text-left">
-      <caption className="pb-1 text-left font-medium">Where the score comes from</caption>
+      <caption className={cn(SUBHEAD, "pb-2 text-left")}>Where the score comes from</caption>
       <tbody>
         {parts.map(([name, value]) => (
-          <tr key={name} className="border-t">
-            <th scope="row" className="py-1 pr-2 font-normal">
+          <tr key={name} className="border-t border-border/70">
+            <th scope="row" className="py-1.5 pr-3 font-normal">
               {COMPONENT_LABELS[name] ?? name}
             </th>
-            <td className="py-1 text-right tabular-nums text-muted-foreground">
+            <td className="py-1.5 pr-3 text-right text-muted-foreground tabular-nums">
               {value === null ? "nothing to go on" : `${Math.round(value * 100)}%`}
             </td>
-            <td className="w-20 py-1 text-right tabular-nums">
+            <td className="w-20 py-1.5 text-right font-medium tabular-nums">
               {value === null ? "—" : `${(item.breakdown[name] ?? 0).toFixed(1)} pts`}
             </td>
           </tr>
@@ -95,26 +151,28 @@ function Breakdown({ item }: { item: FeedItem }) {
 function Requirements({ item }: { item: FeedItem }) {
   if (item.requirements.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1">
-      <h3 className="font-medium">What it asks, and where you stand</h3>
-      <ul className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2.5">
+      <h3 className={SUBHEAD}>What it asks, and where you stand</h3>
+      <ul className="flex flex-col gap-2.5">
         {item.requirements.map((requirement) => (
-          <li key={requirement.id} className="flex flex-col gap-0.5">
-            <span className="flex flex-wrap items-baseline gap-x-2">
-              <Badge variant={requirement.verdict === "met" ? "default" : "secondary"}>
-                {VERDICT_LABELS[requirement.verdict] ?? requirement.verdict}
-              </Badge>
-              {/* The posting's own words: text, never markup. */}
-              <span>{requirement.quote}</span>
-              {requirement.importance === "nice" && (
-                <span className="text-xs text-muted-foreground">nice to have</span>
-              )}
-            </span>
-            {requirement.flags.map((flag) => (
-              <span key={flag} className="text-xs text-muted-foreground">
-                {FLAG_LABELS[flag] ?? flag}
+          <li key={requirement.id} className="grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-3">
+            <Tag tone={VERDICT_TONES[requirement.verdict] ?? "neutral"} className="mt-px">
+              {VERDICT_LABELS[requirement.verdict] ?? requirement.verdict}
+            </Tag>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                {/* The posting's own words: text, never markup. */}
+                <span className="break-words">{requirement.quote}</span>
+                {requirement.importance === "nice" && (
+                  <span className="text-xs text-muted-foreground">nice to have</span>
+                )}
               </span>
-            ))}
+              {requirement.flags.map((flag) => (
+                <span key={flag} className="text-xs text-muted-foreground">
+                  {FLAG_LABELS[flag] ?? flag}
+                </span>
+              ))}
+            </div>
           </li>
         ))}
       </ul>
@@ -126,40 +184,42 @@ function Requirements({ item }: { item: FeedItem }) {
 function Explanation({ item }: { item: FeedItem }) {
   const detail = useFeedItem(item.id, true);
   return (
-    <div className="mt-3 flex flex-col gap-4 border-t pt-3">
+    <div className="flex flex-col gap-5 border-t pt-4">
       {item.stage === "judged" && <Breakdown item={item} />}
       <Requirements item={item} />
       {item.risks.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h3 className="font-medium">Worth knowing</h3>
-          <ul className="list-disc pl-5">
+        <div className="flex flex-col gap-2">
+          <h3 className={SUBHEAD}>Worth knowing</h3>
+          <ul className="flex flex-col gap-1.5">
             {item.risks.map((risk) => (
-              <li key={risk}>{risk}</li>
+              <li key={risk} className="flex items-start gap-2">
+                <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                <span className="min-w-0 break-words">{risk}</span>
+              </li>
             ))}
           </ul>
         </div>
       )}
       {item.reviews.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h3 className="font-medium">What the filters could not check</h3>
-          <ul className="list-disc pl-5 text-muted-foreground">
+        <div className="flex flex-col gap-2">
+          <h3 className={SUBHEAD}>What the filters could not check</h3>
+          <ul className="flex flex-col gap-1.5 text-muted-foreground">
             {item.reviews.map((review) => (
-              <li key={`${review.field}-${review.reason}`}>{reviewText(review)}</li>
+              <li key={`${review.field}-${review.reason}`} className="flex items-start gap-2">
+                <CircleHelpIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 break-words">{reviewText(review)}</span>
+              </li>
             ))}
           </ul>
         </div>
       )}
-      <div className="flex flex-col gap-1">
-        <h3 className="font-medium">
+      <div className="flex flex-col gap-2">
+        <h3 className={SUBHEAD}>
           {item.posting.is_snippet ? "The posting's first lines" : "The posting"}
         </h3>
-        {detail.isError && (
-          <p role="alert" className="text-destructive">
-            {detail.error.message}
-          </p>
-        )}
+        {detail.isError && <FormError>{detail.error.message}</FormError>}
         {/* Text from outside: shown as text, with its line breaks. */}
-        <p className="max-h-96 overflow-y-auto whitespace-pre-wrap text-muted-foreground">
+        <p className="max-h-96 overflow-y-auto rounded-lg border bg-muted/40 p-3 leading-relaxed break-words whitespace-pre-wrap text-muted-foreground empty:hidden dark:bg-muted/25">
           {detail.data?.description_text ?? (detail.isPending ? "Loading…" : "")}
         </p>
       </div>
@@ -179,39 +239,46 @@ function Actions({ item }: { item: FeedItem }) {
     thumb.mutate({ id: item.id, feedback: item.feedback === feedback ? "" : feedback });
   }
 
+  // Its buttons join the row of the item's footer, so on a phone the toggle beside them can
+  // share their last line instead of taking one of its own.
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2">
+    <div className="contents">
       {item.application_id === null ? (
         <Button size="sm" disabled={save.isPending} onClick={() => save.mutate(item.id)}>
+          <BookmarkPlusIcon aria-hidden="true" />
           Save to board
         </Button>
       ) : (
-        <Link className="text-sm underline" to={`/applications/${item.application_id}`}>
-          On your board
-        </Link>
+        <Button asChild size="sm" variant="secondary">
+          <Link to={`/applications/${item.application_id}`}>
+            <CheckIcon aria-hidden="true" />
+            On your board
+          </Link>
+        </Button>
       )}
       <Button
-        size="sm"
+        size="icon-sm"
         variant={item.feedback === "up" ? "default" : "outline"}
         aria-label={`Good match: ${title}`}
         aria-pressed={item.feedback === "up"}
         onClick={() => give("up")}
       >
-        <ThumbsUpIcon className="size-4" />
+        <ThumbsUpIcon className="size-4" aria-hidden="true" />
       </Button>
       <Button
-        size="sm"
+        size="icon-sm"
         variant={item.feedback === "down" ? "default" : "outline"}
         aria-label={`Poor match: ${title}`}
         aria-pressed={item.feedback === "down"}
         onClick={() => give("down")}
       >
-        <ThumbsDownIcon className="size-4" />
+        <ThumbsDownIcon className="size-4" aria-hidden="true" />
       </Button>
       {company && !item.eliminated && (
         <Button
           size="sm"
           variant="ghost"
+          className="text-muted-foreground"
           aria-label={`Hide ${company}`}
           disabled={hide.isPending}
           onClick={() => hide.mutate(item.id)}
@@ -219,11 +286,7 @@ function Actions({ item }: { item: FeedItem }) {
           Hide this company
         </Button>
       )}
-      {error && (
-        <p role="alert" className="w-full text-destructive">
-          {error.message}
-        </p>
-      )}
+      {error && <FormError className="w-full">{error.message}</FormError>}
     </div>
   );
 }
@@ -238,25 +301,29 @@ function Item({ item, perDay }: { item: FeedItem; perDay?: number | null }) {
   const facts = [salaryText(posting), item.track ? `Track: ${item.track}` : "", closeness].filter(Boolean);
 
   return (
-    <li className="rounded-lg border p-3 text-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 className="font-medium">
+    <li className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="text-[0.9375rem] leading-snug font-medium break-words">
             {address ? (
               <a
-                className="underline-offset-2 hover:underline"
+                className="group/title rounded-sm underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                 href={address}
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 {posting.title}
+                <ArrowUpRightIcon
+                  className="ml-0.5 inline size-3.5 align-[-0.1em] text-muted-foreground transition-colors group-hover/title:text-primary"
+                  aria-hidden="true"
+                />
               </a>
             ) : (
               posting.title
             )}
           </h2>
-          <span className="text-muted-foreground">{whereText(posting)}</span>
-          <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+          <span className="break-words text-muted-foreground">{whereText(posting)}</span>
+          <span className="flex flex-wrap gap-x-3 gap-y-0.5 pt-0.5 text-xs text-muted-foreground tabular-nums">
             {facts.map((fact) => (
               <span key={fact}>{fact}</span>
             ))}
@@ -264,39 +331,44 @@ function Item({ item, perDay }: { item: FeedItem; perDay?: number | null }) {
             <Source item={item} />
           </span>
         </div>
-        {item.score !== null && (
-          <span
-            aria-label={`Score ${Math.round(item.score)} out of 100`}
-            className="font-heading text-2xl font-semibold tabular-nums"
-          >
-            {Math.round(item.score)}
-          </span>
-        )}
+        {item.score !== null && <Score score={item.score} />}
       </div>
 
       {item.eliminated && (
-        <ul className="mt-2 flex flex-col gap-0.5">
+        <ul className="flex flex-col gap-1.5 rounded-lg bg-muted/60 px-3 py-2.5 dark:bg-muted/40">
           {item.eliminations.map((elimination) => (
-            <li key={JSON.stringify(elimination)}>{eliminationText(elimination)}</li>
+            <li key={JSON.stringify(elimination)} className="flex items-start gap-2">
+              <BanIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="min-w-0 break-words">{eliminationText(elimination)}</span>
+            </li>
           ))}
         </ul>
       )}
       {!item.eliminated && item.stage !== "judged" && (
-        <p className="mt-2 text-muted-foreground">
-          {notEvaluatedText(item.not_evaluated, item.queue_position, perDay)}
+        <p className="flex items-start gap-2 text-muted-foreground">
+          <HourglassIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0">
+            {notEvaluatedText(item.not_evaluated, item.queue_position, perDay)}
+          </span>
         </p>
       )}
 
-      {canWrite && <Actions item={item} />}
-      <Button
-        size="sm"
-        variant="link"
-        className="mt-1 px-0"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {open ? "Hide the details" : "Why it is here"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        {canWrite && <Actions item={item} />}
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-auto text-primary hover:bg-accent hover:text-primary aria-expanded:bg-transparent aria-expanded:text-primary aria-expanded:hover:bg-accent"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? "Hide the details" : "Why it is here"}
+          <ChevronDownIcon
+            className={cn("transition-transform duration-150", open && "rotate-180")}
+            aria-hidden="true"
+          />
+        </Button>
+      </div>
       {open && <Explanation item={item} />}
     </li>
   );
@@ -309,7 +381,7 @@ function QueueSummary({ feed }: { feed: Feed }) {
       ? "Nothing is judged until your ranking settings are fixed in Settings."
       : `${feed.per_day} are judged a day (Settings → Ranking).`;
   return (
-    <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+    <Callout icon={InfoIcon}>
       <p>
         {feed.queued} in line to be judged, closest to your tracks first. {pace} Closeness compares
         what a posting is about with each of your tracks, from 0 to 1; only the order it gives
@@ -324,7 +396,7 @@ function QueueSummary({ feed }: { feed: Feed }) {
         </p>
       )}
       {feed.items.length < feed.waiting && <p>The first {feed.items.length} are listed.</p>}
-    </div>
+    </Callout>
   );
 }
 
@@ -366,25 +438,32 @@ function ReviewRow({ review }: { review: Review }) {
 
   const field = `review-${review.id}`;
   return (
-    <li className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
-      <p>
-        Where is the office of <span className="font-medium">{company || "this company"}</span>
-        {review.city && ` in ${review.city}`}?{" "}
-        <span className="text-muted-foreground">
-          {review.postings.length > 1
-            ? `${review.postings.length} postings wait on it: ${postingTitles(review)}.`
-            : `${review.posting.title}${review.detail ? ` names ${review.detail}` : ""}.`}{" "}
-          Without it the commute is not scored.
+    <li className="flex flex-col gap-4 py-5 text-sm first:pt-0 last:pb-0">
+      <div className="flex items-start gap-3">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+          <MapPinIcon className="size-4" aria-hidden="true" />
         </span>
-      </p>
-      {review.address && (
-        <p className="text-muted-foreground">
-          One of its postings gives the address; only the coordinates are missing.
-        </p>
-      )}
+        <div className="flex min-w-0 flex-col gap-1 pt-1">
+          <p className="leading-relaxed">
+            Where is the office of <span className="font-medium">{company || "this company"}</span>
+            {review.city && ` in ${review.city}`}?{" "}
+            <span className="text-muted-foreground">
+              {review.postings.length > 1
+                ? `${review.postings.length} postings wait on it: ${postingTitles(review)}.`
+                : `${review.posting.title}${review.detail ? ` names ${review.detail}` : ""}.`}{" "}
+              Without it the commute is not scored.
+            </span>
+          </p>
+          {review.address && (
+            <p className="text-muted-foreground">
+              One of its postings gives the address; only the coordinates are missing.
+            </p>
+          )}
+        </div>
+      </div>
       {canWrite && (
-        <form onSubmit={submit} className="grid gap-2 sm:grid-cols-4">
-          <div className="flex flex-col gap-1 sm:col-span-2">
+        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 sm:pl-11">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${field}-address`}>Street address</Label>
             <Input
               id={`${field}-address`}
@@ -395,7 +474,7 @@ function ReviewRow({ review }: { review: Review }) {
               onChange={(event) => setAddress(event.target.value)}
             />
           </div>
-          <div className="flex flex-col gap-1 sm:col-span-2">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${field}-city`}>City</Label>
             <Input
               id={`${field}-city`}
@@ -405,38 +484,36 @@ function ReviewRow({ review }: { review: Review }) {
               onChange={(event) => setCity(event.target.value)}
             />
           </div>
-          <div className="flex flex-col gap-1 sm:col-span-2">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${field}-latitude`}>Latitude, if you know it</Label>
             <Input
               id={`${field}-latitude`}
               inputMode="decimal"
+              className="tabular-nums"
               value={latitude}
               onChange={(event) => setLatitude(event.target.value)}
             />
           </div>
-          <div className="flex flex-col gap-1 sm:col-span-2">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${field}-longitude`}>Longitude</Label>
             <Input
               id={`${field}-longitude`}
               inputMode="decimal"
+              className="tabular-nums"
               value={longitude}
               onChange={(event) => setLongitude(event.target.value)}
             />
           </div>
-          <p className="text-xs text-muted-foreground sm:col-span-4">
+          <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-2">
             The office is added for everyone here. Without coordinates it is used once it has
             been placed on the map.{" "}
-            <a className="underline" href={lookup} target="_blank" rel="noreferrer noopener">
+            <a className="link" href={lookup} target="_blank" rel="noreferrer noopener">
               Look it up on OpenStreetMap
             </a>
             .
           </p>
-          {error && (
-            <p role="alert" className="text-destructive sm:col-span-4">
-              {error.message}
-            </p>
-          )}
-          <div className="flex gap-2 sm:col-span-4">
+          {error && <FormError className="sm:col-span-2">{error.message}</FormError>}
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
             <Button type="submit" size="sm" variant="outline" disabled={addOffice.isPending}>
               Add the office
             </Button>
@@ -444,6 +521,7 @@ function ReviewRow({ review }: { review: Review }) {
               type="button"
               size="sm"
               variant="ghost"
+              className="text-muted-foreground"
               aria-label={`Skip the office of ${company || review.posting.title}`}
               disabled={dismiss.isPending}
               onClick={() => dismiss.mutate(review.id)}
@@ -461,18 +539,13 @@ function NeedsYou() {
   const reviews = useReviews();
   if (!reviews.data || reviews.data.length === 0) return null;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Waiting for you</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul className="flex flex-col gap-2">
-          {reviews.data.map((review) => (
-            <ReviewRow key={review.id} review={review} />
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <Section title="Waiting for you">
+      <ul className="flex flex-col divide-y">
+        {reviews.data.map((review) => (
+          <ReviewRow key={review.id} review={review} />
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -482,33 +555,28 @@ function Hidden() {
   const showAgain = useShowCompanyAgain();
   if (!hidden.data || hidden.data.length === 0) return null;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Companies you hid</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul className="flex flex-col gap-2 text-sm">
-          {hidden.data.map((company) => (
-            <li key={company.id} className="flex items-center justify-between gap-2">
-              <span>{company.name}</span>
-              {canWrite && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Show ${company.name} again`}
-                  onClick={() => showAgain.mutate(company.id)}
-                >
-                  Show again
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-xs text-muted-foreground">
-          A company shown again has its postings back at once, with the scores they had.
-        </p>
-      </CardContent>
-    </Card>
+    <Section
+      title="Companies you hid"
+      description="A company shown again has its postings back at once, with the scores they had."
+    >
+      <ul className="flex flex-col divide-y text-sm">
+        {hidden.data.map((company) => (
+          <li key={company.id} className="flex min-h-11 items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0">
+            <span className="min-w-0 font-medium break-words">{company.name}</span>
+            {canWrite && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Show ${company.name} again`}
+                onClick={() => showAgain.mutate(company.id)}
+              >
+                Show again
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -519,53 +587,70 @@ export function FeedPage() {
   const current = VIEWS.find((entry) => entry.view === view) ?? VIEWS[0];
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-      <h1 className="font-heading text-lg font-semibold">Feed</h1>
-      <p className="text-sm text-muted-foreground">
-        Postings from the companies you follow and from your saved searches, ranked against your
-        experience. Every score opens into what it is made of.{" "}
-        <Link className="underline" to="/feed/labels">
-          Label a sample
-        </Link>{" "}
-        to check the ranking against your own judgement.
-      </p>
+    <Page width="narrow">
+      <PageHeader
+        title="Feed"
+        description={
+          // One paragraph: the header lays its children out as a column.
+          <p>
+            Postings from the companies you follow and from your saved searches, ranked against
+            your experience. Every score opens into what it is made of.{" "}
+            <Link className="link" to="/feed/labels">
+              Label a sample
+            </Link>{" "}
+            to check the ranking against your own judgement.
+          </p>
+        }
+      />
       {!canWrite && (
-        <p className="text-sm text-muted-foreground">
-          The demo collects no postings, so that it never shows what was gathered for real people.
-        </p>
+        <Callout icon={EyeIcon}>
+          <p>
+            The demo collects no postings, so that it never shows what was gathered for real
+            people.
+          </p>
+        </Callout>
       )}
       <NeedsYou />
-      <div role="tablist" aria-label="Which postings" className="flex flex-wrap gap-1">
-        {VIEWS.map((entry) => (
-          <Button
-            key={entry.view}
-            role="tab"
-            size="sm"
-            variant={entry.view === view ? "default" : "outline"}
-            aria-selected={entry.view === view}
-            onClick={() => setView(entry.view)}
-          >
-            {entry.label}
-            {feed.data && ` (${feed.data[entry.view]})`}
-          </Button>
-        ))}
+      {/* On a phone the three views are wider than the screen: they scroll sideways in one row
+          instead of breaking the control in two. */}
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <SegmentedTabs
+          className="max-w-none flex-nowrap"
+          label="Which postings"
+          value={view}
+          onChange={setView}
+          options={VIEWS.map((entry) => ({
+            value: entry.view,
+            // The space stays outside the count's span: the tab's name is "Ranked (3)", and a name
+            // is computed from each element's trimmed text.
+            label: feed.data ? (
+              <>
+                {`${entry.label} `}
+                <span className="font-normal text-muted-foreground tabular-nums">
+                  ({feed.data[entry.view]})
+                </span>
+              </>
+            ) : (
+              entry.label
+            ),
+          }))}
+        />
       </div>
-      {feed.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {feed.error.message}
-        </p>
-      )}
+      {feed.isPending && <Loading />}
+      {feed.isError && <ErrorAlert>{feed.error.message}</ErrorAlert>}
       {feed.isSuccess && feed.data.items.length === 0 && (
-        <p className="text-sm text-muted-foreground">{current?.empty}</p>
+        <EmptyState icon={current?.icon} title={current?.empty}>
+          {current?.hint}
+        </EmptyState>
       )}
       {/* Above the list, where what was hidden is listed: under it, nobody scrolls that far. */}
       {view === "ruled_out" && <Hidden />}
       {view === "waiting" && feed.data && feed.data.waiting > 0 && <QueueSummary feed={feed.data} />}
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-3 empty:hidden">
         {feed.data?.items.map((item) => (
           <Item key={item.id} item={item} perDay={feed.data?.per_day} />
         ))}
       </ul>
-    </div>
+    </Page>
   );
 }
