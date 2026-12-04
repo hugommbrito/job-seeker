@@ -1072,8 +1072,9 @@ font lookup, because no font cache had been built and the app user can write non
 built after that still printed it on 2026-12-04, a hundred times a run, with a cache in place:
 the server's build kept the font directories' times only to the second, fontconfig took the
 cache as stale, and it had nowhere to build another. The app user now has a cache directory of
-its own, so fontconfig builds one there once per container. Run after a deploy that changes
-the image; the second line counts the errors and must print `0`:
+its own, so fontconfig builds one there once per container: seen on the server the same day,
+`OK` and no error. Run after a deploy that changes the image; the second line counts the
+errors and must print `0`:
 
 ```sh
 docker exec $(docker ps -qf name=worker-) entrypoint manage check_cv_pdf 2>&1 | grep -v 'Fontconfig error'
