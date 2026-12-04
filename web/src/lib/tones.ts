@@ -23,11 +23,12 @@ export const TONE_DOTS: Record<Tone, string> = {
   info: "bg-info",
 };
 
-/** How far along a stage is: gathering, getting ready, waiting on the employer, or a good end. */
+/** Whose move it is: still yours (grey), with the employer (indigo), or a good end (green).
+ * Three meanings only, so no two stages are told apart by a near shade of the same blue. */
 export const STAGE_TONES: Record<Stage, Tone> = {
   discovered: "neutral",
   saved: "neutral",
-  preparing: "info",
+  preparing: "neutral",
   applied: "brand",
   recruiter: "brand",
   interviews: "brand",

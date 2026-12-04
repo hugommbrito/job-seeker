@@ -134,7 +134,7 @@ function Contents({ current, onPick }: { current: string | undefined; onPick: (i
       <div className="flex flex-col gap-5">
         {GROUPS.map((group) => (
           <div key={group.label} className="flex flex-col gap-1">
-            <span className="px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            <span className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">
               {group.label}
             </span>
             <ul className="flex flex-col gap-0.5">
@@ -179,7 +179,7 @@ export function SettingsPage() {
     return (
       <Page width="narrow">
         <PageHeader title="Settings" />
-        <EmptyState icon={LockIcon} title="Settings are not part of the demo." />
+        <EmptyState icon={LockIcon} title="Settings are not part of the demo" />
       </Page>
     );
   }
@@ -195,7 +195,7 @@ export function SettingsPage() {
               <section key={group.label} aria-labelledby={labelId} className="flex flex-col gap-4">
                 <p
                   id={labelId}
-                  className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+                  className="text-xs font-medium text-muted-foreground"
                 >
                   {group.label}
                 </p>

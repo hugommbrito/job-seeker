@@ -5,26 +5,18 @@ import type { ApplicationDetail } from "@/api/applications";
 import { type AnalysedRequirement, type Analysis, useAnalysis, useRequestAnalysis } from "@/api/help";
 import { useTracks } from "@/api/profile";
 import { useCanWrite } from "@/auth/user";
-import { Tag } from "@/components/common/Tag";
+import { Evidence } from "@/components/common/Evidence";
 import { ErrorAlert, FormError, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { VERDICT_FILLS } from "@/lib/evidence";
 import { EVIDENCE_LABELS } from "@/lib/experience";
-import type { Tone } from "@/lib/tones";
 
 const VERDICT_LABELS: Record<string, string> = {
   met: "Met",
   partial: "Partly met",
   missing: "Missing",
   unknown: "Can't tell",
-};
-
-/** How each verdict reads at a glance; its word says the same. */
-const VERDICT_TONES: Record<string, Tone> = {
-  met: "success",
-  partial: "warning",
-  missing: "danger",
-  unknown: "neutral",
 };
 
 const REASONS: Record<string, string> = {
@@ -52,9 +44,9 @@ function Requirement({ requirement }: { requirement: AnalysedRequirement }) {
   return (
     <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
       <div className="flex items-start gap-2.5">
-        <Tag tone={VERDICT_TONES[requirement.verdict] ?? "neutral"} className="mt-0.5 shrink-0">
+        <Evidence fill={VERDICT_FILLS[requirement.verdict] ?? "unknown"} className="mt-1 w-24 shrink-0">
           {VERDICT_LABELS[requirement.verdict] ?? requirement.verdict}
-        </Tag>
+        </Evidence>
         <p className="min-w-0 leading-relaxed break-words">
           {/* The posting's own words: untrusted, rendered as text. */}
           {requirement.quote}

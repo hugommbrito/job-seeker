@@ -121,7 +121,7 @@ export function WelcomePage() {
                 </span>
               )}
               <div className="flex min-w-0 flex-col gap-1">
-                <h1 className="font-heading text-xl font-semibold tracking-tight">{step.title}</h1>
+                <h1 className="font-heading text-xl font-semibold">{step.title}</h1>
                 <CardDescription>{step.description}</CardDescription>
               </div>
             </div>

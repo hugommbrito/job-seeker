@@ -21,12 +21,12 @@ const VIEWS: { status: ProposalStatus; label: string; empty: string; why?: strin
   {
     status: "pending",
     label: "Waiting for you",
-    empty: "Nothing to decide.",
+    empty: "Nothing to decide",
     why: "Replies from employers show up here once your mailbox is read.",
     icon: InboxIcon,
   },
-  { status: "approved", label: "Approved", empty: "Nothing approved yet.", icon: MailCheckIcon },
-  { status: "dismissed", label: "Dismissed", empty: "Nothing dismissed.", icon: ArchiveIcon },
+  { status: "approved", label: "Approved", empty: "Nothing approved yet", icon: MailCheckIcon },
+  { status: "dismissed", label: "Dismissed", empty: "Nothing dismissed", icon: ArchiveIcon },
 ];
 
 function Row({ proposal }: { proposal: Proposal }) {

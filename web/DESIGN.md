@@ -13,20 +13,24 @@ All of these are tokens in `src/index.css`. A component names a role (`bg-card`,
 | --- | --- |
 | `background` | The page canvas, a cool off-white (a deep ink in dark) |
 | `card` | Raised surfaces: cards, list items, table containers |
-| `primary` | The one accent, indigo: primary buttons, links, the active nav item |
+| `primary` | The one accent, indigo, read as ink: primary buttons, links, the active nav item's icon, scores and evidence marks |
 | `muted` / `muted-foreground` | Quiet fills and secondary text (about 5:1 on the canvas) |
-| `accent` | A tint of the primary for hover and selected rows |
+| `accent` | A neutral step for hover and selected rows; it carries no hue, so the indigo keeps its meaning |
 | `success`, `warning`, `info`, `destructive` | Status only, always with words beside them |
 | `sidebar*` | The navigation rail |
 
 - **Type.** Plus Jakarta Sans for headings (`font-heading`), Geist for everything else. Page
   title `text-2xl font-semibold tracking-tight`; section title `text-base font-semibold`; body
-  `text-sm`; meta `text-xs text-muted-foreground`. Numbers in columns use `tabular-nums`.
+  `text-sm`; meta `text-xs text-muted-foreground`. Numbers in columns use `tabular-nums`. Only
+  text of 24px and up is tracked tight: tightened at 16px, Plus Jakarta Sans closes its word
+  spaces up. A label over a group ("Discover", "Your search") is sentence case,
+  `text-xs font-medium text-muted-foreground`, never uppercase.
 - **Space.** A 4px grid. Pages stack sections with `gap-6`; inside a card, `gap-4`; inside a
   list item, `gap-2` or `gap-3`.
 - **Shape.** Radius `0.7rem` (`rounded-lg` on controls, `rounded-xl` on cards and list items).
 - **Elevation.** `shadow-xs` at rest on cards and list items, `shadow-md` on hover for things you
-  can drag or open, `shadow-lg` for overlays. Cards get their shadow from the theme.
+  can drag or open, `shadow-lg` for overlays. Cards get their shadow from the theme. Sticky bars
+  are solid, not frosted.
 - **Motion.** Colour and shadow transitions of about 150ms. No motion that does not show cause
   and effect. Everything stops under `prefers-reduced-motion`.
 - **Theme.** Light, dark, or the device's own (`src/lib/theme.ts`), switched from the sidebar.
@@ -38,6 +42,9 @@ All of these are tokens in `src/index.css`. A component names a role (`bg-card`,
 a top bar whose menu opens the same sidebar as a drawer. The navigation is configured in
 `components/layout/navigation.ts`, grouped as Discover, Track, You and System. A new top-level
 page is added there, once.
+
+The sign-in page shows what the app does instead of describing it: one made-up posting, ranked
+and explained with the feed's own `ScoreFigure` and `Evidence`, at a placeholder company.
 
 ## Building a page
 
@@ -65,8 +72,10 @@ page is added there, once.
 | `Callout` | `layout/States.tsx` | Where something stands, in a tinted box: `tone` (neutral, info, success, warning, danger), `busy` for work under way, `actions` at the end |
 | `EmptyState` | `layout/States.tsx` | Nothing to show: icon, title, why, and an action when there is one |
 | `Tag` | `common/Tag.tsx` | A status pill coloured by meaning (`lib/tones.ts`); `StatusBadge` for stages |
+| `Evidence` | `common/Evidence.tsx` | How much evidence stands behind a verdict or a bullet: a mark and its word |
+| `ScoreFigure` | `common/Score.tsx` | A posting's score out of 100: the figure in ink and a bar under it |
 | `SegmentedTabs` | `common/SegmentedTabs.tsx` | Views over one list; options are `tab`s named exactly by their label |
-| `AuthTag` | `mail/AuthTag.tsx` | What the mail provider found about a sender |
+| `AuthTag` | `mail/AuthTag.tsx` | What the mail provider found about a sender: quiet text on a pass, a warning tag otherwise |
 | `link` | utility in `index.css` | An inline text link (`className="link"`) |
 
 Patterns that recur:
@@ -85,8 +94,22 @@ Patterns that recur:
   with its content and ignores `rows`, so give a large one a `min-h-*`.
 - **Destructive actions** use the `destructive` button variant, sit apart from the primary
   action, and confirm in a dialog when they cannot be undone.
+- **Stages** are coloured by whose move it is: grey while it is still yours (discovered, saved,
+  preparing), indigo while it is with the employer, green at a good end. An ending has its own
+  tag beside the stage.
+- **Evidence** is the client's one signature. A requirement's verdict (met, partly, missing, not
+  known) and a bullet's evidence level (hands-on, led, supervised) are drawn with `Evidence`: a
+  full, half, open or dashed mark beside its word, from `lib/evidence.ts`. They are never tags,
+  and the mark is used for nothing else.
+- **A score opens into a sum.** The feed's breakdown lists each part with a bar, its percentage
+  and its points, and ends with the score under a rule, because the parts add up to it.
+- **Titles are not sentences.** Page, section and empty-state titles, labels and buttons end
+  without a full stop; a paragraph of more than one sentence keeps its own.
+- **Colour for the exception.** What is true of nearly every row (a sender that passes its
+  checks) is quiet text; only the exception gets a coloured tag.
 - **Icons** are lucide, `size-4` in buttons and lines, `aria-hidden="true"` when words sit
-  beside them; an icon-only button has an `aria-label`.
+  beside them; an icon-only button has an `aria-label`. No sparkles for "AI": an icon says what
+  the thing does (ranking, reading a message).
 - **Text from outside** (postings, emails) is rendered as text with `whitespace-pre-wrap`, never
   as markup (project rule 6). Long words wrap with `break-words`.
 

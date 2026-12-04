@@ -9,9 +9,9 @@ import {
   HourglassIcon,
   InfoIcon,
   ListFilterIcon,
+  ListOrderedIcon,
   type LucideIcon,
   MapPinIcon,
-  SparklesIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
   TriangleAlertIcon,
@@ -36,14 +36,16 @@ import {
   useThumb,
 } from "@/api/feed";
 import { useCanWrite } from "@/auth/user";
+import { Evidence } from "@/components/common/Evidence";
+import { ScoreFigure } from "@/components/common/Score";
 import { SegmentedTabs } from "@/components/common/SegmentedTabs";
-import { Tag } from "@/components/common/Tag";
 import { Page, PageHeader, Section } from "@/components/layout/Page";
 import { Callout, EmptyState, ErrorAlert, FormError, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatInstant } from "@/lib/dates";
+import { VERDICT_FILLS } from "@/lib/evidence";
 import {
   eliminationText,
   FLAG_LABELS,
@@ -55,7 +57,6 @@ import {
   whereText,
 } from "@/lib/feed";
 import { COMMUTE, COMPONENT_LABELS, LEANS } from "@/lib/ranking";
-import type { Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
 // The empty text is split into a title and what follows it, so the empty state reads as a
@@ -64,21 +65,13 @@ const VIEWS: { view: FeedView; label: string; empty: string; hint?: string; icon
   {
     view: "ranked",
     label: "Ranked",
-    empty: "Nothing has been judged yet.",
+    empty: "Nothing has been judged yet",
     hint: "Postings are ranked a few times a day.",
-    icon: SparklesIcon,
+    icon: ListOrderedIcon,
   },
-  { view: "waiting", label: "Not judged yet", empty: "Nothing is waiting to be judged.", icon: HourglassIcon },
-  { view: "ruled_out", label: "Ruled out", empty: "Your filters have ruled nothing out.", icon: ListFilterIcon },
+  { view: "waiting", label: "Not judged yet", empty: "Nothing is waiting to be judged", icon: HourglassIcon },
+  { view: "ruled_out", label: "Ruled out", empty: "Your filters have ruled nothing out", icon: ListFilterIcon },
 ];
-
-/** How a verdict reads at a glance. The word beside it carries the meaning; the colour helps. */
-const VERDICT_TONES: Record<string, Tone> = {
-  met: "success",
-  partial: "warning",
-  missing: "danger",
-  unknown: "neutral",
-};
 
 const SUBHEAD = "font-heading text-sm font-semibold";
 
@@ -95,28 +88,7 @@ function Source({ item }: { item: FeedItem }) {
   );
 }
 
-/** The score as a chip: the number first, and a bar that shows it out of 100 at a glance. */
-function Score({ score }: { score: number }) {
-  const value = Math.round(score);
-  return (
-    <span
-      aria-label={`Score ${value} out of 100`}
-      className="flex w-14 shrink-0 flex-col items-center gap-1.5 rounded-xl bg-primary/10 px-2 pt-2 pb-2.5 ring-1 ring-primary/15 ring-inset dark:bg-primary/15"
-    >
-      <span className="font-heading text-xl leading-none font-semibold text-primary tabular-nums">
-        {value}
-      </span>
-      <span aria-hidden="true" className="h-1 w-full overflow-hidden rounded-full bg-primary/15">
-        <span
-          className="block h-full rounded-full bg-primary"
-          style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
-        />
-      </span>
-    </span>
-  );
-}
-
-/** The points each component gave the score. They add up to it. */
+/** The points each component gave the score, laid out like a sum: they add up to it. */
 function Breakdown({ item }: { item: FeedItem }) {
   // A focus left at normal, or a commute for a remote job, is no part of the score: "nothing
   // to go on" would read as missing data.
@@ -127,24 +99,45 @@ function Breakdown({ item }: { item: FeedItem }) {
     ([a], [b]) => (item.breakdown[b] ?? -1) - (item.breakdown[a] ?? -1),
   );
   return (
-    <table className="w-full text-left">
-      <caption className={cn(SUBHEAD, "pb-2 text-left")}>Where the score comes from</caption>
-      <tbody>
-        {parts.map(([name, value]) => (
-          <tr key={name} className="border-t border-border/70">
-            <th scope="row" className="py-1.5 pr-3 font-normal">
-              {COMPONENT_LABELS[name] ?? name}
-            </th>
-            <td className="py-1.5 pr-3 text-right text-muted-foreground tabular-nums">
-              {value === null ? "nothing to go on" : `${Math.round(value * 100)}%`}
-            </td>
-            <td className="w-20 py-1.5 text-right font-medium tabular-nums">
-              {value === null ? "—" : `${(item.breakdown[name] ?? 0).toFixed(1)} pts`}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="flex flex-col">
+      <table className="w-full text-left">
+        <caption className={cn(SUBHEAD, "pb-2 text-left")}>Where the score comes from</caption>
+        <tbody>
+          {parts.map(([name, value]) => (
+            <tr key={name} className="border-t">
+              {/* The label takes the spare width, so each bar sits beside its own figures. */}
+              <th scope="row" className="w-full py-2 pr-3 font-normal">
+                {COMPONENT_LABELS[name] ?? name}
+              </th>
+              {/* How much of this part the posting earned, drawn; the figure beside it says it. */}
+              <td aria-hidden="true" className="hidden py-2 pr-3 sm:table-cell">
+                {value !== null && (
+                  <span className="block h-1 w-24 overflow-hidden rounded-full bg-muted">
+                    <span
+                      className="block h-full rounded-full bg-primary"
+                      style={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }}
+                    />
+                  </span>
+                )}
+              </td>
+              <td className="py-2 pr-3 text-right whitespace-nowrap text-muted-foreground tabular-nums">
+                {value === null ? "nothing to go on" : `${Math.round(value * 100)}%`}
+              </td>
+              <td className="w-20 py-2 text-right font-medium whitespace-nowrap tabular-nums">
+                {value === null ? "—" : `${(item.breakdown[name] ?? 0).toFixed(1)} pts`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {/* The sum, under a rule, the way a column of figures is added up on paper. */}
+      {item.score !== null && (
+        <p className="flex items-baseline justify-between border-t border-foreground/25 pt-2 font-medium">
+          <span>Score</span>
+          <span className="text-primary tabular-nums">{item.score.toFixed(1)} pts</span>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -155,10 +148,10 @@ function Requirements({ item }: { item: FeedItem }) {
       <h3 className={SUBHEAD}>What it asks, and where you stand</h3>
       <ul className="flex flex-col gap-2.5">
         {item.requirements.map((requirement) => (
-          <li key={requirement.id} className="grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-3">
-            <Tag tone={VERDICT_TONES[requirement.verdict] ?? "neutral"} className="mt-px">
+          <li key={requirement.id} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-3">
+            <Evidence fill={VERDICT_FILLS[requirement.verdict] ?? "unknown"} className="mt-0.5">
               {VERDICT_LABELS[requirement.verdict] ?? requirement.verdict}
-            </Tag>
+            </Evidence>
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="flex flex-wrap items-baseline gap-x-2">
                 {/* The posting's own words: text, never markup. */}
@@ -331,7 +324,7 @@ function Item({ item, perDay }: { item: FeedItem; perDay?: number | null }) {
             <Source item={item} />
           </span>
         </div>
-        {item.score !== null && <Score score={item.score} />}
+        {item.score !== null && <ScoreFigure score={item.score} />}
       </div>
 
       {item.eliminated && (
@@ -440,7 +433,7 @@ function ReviewRow({ review }: { review: Review }) {
   return (
     <li className="flex flex-col gap-4 py-5 text-sm first:pt-0 last:pb-0">
       <div className="flex items-start gap-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
           <MapPinIcon className="size-4" aria-hidden="true" />
         </span>
         <div className="flex min-w-0 flex-col gap-1 pt-1">

@@ -1,17 +1,64 @@
-import { InboxIcon, ListChecksIcon, SparklesIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { useDemoLogin, useLogin, useSignInOptions } from "@/auth/session";
+import { Evidence } from "@/components/common/Evidence";
+import { ScoreFigure } from "@/components/common/Score";
 import { FormError } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { Fill } from "@/lib/evidence";
+import { FLAG_LABELS } from "@/lib/feed";
 
-const POINTS = [
-  { icon: SparklesIcon, text: "Postings ranked against your own experience, with every score explained." },
-  { icon: ListChecksIcon, text: "Every application tracked, from the first save to the last reply." },
-  { icon: InboxIcon, text: "Replies read for you, and nothing changes until you approve it." },
+/** A made-up posting, judged the way the feed judges one: what it asks, and where you stand. */
+const SAMPLE: { fill: Fill; verdict: string; quote: string; nice?: boolean; flag?: string }[] = [
+  { fill: "full", verdict: "Met", quote: "SQL for reporting" },
+  {
+    fill: "half",
+    verdict: "Partly",
+    quote: "Hands-on experience building dashboards",
+    flag: FLAG_LABELS.evidence_level,
+  },
+  { fill: "open", verdict: "Missing", quote: "French is an asset", nice: true },
 ];
+
+/** What the app does, shown rather than described: one ranked posting, as the feed draws it. */
+function SamplePosting() {
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 text-sm text-card-foreground shadow-lg">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-[0.9375rem] leading-snug font-medium">Data Analyst</span>
+          <span className="text-muted-foreground">Fabrikam · Toronto, ON · Hybrid</span>
+          <span className="flex flex-wrap gap-x-3 pt-0.5 text-xs text-muted-foreground">
+            <span>CAD 80,000 to 95,000 a year</span>
+            <span>Track: Data analysis</span>
+          </span>
+        </div>
+        <ScoreFigure score={72} />
+      </div>
+      <div className="flex flex-col gap-2.5 border-t pt-4">
+        <span className="font-heading text-sm font-semibold">What it asks, and where you stand</span>
+        <ul className="flex flex-col gap-2.5">
+          {SAMPLE.map((requirement) => (
+            <li key={requirement.quote} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-3">
+              <Evidence fill={requirement.fill} className="mt-0.5">
+                {requirement.verdict}
+              </Evidence>
+              <span className="flex flex-col gap-0.5">
+                <span>
+                  {requirement.quote}
+                  {requirement.nice && <span className="ml-2 text-xs text-muted-foreground">nice to have</span>}
+                </span>
+                {requirement.flag && <span className="text-xs text-muted-foreground">{requirement.flag}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
 
 function Mark({ className }: { className?: string }) {
   return (
@@ -50,32 +97,27 @@ export function LoginPage() {
       {/* The brand side: only where there is room for it. */}
       <section
         aria-hidden="true"
-        className="relative hidden overflow-hidden bg-primary p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between"
+        className="hidden border-r bg-sidebar p-12 lg:flex lg:flex-col lg:justify-between lg:gap-12"
       >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_0%,oklch(1_0_0/0.18),transparent_55%),radial-gradient(circle_at_100%_100%,oklch(0_0_0/0.25),transparent_50%)]" />
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(oklch(1_0_0/0.06)_1px,transparent_1px),linear-gradient(90deg,oklch(1_0_0/0.06)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-        <div className="relative flex items-center gap-2.5 font-heading text-lg font-bold tracking-tight">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-primary-foreground/15 ring-1 ring-primary-foreground/25">
-            <Mark className="size-6" />
+        <div className="flex items-center gap-2.5 font-heading text-base font-semibold">
+          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+            <Mark className="size-5" />
           </span>
           job-seeker
         </div>
-        <div className="relative flex max-w-md flex-col gap-8">
-          <p className="font-heading text-3xl leading-tight font-semibold tracking-tight">
-            A calmer way to run a job search.
-          </p>
-          <ul className="flex flex-col gap-4">
-            {POINTS.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-start gap-3 text-sm leading-relaxed text-primary-foreground/85">
-                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary-foreground/12 ring-1 ring-primary-foreground/20">
-                  <Icon className="size-4" />
-                </span>
-                {text}
-              </li>
-            ))}
-          </ul>
+        <div className="flex max-w-md flex-col gap-8">
+          <div className="flex flex-col gap-3">
+            <p className="font-heading text-3xl leading-tight font-semibold tracking-tight">
+              Postings ranked against your own experience
+            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Every score opens into what it is made of. Every application is tracked from the first
+              save to the last reply, and an email changes nothing until you approve it.
+            </p>
+          </div>
+          <SamplePosting />
         </div>
-        <p className="relative text-xs text-primary-foreground/70">Self-hosted. Your data stays yours.</p>
+        <p className="text-xs text-muted-foreground">Self-hosted: your data stays yours</p>
       </section>
 
       <div className="flex items-center justify-center px-4 py-12 sm:px-8">
@@ -85,7 +127,7 @@ export function LoginPage() {
               <Mark className="size-6" />
             </span>
             <h1 className="font-heading text-2xl font-semibold tracking-tight">job-seeker</h1>
-            <p className="text-sm text-muted-foreground">Sign in to your account.</p>
+            <p className="text-sm text-muted-foreground">Sign in to your account</p>
           </div>
 
           <form className="flex flex-col gap-5" onSubmit={submit}>

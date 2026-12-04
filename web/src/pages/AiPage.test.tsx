@@ -50,7 +50,7 @@ describe("AiPage", () => {
         ),
     });
     renderPage(<AiPage />, { route: "/operations/ai", path: "/operations/ai" });
-    expect(await screen.findByText("Last 24 hours: 12 call(s), US$ 0.4000")).toBeInTheDocument();
+    expect(await screen.findByText("Last 24 hours: 12 calls, US$ 0.4000")).toBeInTheDocument();
     expect(screen.getByRole("meter", { name: "Emails read" })).toHaveAttribute("aria-valuenow", "2");
     const judge = screen.getByRole("link", { name: "Judging a posting against your experience" }).closest("li")!;
     expect(within(judge).getByText("10 answered, 1 failed")).toBeInTheDocument();

@@ -40,7 +40,7 @@ function Brand({ onNavigate }: { onNavigate?: () => void }) {
     <Link
       to="/"
       onClick={onNavigate}
-      className="flex items-center gap-2.5 rounded-lg font-heading text-[15px] font-bold tracking-tight focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="flex items-center gap-2.5 rounded-lg font-heading text-base font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <BrandMark />
       job-seeker
@@ -63,7 +63,7 @@ function Bell({ onNavigate }: { onNavigate?: () => void }) {
         )
       }
     >
-      <BellIcon className="size-[18px]" />
+      <BellIcon className="size-4" />
       {unread > 0 && (
         <span className="absolute top-0.5 right-0.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] leading-4 font-semibold text-background ring-2 ring-sidebar tabular-nums">
           {unread > 99 ? "99+" : unread}
@@ -111,7 +111,7 @@ function UserPanel() {
       <div className="flex min-w-0 items-center gap-2.5 px-1">
         <span
           aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 font-heading text-sm font-semibold text-primary uppercase dark:bg-primary/20"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted font-heading text-sm font-semibold text-muted-foreground uppercase"
         >
           {user.email.charAt(0)}
         </span>
@@ -158,7 +158,7 @@ function SidebarContent({ onNavigate, bell = true }: { onNavigate?: () => void; 
             <div key={group.label} className="flex flex-col gap-1">
               <span
                 id={id}
-                className="px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+                className="px-2.5 pb-1 text-xs font-medium text-muted-foreground"
               >
                 {group.label}
               </span>
@@ -246,7 +246,7 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phones and tablets: a bar with the menu, the brand and the bell. */}
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background px-3 lg:hidden">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon-lg" aria-label="Open the menu">

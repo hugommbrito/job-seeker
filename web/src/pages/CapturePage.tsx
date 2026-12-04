@@ -109,7 +109,7 @@ export function CapturePage() {
           </form>
         </Section>
       ) : (
-        <EmptyState icon={ClipboardPasteIcon} title="Adding postings is not part of the demo." />
+        <EmptyState icon={ClipboardPasteIcon} title="Adding postings is not part of the demo" />
       )}
       <Drafts />
     </Page>

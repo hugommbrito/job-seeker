@@ -19,6 +19,7 @@ import {
   useRenderBuild,
 } from "@/api/help";
 import { useCanWrite } from "@/auth/user";
+import { Evidence } from "@/components/common/Evidence";
 import { Tag } from "@/components/common/Tag";
 import { DetailsForm } from "@/components/cv/DetailsForm";
 import { Page, PageHeader, Section } from "@/components/layout/Page";
@@ -32,20 +33,13 @@ import {
   MODEL_OUTCOMES,
   RENDER_PROBLEMS,
 } from "@/lib/cv";
-import type { Tone } from "@/lib/tones";
+import { LEVEL_FILLS } from "@/lib/evidence";
 
 const CHOICES: { decision: LineDecision; label: string }[] = [
   { decision: "rewrite", label: "Use the rewrite" },
   { decision: "original", label: "Keep my words" },
   { decision: "drop", label: "Leave out" },
 ];
-
-/** The evidence a line inherits, from doing the work down to overseeing it; the word says it. */
-const LEVEL_TONES: Record<string, Tone> = {
-  hands_on: "success",
-  led: "info",
-  supervised: "neutral",
-};
 
 /** The source words against the proposal, word by word. Everything here is rendered as text. */
 function Diff({ line }: { line: CvLine }) {
@@ -85,9 +79,10 @@ function Line({ build, line, applicationId }: { build: CvBuild; line: CvLine; ap
   return (
     <li className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <Tag tone={LEVEL_TONES[line.evidence_level] ?? "neutral"}>
+        {/* The evidence a line inherits, from doing the work down to overseeing it. */}
+        <Evidence fill={LEVEL_FILLS[line.evidence_level] ?? "unknown"}>
           {LEVEL_LABELS[line.evidence_level] ?? line.evidence_level}
-        </Tag>
+        </Evidence>
         {line.sources.length > 1 && <span>From {line.sources.length} of your bullets</span>}
         {line.dropped && <Tag tone="warning">Left out to fit two pages</Tag>}
       </div>
@@ -253,7 +248,7 @@ export function CvBuildPage() {
       <Header build={build} applicationId={applicationId} />
       {roles.map((role) => (
         <section key={role} className="flex flex-col gap-3">
-          <h2 className="font-heading text-base font-semibold tracking-tight break-words">{role}</h2>
+          <h2 className="font-heading text-base font-semibold break-words">{role}</h2>
           <ul className="flex flex-col gap-3">
             {build.lines
               .filter((line) => line.role === role)

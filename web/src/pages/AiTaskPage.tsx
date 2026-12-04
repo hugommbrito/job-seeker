@@ -327,7 +327,7 @@ function CallsTable({ task, canConfigure }: { task: string; canConfigure: boolea
   if (calls.isSuccess && items.length === 0) {
     return (
       <div className="px-4">
-        <EmptyState icon={HistoryIcon} title="No calls yet." className="py-8" />
+        <EmptyState icon={HistoryIcon} title="No calls yet" className="py-8" />
       </div>
     );
   }

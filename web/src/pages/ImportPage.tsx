@@ -94,7 +94,7 @@ export function ImportPage() {
           </div>
         </form>
       ) : (
-        <EmptyState icon={LockIcon} title="Reading documents is not part of the demo." />
+        <EmptyState icon={LockIcon} title="Reading documents is not part of the demo" />
       )}
       {(imports.data?.length ?? 0) > 0 && (
         <Section title="Earlier documents">

@@ -4,7 +4,6 @@ import { Link } from "react-router";
 
 import {
   type Bullet,
-  type EvidenceLevel,
   type Role,
   useAddBullet,
   useDeleteBullet,
@@ -14,13 +13,14 @@ import {
 } from "@/api/experience";
 import { type Track, useTracks } from "@/api/profile";
 import { useCanWrite } from "@/auth/user";
-import { Tag } from "@/components/common/Tag";
+import { Evidence } from "@/components/common/Evidence";
 import { AuditCard } from "@/components/experience/AuditCard";
 import { BulletForm } from "@/components/experience/BulletForm";
 import { RoleDialog } from "@/components/experience/RoleDialog";
 import { Page, PageHeader, Section } from "@/components/layout/Page";
 import { EmptyState, ErrorAlert, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
+import { LEVEL_FILLS } from "@/lib/evidence";
 import {
   EVIDENCE_LABELS,
   EVIDENCE_LEVELS,
@@ -28,14 +28,6 @@ import {
   formatPeriod,
   KIND_LABELS,
 } from "@/lib/experience";
-import type { Tone } from "@/lib/tones";
-
-/** The level is a claim about the person, not a status: doing the work is the strongest one. */
-const EVIDENCE_TONES: Record<EvidenceLevel, Tone> = {
-  hands_on: "brand",
-  led: "info",
-  supervised: "neutral",
-};
 
 /** Small icon buttons beside an item: there when needed, quieter than what they act on. */
 const QUIET = "text-muted-foreground hover:text-foreground";
@@ -91,9 +83,9 @@ function BulletRow({
         <p className="leading-relaxed break-words whitespace-pre-wrap">{bullet.text}</p>
         {/* Inline, so a long line of details wraps beside the level instead of under it. */}
         <div className="text-xs leading-6 break-words text-muted-foreground">
-          <Tag tone={EVIDENCE_TONES[bullet.evidence_level]} className="mr-2 align-middle">
+          <Evidence fill={LEVEL_FILLS[bullet.evidence_level] ?? "unknown"} className="mr-3 align-middle">
             {EVIDENCE_LABELS[bullet.evidence_level]}
-          </Tag>
+          </Evidence>
           {details.length > 0 && <span>{details.join(" · ")}</span>}
         </div>
       </div>
@@ -275,7 +267,7 @@ export function ExperiencePage() {
       {roles.isPending && <Loading />}
       {roles.isError && <ErrorAlert>{roles.error.message}</ErrorAlert>}
       {roles.isSuccess && roles.data.length === 0 && (
-        <EmptyState icon={FileUserIcon} title="Nothing here yet.">
+        <EmptyState icon={FileUserIcon} title="Nothing here yet">
           Start with your current or latest role.
         </EmptyState>
       )}

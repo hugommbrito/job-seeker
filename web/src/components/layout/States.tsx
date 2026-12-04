@@ -80,7 +80,7 @@ export function EmptyState({
       )}
     >
       {Icon && (
-        <span className="flex size-11 items-center justify-center rounded-full bg-accent text-accent-foreground">
+        <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
           <Icon className="size-5" aria-hidden="true" />
         </span>
       )}

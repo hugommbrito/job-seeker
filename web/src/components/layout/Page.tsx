@@ -128,7 +128,7 @@ export function Section({
     <Card className={className}>
       <CardHeader>
         <CardTitle>
-          <h2 className="font-heading text-base font-semibold tracking-tight">{title}</h2>
+          <h2 className="font-heading text-base font-semibold">{title}</h2>
         </CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
         {actions && <CardAction>{actions}</CardAction>}

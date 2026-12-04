@@ -211,7 +211,7 @@ export function LabelsPage() {
       {sample.isPending && <Loading />}
       {sample.isError && <ErrorAlert>{sample.error.message}</ErrorAlert>}
       {sample.isSuccess && sample.data.items.length === 0 && (
-        <EmptyState icon={ListChecksIcon} title="There is nothing to label yet.">
+        <EmptyState icon={ListChecksIcon} title="There is nothing to label yet">
           Postings appear here once some have been ranked.
         </EmptyState>
       )}

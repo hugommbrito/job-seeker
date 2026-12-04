@@ -85,8 +85,8 @@ export function AiPage() {
     <Page>
       <PageHeader title="AI usage" description={DESCRIPTION} />
       <section className="flex flex-col gap-3">
-        <h2 className="font-heading text-base font-semibold tracking-tight">
-          Last 24 hours: {day.calls} call(s), {usd(day.cost_usd)}
+        <h2 className="font-heading text-base font-semibold">
+          Last 24 hours: {day.calls} {day.calls === 1 ? "call" : "calls"}, {usd(day.cost_usd)}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Tile>

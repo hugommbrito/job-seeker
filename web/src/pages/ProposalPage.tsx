@@ -3,7 +3,7 @@ import {
   CheckIcon,
   CircleCheckIcon,
   EyeOffIcon,
-  SparklesIcon,
+  ScanTextIcon,
 } from "lucide-react";
 import { Fragment, type FormEvent, type ReactNode, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -103,8 +103,8 @@ function Reading({ proposal }: { proposal: ProposalDetail }) {
     <Panel className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <p className="flex flex-wrap items-center gap-2">
-          <SparklesIcon className="size-4 text-primary" aria-hidden="true" />
-          <span className="font-heading text-base font-semibold tracking-tight">{reading.kind_label}</span>
+          <ScanTextIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+          <span className="font-heading text-base font-semibold">{reading.kind_label}</span>
           {reading.confidence && <Tag>{reading.confidence} confidence</Tag>}
         </p>
         <Quote text={reading.kind_quote} />
@@ -201,7 +201,7 @@ function Decision({ proposal }: { proposal: ProposalDetail }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-5 rounded-xl border bg-card p-4 text-sm shadow-xs">
       <fieldset className="flex min-w-0 flex-col gap-2">
-        <legend className="mb-3 font-heading text-base font-semibold tracking-tight">
+        <legend className="mb-3 font-heading text-base font-semibold">
           Which application is it about?
         </legend>
         {known.map((application) => {

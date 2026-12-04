@@ -36,7 +36,7 @@ export function NotificationsPage() {
       />
       {notifications.isPending && <Loading />}
       {notifications.isError && <ErrorAlert>{notifications.error.message}</ErrorAlert>}
-      {notifications.isSuccess && items.length === 0 && <EmptyState icon={BellIcon} title="Nothing yet." />}
+      {notifications.isSuccess && items.length === 0 && <EmptyState icon={BellIcon} title="Nothing yet" />}
       {items.length > 0 && (
         <ul className="flex flex-col gap-2">
           {items.map((item) => (

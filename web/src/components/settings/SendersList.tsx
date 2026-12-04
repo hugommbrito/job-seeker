@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 /** A small heading over a list inside a section. */
-const SUBHEAD = "text-xs font-semibold tracking-wide text-muted-foreground uppercase";
+const SUBHEAD = "text-xs font-medium text-muted-foreground";
 
 function Suggested({ sender }: { sender: MailSender }) {
   const decide = useDecideSender();

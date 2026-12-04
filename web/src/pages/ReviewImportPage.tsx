@@ -170,7 +170,7 @@ function RoleReview({
             onCheckedChange={(on) => set({ keep: on === true })}
           />
           <div className="flex min-w-0 flex-col gap-1">
-            <h2 className="font-heading text-base font-semibold tracking-tight">
+            <h2 className="font-heading text-base font-semibold">
               <Label htmlFor={`${id}-keep`} className="inline text-base leading-snug font-semibold">
                 {draft.title || "Untitled"}
                 <span className="font-normal text-muted-foreground"> · {draft.organisation}</span>
@@ -327,7 +327,7 @@ function Proposal({ record, bank }: { record: BankImport; bank: Role[] }) {
   const items = toItems(drafts);
 
   if (drafts.length === 0) {
-    return <EmptyState icon={FileSearchIcon} title="No roles were found in this document." />;
+    return <EmptyState icon={FileSearchIcon} title="No roles were found in this document" />;
   }
   return (
     <form
@@ -354,7 +354,7 @@ function Proposal({ record, bank }: { record: BankImport; bank: Role[] }) {
         />
       ))}
       {/* Kept in view while the review is long, so what is left to decide is always visible. */}
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur-md sm:bottom-4 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:rounded-xl sm:border sm:bg-card/95 sm:shadow-lg">
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t bg-background px-4 py-3 sm:bottom-4 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:rounded-xl sm:border sm:bg-card sm:shadow-lg">
         <div className="flex min-w-0 flex-col gap-1">
           {undecided > 0 && (
             <p role="status" className="text-sm">
@@ -441,7 +441,7 @@ export function ReviewImportPage() {
           // Keyed on the reading, so a new one starts the review from its own proposal.
           <Proposal key={data.id} record={data} bank={roles.data ?? []} />
         ) : (
-          <EmptyState icon={LockIcon} title="Reviewing is not part of the demo." />
+          <EmptyState icon={LockIcon} title="Reviewing is not part of the demo" />
         ))}
       {data.text && (
         <details className="group rounded-xl border bg-card text-sm shadow-xs">
