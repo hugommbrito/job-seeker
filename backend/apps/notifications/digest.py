@@ -70,7 +70,9 @@ def build(today: date, since: datetime, preferences: NotifySettings) -> Digest |
         )
         .filter(within_reach())
         .select_related("posting", "posting__company")
-        .order_by("-score", "id")[:BEST]
+        # Ties in the order the postings were found. A score's own id follows the order ranking
+        # happened to read them in, which the database does not promise.
+        .order_by("-score", "posting_id")[:BEST]
     )
     due = reminders.due(today, preferences)
     interviews = list(
