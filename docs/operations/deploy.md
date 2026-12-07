@@ -1624,7 +1624,8 @@ A call the gateway refuses is listed as "Gateway or network error", with the sta
 the gateway names it, the cause as its reason: `http_400_credit_balance_too_low` (the Anthropic
 account has no credit left), `http_400_budget_exceeded` (the worker's key spent its budget),
 `http_429_rate_limit_error`. The message itself is not kept, since it can quote the request.
-The first two fail every call until a person acts, and the call says so. Seen on 2026-12-06,
+The first two fail every call until a person acts: the call says so, and each owner is told once
+a day while it lasts, in the app and on the channels they linked. Seen on 2026-12-06,
 before the cause was kept: a cover letter's call failed with a bare `http_400`, and a call made
 by hand from the worker showed the credit was gone while the key had spent US$ 28 of US$ 60.
 Postings left unjudged by an error stay in the queue; a CV or letter asked for meanwhile has to

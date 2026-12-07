@@ -28,6 +28,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.accounts.models import Role, User
+from apps.llm import budget
 from apps.llm import gateway as gateway_module
 from apps.llm.config import Spec, daily_calls_per_user, spec_for
 from apps.llm.gateway import Gateway, GatewayRequest, GatewayResult
@@ -233,5 +234,8 @@ def run_task[OutputT: pydantic.BaseModel](
         call = _store(task, entity, digest, result, spec)
     # The task, the outcome and the reason only: never the content or the answer.
     logger.info("llm call %s: %s %s %s", call.pk, task.name, call.outcome, call.error)
+    if call.outcome == CallOutcome.ERROR:
+        # No credit left or the budget spent fails every call, for everyone, until an owner acts.
+        budget.tell_if_blocked(call.error)
     output = output_type.model_validate(call.response) if call.outcome == CallOutcome.OK else None
     return TaskResult(CallOutcome(call.outcome), output, call.pk)

@@ -6,7 +6,8 @@ for the key's own record (`GET /key/info`, answered for the key that asks) and k
 pages need: spend, budget, when it resets and which aliases the key may call. The answer also
 repeats the key: it is read for those fields and dropped, never stored or logged.
 
-Owners are told once per budget period when four fifths of it are spent.
+Owners are told once per budget period when four fifths of it are spent, and once a day while
+refused calls name a cause that stops every call (no credit left, the budget spent).
 """
 
 from __future__ import annotations
@@ -105,6 +106,48 @@ def check(transport: httpx2.BaseTransport | None = None) -> dict[str, int]:
     row.save()
     logger.info("gateway budget checked: %s", row.error or "ok")
     return {"read": int(not found["error"]), "warned": warn(row)}
+
+
+# Causes a refused call names (`gateway.status_error`) that fail every call until a person acts,
+# with what each owner is told. Nothing in the app can fix them, and without a word the work
+# just stops: the feed stops being judged, and a CV or letter comes back in the person's words.
+BLOCKING: dict[str, tuple[str, str]] = {
+    "credit_balance_too_low": (
+        "The Anthropic account has no credit left",
+        "Every model call fails until credit is bought in the Anthropic Console. Postings "
+        "waiting to be judged stay in line; a CV or letter asked for meanwhile has to be asked "
+        "for again.",
+    ),
+    "budget_exceeded": (
+        "The model gateway's budget is spent",
+        "Every model call fails until the worker key's budget resets or is raised (runbook "
+        "7.3). Postings waiting to be judged stay in line; a CV or letter asked for meanwhile "
+        "has to be asked for again.",
+    ),
+}
+
+
+def tell_if_blocked(error: str) -> int:
+    """Outside any tenant context. When a call's error is one no retry fixes, tell each owner,
+    once a day while it lasts, that every model call fails until they act."""
+    parts = error.split("_", 2)
+    cause = parts[2] if len(parts) == 3 and parts[0] == "http" else ""
+    if cause not in BLOCKING:
+        return 0
+    title, body = BLOCKING[cause]
+    day = timezone.localdate().isoformat()
+    told = 0
+    for owner_id in User.objects.filter(role=Role.OWNER).values_list("pk", flat=True):
+        with tenant_context(owner_id):
+            made = notify(
+                kind="gateway_blocked",
+                dedupe_key=f"gateway_blocked:{cause}:{day}",
+                title=title,
+                body=body,
+                link="/operations/ai",
+            )
+        told += made is not None
+    return told
 
 
 def warn(row: GatewayBudget) -> int:

@@ -33,6 +33,7 @@ from apps.llm.models import CallOutcome, LlmCall
 from apps.llm.pricing import estimate
 from apps.llm.service import ModelTask, run_task
 from apps.llm.spike import run_spike
+from apps.notifications.models import Notification
 from apps.tenancy.context import tenant_context
 from tests.fakes import FakeGateway
 
@@ -386,6 +387,39 @@ def test_no_gateway_leaves_the_work_not_evaluated(make_user, monkeypatch):
     assert result.outcome == CallOutcome.UNAVAILABLE
     with tenant_context(user.pk):
         assert LlmCall.objects.get().outcome == CallOutcome.UNAVAILABLE
+
+
+@pytest.mark.django_db
+def test_owners_are_told_once_a_day_while_no_retry_can_fix_the_calls(make_user, fake, monkeypatch):
+    owner = make_user(role=Role.OWNER)
+    member = make_user()
+    fake.answer = lambda _request: GatewayResult(
+        CallOutcome.ERROR, error="http_400_credit_balance_too_low"
+    )
+    # A member's call fails as anyone's would: the owner is the one who can buy credit.
+    assert _run(member, content="one").outcome == CallOutcome.ERROR
+    _run(member, content="two")
+    with tenant_context(owner.pk):
+        (told,) = Notification.objects.filter(kind="gateway_blocked")
+        assert told.title == "The Anthropic account has no credit left"
+        assert told.link == "/operations/ai"
+    with tenant_context(member.pk):
+        assert not Notification.objects.filter(kind="gateway_blocked").exists()
+
+    # An error the next attempt may not meet tells no one.
+    fake.answer = lambda _request: GatewayResult(
+        CallOutcome.ERROR, error="http_529_overloaded_error"
+    )
+    _run(member, content="three")
+    # While it lasts, the owner is told again the next day.
+    fake.answer = lambda _request: GatewayResult(
+        CallOutcome.ERROR, error="http_400_credit_balance_too_low"
+    )
+    tomorrow = timezone.localdate() + timedelta(days=1)
+    monkeypatch.setattr(timezone, "localdate", lambda: tomorrow)
+    _run(member, content="four")
+    with tenant_context(owner.pk):
+        assert Notification.objects.filter(kind="gateway_blocked").count() == 2
 
 
 @pytest.mark.django_db
