@@ -6,7 +6,15 @@ import { CompaniesPage } from "@/pages/CompaniesPage";
 import { GUEST, renderPage } from "@/test/render";
 import { empty, json, serve } from "@/test/server";
 
-const COMPANY = { id: 3, name: "Example Corp", site: "", tags: ["fintech"], ats_type: "greenhouse", watched: true };
+const COMPANY = {
+  id: 3,
+  name: "Example Corp",
+  site: "",
+  board_url: "https://job-boards.greenhouse.io/examplecorp",
+  tags: ["fintech"],
+  ats_type: "greenhouse",
+  watched: true,
+};
 
 function watch(overrides: Record<string, unknown> = {}) {
   return {
@@ -38,7 +46,13 @@ describe("CompaniesPage", () => {
         json(200, [
           watch(),
           watch({ id: 10, company: { ...COMPANY, id: 4, name: "Broken Inc", tags: [] }, last_read_outcome: "error", note: "" }),
-          watch({ id: 11, company: { ...COMPANY, id: 5, name: "New Ltd", tags: [] }, last_read_at: null, last_read_outcome: null, note: "" }),
+          watch({
+            id: 11,
+            company: { ...COMPANY, id: 5, name: "New Ltd", tags: [], site: "https://example.net", board_url: "" },
+            last_read_at: null,
+            last_read_outcome: null,
+            note: "",
+          }),
         ]),
       "DELETE /api/watchlist/9": () => empty(),
     });
@@ -49,6 +63,15 @@ describe("CompaniesPage", () => {
     expect(screen.getByText("A friend works there")).toBeInTheDocument();
     expect(screen.getByText(/The last reading failed/)).toBeInTheDocument();
     expect(screen.getByText("Its board has not been read yet.")).toBeInTheDocument();
+
+    // Somewhere to learn about each company: its board's page, and its site when known.
+    const careers = screen.getByRole("link", { name: "Careers page of Example Corp" });
+    expect(careers).toHaveAttribute("href", "https://job-boards.greenhouse.io/examplecorp");
+    expect(careers).toHaveAttribute("target", "_blank");
+    expect(careers).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.queryByRole("link", { name: "Website of Example Corp" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Website of New Ltd" })).toHaveAttribute("href", "https://example.net/");
+    expect(screen.queryByRole("link", { name: "Careers page of New Ltd" })).not.toBeInTheDocument();
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Stop following Example Corp" }));
     expect(requests.some((request) => request.method === "DELETE")).toBe(true);

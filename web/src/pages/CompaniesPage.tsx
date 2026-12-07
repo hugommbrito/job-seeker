@@ -1,7 +1,8 @@
-import { CheckIcon, EyeIcon, ListFilterIcon, SearchIcon } from "lucide-react";
+import { ArrowUpRightIcon, CheckIcon, EyeIcon, ListFilterIcon, SearchIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import {
+  type Company,
   type Focus,
   useAddCompany,
   useChangeWatch,
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatInstant } from "@/lib/dates";
+import { webAddress } from "@/lib/feed";
 import { splitList } from "@/lib/lists";
 import { type Tone, TONE_DOTS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
@@ -41,6 +43,34 @@ function boardTone(watch: Watch): Tone {
   if (watch.last_read_outcome === "ok") return "success";
   if (watch.last_read_outcome === "paused") return "warning";
   return "danger";
+}
+
+/** Where to learn about the company: its own site when the catalog knows it, and its board's
+ * page, which every company the app reads has. Only a plain web address becomes a link. */
+function CompanyLinks({ company }: { company: Company }) {
+  const links = [
+    { label: "Website", href: webAddress(company.site) },
+    { label: "Careers page", href: webAddress(company.board_url) },
+  ].filter((link): link is { label: string; href: string } => link.href !== null);
+  if (links.length === 0) return null;
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+      {links.map((link) => (
+        <a
+          key={link.label}
+          className="link inline-flex items-center gap-0.5"
+          href={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          // Every row has one of each, so the name tells them apart for a screen reader.
+          aria-label={`${link.label} of ${company.name}`}
+        >
+          {link.label}
+          <ArrowUpRightIcon className="size-3" aria-hidden="true" />
+        </a>
+      ))}
+    </span>
+  );
 }
 
 const FOCUS: { value: Focus; label: string }[] = [
@@ -181,7 +211,8 @@ function WatchRow({ watch }: { watch: Watch }) {
             />
             <span className="min-w-0 tabular-nums">{boardState(watch)}</span>
           </span>
-          {watch.note && <span className="break-words text-muted-foreground">{watch.note}</span>}
+          <CompanyLinks company={watch.company} />
+          {watch.note &&<span className="break-words text-muted-foreground">{watch.note}</span>}
         </div>
         {canWrite && (
           <Button

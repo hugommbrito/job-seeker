@@ -30,7 +30,7 @@ from apps.profiles.models import MAX_TAGS, TAG_PATTERN, Focus, Unfollowed, Watch
 from apps.ranking.judging import rescore_judged
 from apps.ranking.models import PostingScore
 from apps.ranking.pipeline import load_person
-from apps.sources.detect import board_from_url, is_refused_site
+from apps.sources.detect import board_from_url, board_page, is_refused_site
 from apps.sources.linking import name_key
 from apps.sources.models import RunKind, RunOutcome, SourceRun
 from apps.tenancy.context import current_user_id
@@ -53,6 +53,8 @@ class CompanyOut(Schema):
     id: int
     name: str
     site: str
+    # Its board's public page, where a person can learn about it. Empty without a board.
+    board_url: str
     tags: list[str]
     ats_type: AtsType
     # Whether the signed-in person follows it.
@@ -101,6 +103,7 @@ def _company_out(company: Company, watched: bool) -> CompanyOut:
         id=company.pk,
         name=company.name,
         site=company.site,
+        board_url=board_page(company.ats_type, company.ats_slug),
         tags=company.tags,
         ats_type=AtsType(company.ats_type),
         watched=watched,

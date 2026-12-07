@@ -21,6 +21,13 @@ _LEVER_HOSTS = frozenset({"jobs.lever.co"})
 _ASHBY_HOSTS = frozenset({"jobs.ashbyhq.com"})
 # Sites with no public API that forbid automated reading: never fetched, only refused.
 _REFUSED_SUFFIXES = ("linkedin.com", "indeed.com", "indeed.ca")
+# The public page of a board on each system, where a person reads the jobs and what the
+# company says about itself. Greenhouse's older host redirects to this one.
+_BOARD_PAGES: dict[str, str] = {
+    AtsType.GREENHOUSE: "https://job-boards.greenhouse.io/{slug}",
+    AtsType.LEVER: "https://jobs.lever.co/{slug}",
+    AtsType.ASHBY: "https://jobs.ashbyhq.com/{slug}",
+}
 
 
 @dataclass(frozen=True)
@@ -62,6 +69,15 @@ def board_from_url(url: str) -> BoardRef | None:
     if host in _ASHBY_HOSTS and segments:
         return _ref(AtsType.ASHBY, segments[0], segments[1] if len(segments) >= 2 else "")
     return None
+
+
+def board_page(ats_type: str, slug: str) -> str:
+    """The address of a company's board for a person to open. Empty for a company with no
+    board, and for a name that could not be a board's, so that it never builds a path."""
+    template = _BOARD_PAGES.get(ats_type)
+    if template is None or not SLUG.match(slug):
+        return ""
+    return template.format(slug=slug)
 
 
 def _ref(ats_type: str, slug: str, posting_id: str = "") -> BoardRef | None:

@@ -2440,6 +2440,10 @@
           "ats_type": {
             "$ref": "#/components/schemas/AtsType"
           },
+          "board_url": {
+            "title": "Board Url",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -2468,6 +2472,7 @@
           "id",
           "name",
           "site",
+          "board_url",
           "tags",
           "ats_type",
           "watched"

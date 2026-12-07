@@ -2635,6 +2635,8 @@ export interface components {
         /** CompanyOut */
         CompanyOut: {
             ats_type: components["schemas"]["AtsType"];
+            /** Board Url */
+            board_url: string;
             /** Id */
             id: number;
             /** Name */

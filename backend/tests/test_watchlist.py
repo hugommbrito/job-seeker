@@ -15,7 +15,7 @@ from apps.companies.models import Company, CompanyOffice
 from apps.postings.models import JobPosting
 from apps.profiles import watchlist
 from apps.profiles.models import Unfollowed, Watch
-from apps.sources.detect import BoardRef, board_from_url, is_refused_site
+from apps.sources.detect import BoardRef, board_from_url, board_page, is_refused_site
 from apps.sources.models import SourceRun
 from apps.tenancy.context import tenant_context
 
@@ -78,6 +78,26 @@ def test_a_board_is_recognised_from_its_address_alone(url, expected):
     assert board_from_url(url) == expected
 
 
+@pytest.mark.parametrize(
+    ("ats_type", "slug", "expected"),
+    [
+        ("greenhouse", "examplecorp", "https://job-boards.greenhouse.io/examplecorp"),
+        ("lever", "exampleretail", "https://jobs.lever.co/exampleretail"),
+        ("ashby", "Example-Labs", "https://jobs.ashbyhq.com/Example-Labs"),
+        # No board, or a name no board could have: no address rather than a built-up path.
+        ("none", "", ""),
+        ("lever", "", ""),
+        ("lever", "../admin", ""),
+        ("lever", "a/b?c", ""),
+    ],
+)
+def test_a_boards_page_is_built_from_its_system_and_name(ats_type, slug, expected):
+    assert board_page(ats_type, slug) == expected
+    if expected:
+        # The page given to a person is one the app would recognise as the same board.
+        assert board_from_url(expected) == BoardRef(ats_type, slug)
+
+
 def test_sites_that_must_be_pasted_are_known():
     assert is_refused_site("https://www.linkedin.com/jobs/view/123")
     assert is_refused_site("https://ca.indeed.com/viewjob?jk=abc")
@@ -111,6 +131,7 @@ def test_a_person_finds_follows_and_stops_following_a_company(client, member):
         "id": corp.pk,
         "name": "Example Corp",
         "site": "",
+        "board_url": "https://job-boards.greenhouse.io/examplecorp",
         "tags": ["fintech"],
         "ats_type": "greenhouse",
         "watched": True,
