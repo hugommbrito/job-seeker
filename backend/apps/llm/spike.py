@@ -5,6 +5,10 @@ LiteLLM's pass-through route with real model ids: structured output, prompt cach
 non-zero cache read on the second call, and adaptive thinking with an explicit effort. Refusal
 fallbacks are tried as well but do not decide anything: when the gateway rejects them, a refusal
 is handled as a failure like any other (rule 8).
+
+Web search is tried too, for the office lookup that ADR 0056 proposes, and decides nothing
+today: whether the gateway passes the server-side tool through, whether a search and a
+schema-bound answer work in one call, and whether the answer cites the pages it read.
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ from typing import Any
 
 import anthropic
 import pydantic
+from anthropic.types import WebSearchTool20260209Param
 
 from apps.llm.gateway import FALLBACK_BETA
 
@@ -30,6 +35,21 @@ class Check:
 
 class City(pydantic.BaseModel):
     city: str
+
+
+class FoundAddress(pydantic.BaseModel):
+    address: str
+    source_url: str
+
+
+# A public organisation's own site, with an address that does not change from week to week.
+WEB_SEARCH_DOMAIN = "osmfoundation.org"
+WEB_SEARCH_TOOL: WebSearchTool20260209Param = {
+    "type": "web_search_20260209",
+    "name": "web_search",
+    "max_uses": 2,
+    "allowed_domains": [WEB_SEARCH_DOMAIN],
+}
 
 
 # Long enough to pass every current model's minimum cacheable prefix, and byte-for-byte stable
@@ -118,9 +138,46 @@ def run_spike(client: anthropic.Anthropic, model: str) -> list[Check]:
             gating=False,
         )
 
+    def web_search() -> Check:
+        name = "web search with structured output (not gating)"
+        response = client.messages.create(
+            model=model,
+            max_tokens=8000,
+            tools=[WEB_SEARCH_TOOL],
+            messages=[
+                {
+                    "role": "user",
+                    "content": "What is the registered address of the OpenStreetMap Foundation? "
+                    "Give the page you found it on.",
+                }
+            ],
+            output_config={
+                "effort": "low",
+                "format": {
+                    "type": "json_schema",
+                    "schema": anthropic.transform_schema(FoundAddress),
+                },
+            },
+        )
+        texts = [block for block in response.content if block.type == "text"]
+        searched = any(block.type == "web_search_tool_result" for block in response.content)
+        cited = sum(len(block.citations or []) for block in texts)
+        usage = response.usage.server_tool_use
+        searches = usage.web_search_requests if usage is not None else 0
+        # The answer is the last text: a search can come between the text blocks.
+        answer = FoundAddress.model_validate_json(texts[-1].text if texts else "")
+        ok = response.stop_reason == "end_turn" and searched and cited > 0
+        detail = (
+            f"stop_reason={response.stop_reason}, searches={searches}, results returned: "
+            f"{searched}, citations={cited}, answer from {WEB_SEARCH_DOMAIN}: "
+            f"{WEB_SEARCH_DOMAIN in answer.source_url}"
+        )
+        return Check(name, ok, detail, gating=False)
+
     return [
         _attempt("structured output", structured_output),
         _attempt("prompt caching", caching),
         _attempt("adaptive thinking with effort", thinking),
         _attempt("refusal fallbacks (not gating)", fallbacks, gating=False),
+        _attempt("web search with structured output (not gating)", web_search, gating=False),
     ]

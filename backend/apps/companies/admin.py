@@ -6,8 +6,8 @@ from django.contrib import admin
 from django.db.models import Count, F, Q, QuerySet
 from django.http import HttpRequest
 
-from apps.companies.models import Company, CompanyOffice
-from config.admin import OwnerPermissions, site
+from apps.companies.models import Company, CompanyOffice, OfficeSearch
+from config.admin import OwnerPermissions, ReadOnly, site
 
 
 class OfficeInline(OwnerPermissions, admin.TabularInline):  # type: ignore[type-arg]
@@ -19,13 +19,29 @@ class OfficeInline(OwnerPermissions, admin.TabularInline):  # type: ignore[type-
     )  # fmt: skip
 
 
+class OfficeSearchInline(ReadOnly, admin.TabularInline):  # type: ignore[type-arg]
+    """What the map found under the company's name, city by city (ADR 0055). Written by the
+    worker; deleting one has the company searched for again in that city."""
+
+    model = OfficeSearch
+    extra = 0
+    verbose_name = "search on the map by name"
+    verbose_name_plural = "searches on the map by name"
+    fields = ("city", "name", "address", "latitude", "longitude", "reference", "searched_at")
+    readonly_fields = fields
+
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        # Nobody's rows point at a search: it can go, to be asked again.
+        return OwnerPermissions.has_delete_permission(self, request, obj)
+
+
 @admin.register(Company, site=site)
 class CompanyAdmin(OwnerPermissions, admin.ModelAdmin):  # type: ignore[type-arg]
     list_display = ("name", "ats_type", "ats_slug", "active", "open_postings", "next_poll_at")
     list_filter = ("ats_type", "active")
     search_fields = ("name", "ats_slug")
     readonly_fields = ("next_poll_at", "created_at", "updated_at")
-    inlines = (OfficeInline,)
+    inlines = (OfficeInline, OfficeSearchInline)
     actions = ("read_now",)
 
     def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:

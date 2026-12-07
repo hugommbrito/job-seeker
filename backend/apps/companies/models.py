@@ -102,3 +102,40 @@ class CompanyOffice(CatalogModel):
 
     def __str__(self) -> str:
         return f"{self.company} office: {self.label or self.address}"
+
+
+class OfficeSearch(CatalogModel):
+    """What a geocoder answered when asked for a company by its name in a city (ADR 0055).
+
+    Asked once per company and city, and kept whatever the answer, so that the geocoder is not
+    asked again. A place found is only a suggestion: another business can share the name, so a
+    person confirms it before it becomes the company's office.
+    """
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="office_searches")
+    city = models.CharField(max_length=100)
+    # The geocoder that was asked.
+    source = models.CharField(max_length=32)
+    searched_at = models.DateTimeField(auto_now_add=True)
+    # The place found; empty, with no coordinates, when none was.
+    name = models.CharField(max_length=300, blank=True, default="")
+    address = models.CharField(max_length=300, blank=True, default="")
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    # The place on OpenStreetMap, such as "node/123", for a link a person can check.
+    reference = models.CharField(max_length=64, blank=True, default="")
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["company", "city"], name="office_search_once"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(latitude__isnull=True, longitude__isnull=True)
+                    | models.Q(latitude__isnull=False, longitude__isnull=False)
+                ),
+                name="office_search_coordinates_are_a_pair",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.company} in {self.city}: {self.name or 'nothing found'}"

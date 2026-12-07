@@ -4,6 +4,9 @@ An office is used only when it is known to be the right one: the company's offic
 posting's own city. A posting in another city is not measured to the head office, and a
 company with two offices in one city is not guessed between. Unknown is an answer here; it
 gets a neutral credit and a place in the review queue, where the person can add the office.
+
+For a question in that queue, the geocoder is also asked for the company by its name in the
+city. A place it finds is kept as a suggestion for the person, never as the office (ADR 0055).
 """
 
 from __future__ import annotations
@@ -11,18 +14,25 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable
+from typing import Any
 
-from apps.companies.models import Company, CompanyOffice
+from apps.companies.models import Company, CompanyOffice, OfficeSearch
 from apps.geo.distance import Point
-from apps.geo.geocoding import Geocoder
+from apps.geo.geocoding import Geocoder, Place
 from apps.sources.breaker import SourcePaused
 from apps.sources.http import SourceHttpError
 
 # Offices asked about in one run: a request every two seconds or so.
 OFFICES_PER_RUN = 20
+# Companies searched for by name in one run, after the offices above.
+SEARCHES_PER_RUN = 10
 NOT_FOUND = "not_found"
 
 _NOT_WORD = re.compile(r"[^a-z0-9]+")
+# Words a company's legal name ends with that the sign on its door usually leaves out.
+_LEGAL_SUFFIXES = frozenset(
+    {"inc", "incorporated", "ltd", "limited", "llc", "corp", "corporation", "co", "plc", "gmbh"}
+)
 
 
 def _words(text: str) -> str:
@@ -117,4 +127,73 @@ def locate_offices(geocoder: Geocoder) -> dict[str, int]:
             office.geocode_source = geocoder.name
             counts["located"] += 1
         office.save(update_fields=["latitude", "longitude", "geocode_source"])
+    return counts
+
+
+def _trade_name(name: str) -> str:
+    """The company's name without its legal suffix, as plain words between spaces."""
+    words = _words(name).split()
+    while len(words) > 1 and words[-1] in _LEGAL_SUFFIXES:
+        words.pop()
+    return " " + " ".join(words) + " "
+
+
+def company_place(places: Iterable[Place], company_name: str, city: str) -> Place | None:
+    """The first place whose name begins with the company's and that is in the city.
+
+    "Example Corp" matches a place called "Example" or "Example Canada", and not "Cafe Example":
+    a name that only contains the company's is another business. Even a match may be a namesake,
+    which is why a person confirms it.
+    """
+    wanted = _trade_name(company_name)
+    if not wanted.strip():
+        return None
+    for place in places:
+        if _words(place.name).startswith(wanted) and names_city([place.where], city):
+            return place
+    return None
+
+
+def office_search_for(company: Company, city: str) -> OfficeSearch | None:
+    """The search already made for the company in this city, whatever it found."""
+    for search in company.office_searches.all():
+        if names_city([search.city], city):
+            return search
+    return None
+
+
+def search_offices(geocoder: Geocoder, wanted: Iterable[tuple[Company, str]]) -> dict[str, int]:
+    """Ask the geocoder for each company by name in a city, once, and keep what it answered."""
+    # Named apart from locate_offices' counts, which the same run records beside these.
+    counts = {"suggested": 0, "nothing_suggested": 0, "search_failed": 0}
+    asked = 0
+    for company, city in wanted:
+        if asked >= SEARCHES_PER_RUN:
+            break
+        if office_search_for(company, city) is not None:
+            continue
+        asked += 1
+        try:
+            places = geocoder.places(f"{company.name}, {city}")
+        except SourcePaused:
+            break
+        except SourceHttpError:
+            # Asked again next run; the breaker stops the asking if it keeps failing.
+            counts["search_failed"] += 1
+            continue
+        place = company_place(places, company.name, city)
+        found: dict[str, Any] = {}
+        if place is not None:
+            found = {
+                "name": place.name,
+                "address": place.address,
+                "latitude": round(place.point.latitude, 6),
+                "longitude": round(place.point.longitude, 6),
+                "reference": place.reference,
+            }
+        # Kept either way, so that the same company and city are not asked about again.
+        OfficeSearch.objects.get_or_create(
+            company=company, city=city, defaults={"source": geocoder.name, **found}
+        )
+        counts["suggested" if place is not None else "nothing_suggested"] += 1
     return counts

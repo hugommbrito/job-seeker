@@ -290,6 +290,8 @@ describe("FeedPage", () => {
       postings: [posting(), posting({ id: 8, title: "BI Analyst" }), posting({ id: 9, title: "Analyst" })],
       city: "Toronto",
       address: "",
+      address_not_found: false,
+      suggestion: null,
       created_at: "2026-11-29T12:00:00Z",
     };
     const other = posting({ company_name: "Other Inc" });
@@ -327,9 +329,70 @@ describe("FeedPage", () => {
     const second = screen.getAllByRole("listitem").find((row) => within(row).queryByText("Other Inc"));
     if (!second) throw new Error("no review for Other Inc");
     expect(within(second).getByLabelText("Street address")).toHaveValue("1 Other Road, Toronto");
-    expect(within(second).getByText(/only the coordinates are missing/)).toBeInTheDocument();
+    expect(within(second).getByText(/An address is on record; only the coordinates/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Skip the office of Other Inc" }));
     expect(requests.some((r) => r.url.endsWith("/api/reviews/4/dismiss"))).toBe(true);
+  });
+
+  it("fills in what the map found under the company's name, to be checked before it is added", async () => {
+    document.cookie = "csrftoken=token";
+    const question = {
+      id: 3,
+      kind: "office_unknown",
+      detail: "Toronto, ON",
+      posting: posting(),
+      postings: [posting()],
+      city: "Toronto",
+      address: "Unknown",
+      address_not_found: true,
+      suggestion: {
+        name: "Example",
+        address: "100 Example Street",
+        latitude: 43.6455,
+        longitude: -79.381,
+        link: "https://www.openstreetmap.org/node/123",
+      },
+      created_at: "2026-11-29T12:00:00Z",
+    };
+    const other = posting({ company_name: "Other Inc" });
+    const requests = serve({
+      ...QUIET,
+      "GET /api/reviews": () =>
+        json(200, [
+          question,
+          { ...question, id: 4, posting: other, postings: [other], address: "1 Nowhere Lane", suggestion: null },
+        ]),
+      "GET /api/feed": () => json(200, feed([])),
+      "POST /api/reviews/3/office": () => empty(),
+    });
+    const user = userEvent.setup();
+    page();
+
+    expect(await screen.findByText(/OpenStreetMap has a place called “Example” at 100 Example Street/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "check it on the map" })).toHaveAttribute(
+      "href",
+      "https://www.openstreetmap.org/node/123",
+    );
+    const first = screen.getAllByRole("listitem").find((row) => within(row).queryByText("Example Corp"));
+    if (!first) throw new Error("no review for Example Corp");
+    // The map's find replaces a word on record that was no address.
+    expect(within(first).getByLabelText("Street address")).toHaveValue("100 Example Street");
+    expect(within(first).getByLabelText("Latitude, if you know it")).toHaveValue("43.6455");
+    // Nothing is added until the person presses the button.
+    expect(requests.some((r) => r.url.endsWith("/api/reviews/3/office"))).toBe(false);
+    await user.click(within(first).getByRole("button", { name: "Add the office" }));
+    const added = requests.find((r) => r.url.endsWith("/api/reviews/3/office"));
+    expect(await added?.json()).toEqual({
+      address: "100 Example Street",
+      city: "Toronto",
+      latitude: "43.6455",
+      longitude: "-79.381",
+    });
+
+    const second = screen.getAllByRole("listitem").find((row) => within(row).queryByText("Other Inc"));
+    if (!second) throw new Error("no review for Other Inc");
+    expect(within(second).getByText(/could not place the address on record/)).toBeInTheDocument();
+    expect(within(second).getByLabelText("Latitude, if you know it")).toHaveValue("");
   });
 
   it("shows the guest an empty feed and nothing to press", async () => {

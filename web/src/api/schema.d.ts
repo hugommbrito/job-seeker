@@ -3588,6 +3588,23 @@ export interface components {
          * @enum {string}
          */
         Outcome: "rejected" | "ghosted" | "withdrawn";
+        /**
+         * PlaceOut
+         * @description A place found on the map by the company's name. It may be another business with the
+         *     same name, so it is offered with a link to check it, never taken as the office (ADR 0055).
+         */
+        PlaceOut: {
+            /** Address */
+            address: string;
+            /** Latitude */
+            latitude: number;
+            /** Link */
+            link: string;
+            /** Longitude */
+            longitude: number;
+            /** Name */
+            name: string;
+        };
         /** PostingBrief */
         PostingBrief: {
             /** Company Name */
@@ -3962,6 +3979,8 @@ export interface components {
         ReviewOut: {
             /** Address */
             address: string;
+            /** Address Not Found */
+            address_not_found: boolean;
             /** City */
             city: string;
             /**
@@ -3978,6 +3997,7 @@ export interface components {
             posting: components["schemas"]["PostingBrief"];
             /** Postings */
             postings: components["schemas"]["PostingBrief"][];
+            suggestion: components["schemas"]["PlaceOut"] | null;
         };
         /** ReviewedBullet */
         ReviewedBullet: {

@@ -12,7 +12,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
 
-from apps.companies.models import Company, CompanyOffice
+from apps.companies.models import Company, CompanyOffice, OfficeSearch
 from apps.geo import transit
 from apps.geo.commute import (
     StraightLine,
@@ -23,11 +23,11 @@ from apps.geo.commute import (
     scaled_by_days,
 )
 from apps.geo.distance import Point, haversine_m, walking_m
-from apps.geo.geocoding import Nominatim, get_geocoder
+from apps.geo.geocoding import Nominatim, Place, get_geocoder
 from apps.geo.index import Stop, StopIndex, stop_index
 from apps.geo.ladders import ladder_problems
 from apps.geo.models import TransitStop
-from apps.geo.offices import locate_offices, office_in
+from apps.geo.offices import company_place, locate_offices, office_in, search_offices
 from apps.geo.tasks import locate_company_offices
 from apps.operations.models import TaskRun
 from apps.profiles.settings import CommuteSettings, TransitTier
@@ -326,6 +326,114 @@ def test_offices_with_an_address_are_placed_once(settings):
 def test_the_task_does_nothing_until_a_geocoder_is_chosen():
     locate_company_offices()
     assert TaskRun.objects.get().counts == {"not_configured": 1}
+
+
+# --- Searching for a company by its name
+
+
+def named(name, city="Toronto", **changes):
+    """A place on the map as Nominatim describes it, with a name, on a street, in a city."""
+    return {
+        "lat": "43.6455",
+        "lon": "-79.3810",
+        "category": "office",
+        "type": "company",
+        "name": name,
+        "osm_type": "node",
+        "osm_id": 123,
+        "display_name": f"{name}, 100 Example Street, {city}, Canada",
+        "address": {
+            "office": name,
+            "house_number": "100",
+            "road": "Example Street",
+            "city": city,
+            "country": "Canada",
+        },
+        **changes,
+    }
+
+
+def test_a_search_by_name_returns_only_named_places_on_a_street(settings):
+    seen = []
+    answer = [named("Example"), *CITY, named(""), named("Elsewhere", lat=None)]
+    (place,) = Nominatim(geocoding(answer, seen)).places("Example Corp, Toronto")
+    assert (place.name, place.address, place.point, place.reference) == (
+        "Example",
+        "100 Example Street",
+        Point(43.6455, -79.381),
+        "node/123",
+    )
+    assert "Toronto" in place.where
+    params = dict(seen[0].url.params)
+    assert (params["q"], params["limit"]) == ("Example Corp, Toronto", "5")
+    # Only a reference of OpenStreetMap's own form is kept: it becomes a link on the page.
+    (odd,) = Nominatim(geocoding([named("Example", osm_type="javascript")])).places("Example")
+    assert odd.reference == ""
+
+
+def _place(name, where="Example, 100 Example Street, Toronto, Canada"):
+    return Place(name, "100 Example Street", where, Point(43.6455, -79.381), "node/123")
+
+
+def test_the_place_kept_begins_with_the_companys_name_and_is_in_its_city():
+    def kept(*places, company="Example Corp"):
+        candidates = [_place(place) if isinstance(place, str) else place for place in places]
+        found = company_place(candidates, company, "Toronto")
+        return found.name if found else None
+
+    assert kept("Example") == "Example", "the legal suffix is left out"
+    assert kept("Example Canada") == "Example Canada"
+    assert kept("EXAMPLE Inc.") == "EXAMPLE Inc."
+    # A name that only contains the company's, or starts with it inside a word, is another's.
+    assert kept("Cafe Example") is None
+    assert kept("Examples Bakery") is None
+    assert kept(_place("Example", where="1 Rue Exemple, Montreal, Canada")) is None
+    assert kept("Cafe Example", "Example") == "Example", "the first that matches"
+    assert kept("Example Corp", company="Example Corporation Ltd") == "Example Corp"
+
+
+def test_a_company_is_searched_for_once_per_city_and_the_answer_is_kept(settings):
+    company = Company.objects.create(name="Example Corp")
+    other = Company.objects.create(name="Other Co")
+    asked = []
+
+    def answering(request):
+        asked.append(request.url.params["q"])
+        found = named("Example") if "Example" in request.url.params["q"] else named("Somebody")
+        return httpx2.Response(200, json=[found])
+
+    http = PoliteClient(transport=httpx2.MockTransport(answering), sleep=lambda _seconds: None)
+    wanted = [(company, "Toronto"), (other, "Toronto")]
+    assert search_offices(Nominatim(http), wanted) == {
+        "suggested": 1,
+        "nothing_suggested": 1,
+        "search_failed": 0,
+    }
+    found = OfficeSearch.objects.get(company=company)
+    assert (found.name, found.address, str(found.latitude), found.reference, found.source) == (
+        "Example",
+        "100 Example Street",
+        "43.645500",
+        "node/123",
+        "nominatim",
+    )
+    nothing = OfficeSearch.objects.get(company=other)
+    assert (nothing.name, nothing.latitude, nothing.reference) == ("", None, "")
+    assert not CompanyOffice.objects.exists(), "what is found is a suggestion, not an office"
+
+    # Asked once each, whatever the answer, however the city is written.
+    again = search_offices(Nominatim(http), [(company, "toronto"), (other, "Toronto")])
+    assert again == {"suggested": 0, "nothing_suggested": 0, "search_failed": 0}
+    assert asked == ["Example Corp, Toronto", "Other Co, Toronto"]
+
+    # A refusal stops the run and leaves the company to be searched for later.
+    refusing = Nominatim(geocoding(httpx2.Response(429)))
+    assert search_offices(refusing, [(company, "Vancouver")]) == {
+        "suggested": 0,
+        "nothing_suggested": 0,
+        "search_failed": 0,
+    }
+    assert not OfficeSearch.objects.filter(city="Vancouver").exists()
 
 
 def test_a_posting_is_measured_only_to_the_office_in_its_own_city():

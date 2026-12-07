@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import httpx2
 import pytest
 
 from apps.accounts.models import Role
 from apps.applications.models import Application
-from apps.companies.models import Company, CompanyOffice
+from apps.companies.models import Company, CompanyOffice, OfficeSearch
+from apps.geo import tasks as geo_tasks
 from apps.llm.models import LlmCall
+from apps.operations.models import TaskRun
 from apps.postings.models import JobPosting
 from apps.profiles.models import Profile, Watch
 from apps.ranking import judging, pipeline
 from apps.ranking.models import HiddenCompany, NeedsReview, PostingScore
+from apps.sources.http import PoliteClient
 from apps.tenancy.context import tenant_context
 from tests.ranking_fixtures import TEXT, extracted, make_posting, nowhere, rank_and_judge
 
@@ -544,6 +548,113 @@ def test_an_address_for_another_city_is_not_taken_for_the_postings_office(
     assert not CompanyOffice.objects.exists()
     (question,) = client.get("/api/reviews").json()
     assert (question["city"], question["address"]) == ("Toronto", "")
+
+
+MAP_PLACE = {
+    "lat": "43.6455",
+    "lon": "-79.3810",
+    "category": "office",
+    "name": "Example",
+    "osm_type": "node",
+    "osm_id": 123,
+    "address": {"house_number": "100", "road": "Example Street", "city": "Toronto"},
+}
+
+
+def _map_answering(monkeypatch, answer):
+    """Has the worker's geocoder answer from here, and returns what it was asked."""
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.params["q"])
+        return httpx2.Response(200, json=answer)
+
+    monkeypatch.setattr(
+        geo_tasks,
+        "PoliteClient",
+        lambda: PoliteClient(transport=httpx2.MockTransport(handler), sleep=lambda _seconds: None),
+    )
+    return asked
+
+
+def test_the_map_is_searched_for_an_office_nobody_could_place_and_its_find_is_offered(
+    client, person, company, gateway, settings, monkeypatch
+):
+    make_posting(company, workplace_type="hybrid")
+    make_posting(company, text=f"{TEXT}\nAnother role.", workplace_type="hybrid")
+    rank_and_judge(person)
+    (question,) = client.get("/api/reviews").json()
+    assert question["suggestion"] is None
+
+    settings.GEOCODER = "nominatim"
+    asked = _map_answering(monkeypatch, [MAP_PLACE])
+    geo_tasks.locate_company_offices()
+    # One search for the company and city, however many postings wait on it.
+    assert asked == ["Example Corp, Toronto"]
+    assert TaskRun.objects.get().counts["suggested"] == 1
+    # What the map found is offered with a link to check it, and is nobody's office yet.
+    assert not CompanyOffice.objects.exists()
+    (question,) = client.get("/api/reviews").json()
+    assert question["suggestion"] == {
+        "name": "Example",
+        "address": "100 Example Street",
+        "latitude": 43.6455,
+        "longitude": -79.381,
+        "link": "https://www.openstreetmap.org/node/123",
+    }
+    geo_tasks.locate_company_offices()
+    assert len(asked) == 1, "searched for once"
+
+    # The person confirms it, and only then is it the company's office.
+    found = question["suggestion"]
+    office = {
+        "address": found["address"],
+        "city": "Toronto",
+        "latitude": str(found["latitude"]),
+        "longitude": str(found["longitude"]),
+    }
+    url = f"/api/reviews/{question['id']}/office"
+    assert client.post(url, data=office, content_type=JSON).status_code == 204
+    assert CompanyOffice.objects.get().geocode_source == "manual"
+    assert client.get("/api/reviews").json() == []
+
+
+def test_the_map_is_not_searched_for_a_question_already_being_answered(
+    client, person, company, gateway, settings, monkeypatch
+):
+    make_posting(company, workplace_type="hybrid")
+    rank_and_judge(person)
+    settings.GEOCODER = "nominatim"
+    # An address is on record and waits for the geocoder: that is asked about, not the name.
+    CompanyOffice.objects.create(company=company, address="100 Example Street", city="Toronto")
+    asked = _map_answering(monkeypatch, [MAP_PLACE])
+    geo_tasks.locate_company_offices()
+    assert asked == ["100 Example Street"]
+    assert not OfficeSearch.objects.exists()
+    assert client.get("/api/reviews").json() == []
+
+
+def test_an_address_the_map_could_not_place_is_said_so_and_a_word_is_not_an_address(
+    client, person, company, gateway, settings
+):
+    make_posting(company, workplace_type="hybrid")
+    rank_and_judge(person)
+    (question,) = client.get("/api/reviews").json()
+    assert (question["address"], question["address_not_found"]) == ("", False)
+    url = f"/api/reviews/{question['id']}/office"
+    # Without coordinates, a word such as "Unknown" would only come back as the same question.
+    unknown = {"address": "Unknown", "city": "Toronto"}
+    response = client.post(url, data=unknown, content_type=JSON)
+    assert response.status_code == 422
+    assert "number" in response.json()["detail"]
+    assert not CompanyOffice.objects.exists()
+
+    settings.GEOCODER = "nominatim"
+    CompanyOffice.objects.create(
+        company=company, address="1 Nowhere Lane", city="Toronto", geocode_source="not_found"
+    )
+    (question,) = client.get("/api/reviews").json()
+    assert (question["address"], question["address_not_found"]) == ("1 Nowhere Lane", True)
 
 
 def test_a_question_answered_elsewhere_is_no_longer_asked(client, person, company, gateway):

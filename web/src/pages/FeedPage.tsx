@@ -401,15 +401,18 @@ function postingTitles(review: Review): string {
 }
 
 /** One thing only the person can settle: where a company's office is in one city. Asked once
- * for every posting that waits on it, with whatever is already known filled in. */
+ * for every posting that waits on it, with whatever is already known filled in. A place the
+ * map found under the company's name fills the form too, but is only added once the person
+ * has checked it and pressed the button: another business can have the same name. */
 function ReviewRow({ review }: { review: Review }) {
   const canWrite = useCanWrite();
   const addOffice = useAddOffice();
   const dismiss = useDismissReview();
-  const [address, setAddress] = useState(review.address);
+  const found = review.suggestion;
+  const [address, setAddress] = useState(found ? found.address : review.address);
   const [city, setCity] = useState(review.city);
-  const [latitude, setLatitude] = useState("");
-  const [longitude, setLongitude] = useState("");
+  const [latitude, setLatitude] = useState(found ? String(found.latitude) : "");
+  const [longitude, setLongitude] = useState(found ? String(found.longitude) : "");
   const company = review.posting.company_name;
   const error = addOffice.error ?? dismiss.error;
   const lookup = `https://www.openstreetmap.org/search?query=${encodeURIComponent(
@@ -447,10 +450,30 @@ function ReviewRow({ review }: { review: Review }) {
               Without it the commute is not scored.
             </span>
           </p>
-          {review.address && (
+          {found ? (
             <p className="text-muted-foreground">
-              One of its postings gives the address; only the coordinates are missing.
+              OpenStreetMap has a place called “{found.name}” at {found.address}, filled in below.
+              Another business can have the same name, so{" "}
+              {found.link ? (
+                <a className="link" href={found.link} target="_blank" rel="noreferrer noopener">
+                  check it on the map
+                </a>
+              ) : (
+                "check it on the map"
+              )}{" "}
+              before you add it.
             </p>
+          ) : review.address_not_found ? (
+            <p className="text-muted-foreground">
+              OpenStreetMap could not place the address on record. Correct it, or give the
+              coordinates.
+            </p>
+          ) : (
+            review.address && (
+              <p className="text-muted-foreground">
+                An address is on record; only the coordinates are missing.
+              </p>
+            )
           )}
         </div>
       </div>
@@ -498,8 +521,8 @@ function ReviewRow({ review }: { review: Review }) {
             />
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-2">
-            The office is added for everyone here. Without coordinates it is used once it has
-            been placed on the map.{" "}
+            The office is added for everyone here. Without coordinates, give the street address
+            with its number: it is used once it has been placed on the map.{" "}
             <a className="link" href={lookup} target="_blank" rel="noreferrer noopener">
               Look it up on OpenStreetMap
             </a>

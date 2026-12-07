@@ -421,12 +421,49 @@ def _hash(content: str) -> str:
 # --- The spike
 
 
+SEARCHED_PAGE = "https://osmfoundation.org/wiki/Contact"
+SEARCHED = [
+    {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search", "input": {"query": "q"}},
+    {
+        "type": "web_search_tool_result",
+        "tool_use_id": "srvtoolu_1",
+        "content": [
+            {
+                "type": "web_search_result",
+                "url": SEARCHED_PAGE,
+                "title": "Contact",
+                "encrypted_content": "e",
+                "page_age": None,
+            }
+        ],
+    },
+    {
+        "type": "text",
+        "text": json.dumps({"address": "1 Example Street", "source_url": SEARCHED_PAGE}),
+        "citations": [
+            {
+                "type": "web_search_result_location",
+                "url": SEARCHED_PAGE,
+                "title": "Contact",
+                "encrypted_index": "i",
+                "cited_text": "1 Example Street",
+            }
+        ],
+    },
+]
+
+
 def test_the_spike_passes_on_a_gateway_that_does_everything():
     calls = {"n": 0}
 
     def handler(http_request):
         body = json.loads(http_request.content)
         calls["n"] += 1
+        if body.get("tools"):
+            assert body["tools"][0]["type"] == "web_search_20260209"
+            return httpx2.Response(
+                200, json=message(content=SEARCHED, server_tool_use={"web_search_requests": 1})
+            )
         if body.get("system"):
             # The second call with the long prefix reads it from the cache.
             read = 0 if calls["n"] == 2 else 4000
@@ -449,7 +486,12 @@ def test_the_spike_passes_on_a_gateway_that_does_everything():
         ("prompt caching", True),
         ("adaptive thinking with effort", True),
         ("refusal fallbacks (not gating)", True),
+        ("web search with structured output (not gating)", True),
     ]
+    assert checks[-1].detail == (
+        "stop_reason=end_turn, searches=1, results returned: True, citations=1, "
+        "answer from osmfoundation.org: True"
+    )
 
 
 def test_the_spike_reports_what_the_gateway_lacks():
@@ -457,6 +499,10 @@ def test_the_spike_reports_what_the_gateway_lacks():
         body = json.loads(http_request.content)
         if "fallbacks" in body:
             return httpx2.Response(400, json={"error": {"type": "invalid_request_error"}})
+        if body.get("tools"):
+            # A gateway that drops the tool: the model answers from memory, with no search.
+            answer = {"address": "1 Example Street", "source_url": "https://example.test"}
+            return httpx2.Response(200, json=message(json.dumps(answer)))
         return httpx2.Response(200, json=message())
 
     checks = {check.name: check for check in run_spike(mocked(handler).client, "extractor")}
@@ -465,6 +511,9 @@ def test_the_spike_reports_what_the_gateway_lacks():
     assert checks["prompt caching"].detail == "cache_read_input_tokens=[0, 0]"
     assert not checks["refusal fallbacks (not gating)"].passed
     assert checks["refusal fallbacks (not gating)"].gating is False
+    searching = checks["web search with structured output (not gating)"]
+    assert (searching.passed, searching.gating) == (False, False)
+    assert "results returned: False, citations=0" in searching.detail
 
 
 def test_the_spike_command_needs_a_gateway(monkeypatch, settings):

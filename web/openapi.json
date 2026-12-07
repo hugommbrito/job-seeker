@@ -5109,6 +5109,40 @@
         "title": "Outcome",
         "type": "string"
       },
+      "PlaceOut": {
+        "description": "A place found on the map by the company's name. It may be another business with the\nsame name, so it is offered with a link to check it, never taken as the office (ADR 0055).",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "latitude": {
+            "title": "Latitude",
+            "type": "number"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "latitude",
+          "longitude",
+          "link"
+        ],
+        "title": "PlaceOut",
+        "type": "object"
+      },
       "PostingBrief": {
         "properties": {
           "company_name": {
@@ -6165,6 +6199,10 @@
             "title": "Address",
             "type": "string"
           },
+          "address_not_found": {
+            "title": "Address Not Found",
+            "type": "boolean"
+          },
           "city": {
             "title": "City",
             "type": "string"
@@ -6195,6 +6233,16 @@
             },
             "title": "Postings",
             "type": "array"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6205,6 +6253,8 @@
           "postings",
           "city",
           "address",
+          "address_not_found",
+          "suggestion",
           "created_at"
         ],
         "title": "ReviewOut",

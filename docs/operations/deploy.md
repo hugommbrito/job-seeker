@@ -321,9 +321,13 @@ prints `0`.
    The answer is JSON; its `key` field is the worker's key. Set it as `LLM_GATEWAY_KEY` and the
    address as `LLM_GATEWAY_URL` in the app, and redeploy it.
 6. **Run the spike** (implementation plan, section 3.4), on the worker:
-   `docker exec <worker-container> entrypoint manage llm_spike`. It makes five small calls and
-   prints PASS or FAIL for structured output, caching, adaptive thinking with effort, and
-   refusal fallbacks (the last is informational). If any of the first three fails, set
+   `docker exec <worker-container> entrypoint manage llm_spike`. It makes six small calls and
+   prints PASS or FAIL for structured output, caching, adaptive thinking with effort, refusal
+   fallbacks, and web search with structured output (the last two are informational; the web
+   search line is the check that [ADR 0056](../adr/0056-an-office-looked-up-on-the-web-is-offered-like-one-found-on-the-map.md)
+   waits on, and its detail says whether results and citations came back; an HTTP 400 there can
+   mean that the gateway refused the tool or that web search is off for the organisation in the
+   Claude Console). If any of the first three fails, set
    `LLM_GATEWAY_URL` to `http://litellm:4000/anthropic` and `LLM_MODEL_EXTRACTOR` (and
    the other `LLM_MODEL_*`) to `claude-opus-5-5`, redeploy and run it again. If fallbacks pass,
    `LLM_REFUSAL_FALLBACKS=1` turns them on. The run of 2026-11-29 passed all four
@@ -657,6 +661,23 @@ or taken from the browser's own location, and goes nowhere
 **Verify**: after a run, an office in the admin has coordinates and `nominatim` as its geocode
 source, or `not_found` when the geocoder only knew the city. One marked `not_found` is placed by
 hand; clearing the mark has it asked about again.
+
+The same run then looks for companies by name, for the open office questions in "Waiting for
+you" ([ADR 0055](../adr/0055-an-office-is-searched-for-by-name-and-offered-not-placed.md)): up
+to ten a run, each company and city once ("Example Corp, Toronto"). A place found is not made
+an office: the question shows it with a link to the map and fills the form, and it becomes the
+office when a person presses "Add the office". Each answer, found or not, is listed on the
+company's page in the admin under "searches on the map by name"; deleting one has it searched
+for again at the next run.
+
+**Verify**: the last runs' counts include `suggested` and `nothing_suggested`:
+
+```sh
+docker exec $(docker ps -qf name=api-) entrypoint manage shell -c "from apps.operations.models import TaskRun; [print(r.started_at.strftime('%m-%d %H:%M'), r.outcome, r.counts) for r in TaskRun.objects.filter(name='geo.locate_offices').order_by('-started_at')[:3]]"
+```
+
+A question whose company OpenStreetMap knows shows "OpenStreetMap has a place called ..." with
+the form filled in, and its link opens that place on the map.
 
 On the deployed database, `entrypoint manage verify` now also prints
 `commute ladders: 0 problem(s)` (seen on 2026-11-30, with the stops seeded).
