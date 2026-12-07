@@ -7464,6 +7464,10 @@
             "title": "Label",
             "type": "string"
           },
+          "max_tokens": {
+            "title": "Max Tokens",
+            "type": "integer"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -7481,6 +7485,7 @@
           "paused",
           "default_alias",
           "default_effort",
+          "max_tokens",
           "evaluations"
         ],
         "title": "TaskSettingOut",

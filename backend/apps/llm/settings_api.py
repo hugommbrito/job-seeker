@@ -67,6 +67,9 @@ class TaskSettingOut(Schema):
     paused: bool
     default_alias: str
     default_effort: str
+    # The task's output limit. Thinking counts toward it, so the client can say when an effort
+    # risks spending all of it before the answer starts.
+    max_tokens: int
     # The last evaluation of each alias tried for this task, by alias.
     evaluations: dict[str, EvalOut]
 
@@ -158,6 +161,7 @@ def _settings() -> SettingsOut:
                 paused=spec.paused,
                 default_alias=spec.default_alias,
                 default_effort=spec.default_effort,
+                max_tokens=spec.max_tokens,
                 evaluations=_evaluations(name),
             )
         )

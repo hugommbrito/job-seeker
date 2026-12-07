@@ -15,6 +15,7 @@ import {
   useTryCall,
 } from "@/api/ai";
 import { DailyCharts } from "@/components/ai/DailyCharts";
+import { EffortWarning } from "@/components/ai/EffortWarning";
 import { RejudgeCard } from "@/components/ai/RejudgeCard";
 import { TaskSettings } from "@/components/ai/TaskSettings";
 import { Tag } from "@/components/common/Tag";
@@ -158,12 +159,14 @@ function TryElsewhere({
   aliases,
   efforts,
   defaultEffort,
+  maxTokens,
   onSent,
 }: {
   call: AiCallDetail;
   aliases: { alias: string; model: string }[];
   efforts: string[];
   defaultEffort: string;
+  maxTokens: number | undefined;
   onSent: (sent: Trial) => void;
 }) {
   const tryCall = useTryCall();
@@ -217,6 +220,7 @@ function TryElsewhere({
           </Button>
         )}
       </div>
+      <EffortWarning effort={effort} maxTokens={maxTokens} />
       {confirming && (
         <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 text-xs">
           <p className="leading-relaxed">
@@ -262,7 +266,8 @@ function CallDialog({ id, onClose, canConfigure }: { id: number | null; onClose:
   const arrived = call?.alternatives.some(
     (other) => other.alias === waitingFor?.alias && other.effort === waitingFor.effort,
   );
-  const taskEffort = settings.data?.tasks.find((task) => task.name === call?.task)?.effort ?? "";
+  const callTask = settings.data?.tasks.find((task) => task.name === call?.task);
+  const taskEffort = callTask?.effort ?? "";
   if (waitingFor !== null && arrived) setWaitingFor(null);
   const triable = call && (call.prompt.status === "identical" || call.prompt.status === "changed");
   return (
@@ -339,6 +344,7 @@ function CallDialog({ id, onClose, canConfigure }: { id: number | null; onClose:
                 aliases={settings.data.aliases}
                 efforts={settings.data.efforts}
                 defaultEffort={call.effort || taskEffort}
+                maxTokens={callTask?.max_tokens}
                 onSent={(sent) => {
                   setWaitingFor(sent);
                   // A trial that failed brings no answer: stop asking after two minutes.

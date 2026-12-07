@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import { type AiSettings, type TaskSetting, useChangeTask } from "@/api/ai";
+import { EffortWarning } from "@/components/ai/EffortWarning";
 import { FormError } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import {
@@ -77,6 +78,7 @@ export function TaskSettings({ settings, task }: { settings: AiSettings; task: T
           Save
         </Button>
       </form>
+      <EffortWarning effort={effort} maxTokens={task.max_tokens} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-4">
         <Button variant="outline" size="sm" onClick={() => setConfirming("pause")}>
           {task.paused ? "Resume this task" : "Pause this task"}

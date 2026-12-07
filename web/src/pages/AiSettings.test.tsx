@@ -18,6 +18,7 @@ const SETTINGS = {
       paused: false,
       default_alias: "fit-judge",
       default_effort: "medium",
+      max_tokens: 16000,
       evaluations: {
         "candidate-haiku": {
           decision: "keep",
@@ -84,6 +85,22 @@ describe("the owner's model settings", () => {
     expect(screen.getByText("alias: the default → candidate-haiku")).toBeInTheDocument();
   });
 
+  it("warns beside an effort at which thinking can use the task's whole output limit", async () => {
+    owned();
+    const user = userEvent.setup();
+    renderPage(<AiTaskPage />, { path: "/operations/ai/fit-judge", route: "/operations/ai/:task", user: OWNER });
+
+    const effort = await screen.findByLabelText("Effort");
+    const warning = /thinking can use this task's whole output limit of 16,000 tokens/;
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+    await user.selectOptions(effort, "xhigh");
+    expect(screen.getByText(/At effort xhigh/)).toHaveTextContent(warning);
+    await user.selectOptions(effort, "max");
+    expect(screen.getByText(/At effort max/)).toHaveTextContent(warning);
+    await user.selectOptions(effort, "high");
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+  });
+
   it("pauses only once asked, and judges again only once the count and the cost are agreed", async () => {
     document.cookie = "csrftoken=token";
     const requests = owned({
@@ -143,7 +160,11 @@ describe("the owner's model settings", () => {
     // The effort starts at the call's own, and can be changed for the trial alone.
     const effort = within(dialog).getByLabelText("Effort");
     expect(effort).toHaveValue("medium");
+    // A trial at an effort that may spend the whole limit says so before it is sent.
+    await user.selectOptions(effort, "max");
+    expect(within(dialog).getByText(/At effort max, thinking can use this task's whole output limit/)).toBeInTheDocument();
     await user.selectOptions(effort, "high");
+    expect(within(dialog).queryByText(/whole output limit/)).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Send to claude-haiku-5-5…" }));
     expect(
       within(dialog).getByText(/a real call, paid for.*about US\$ 0\.0003 with claude-haiku-5-5 at effort high/),

@@ -1136,18 +1136,21 @@ proposes the rewrites (`cv.propose_rewrites`, up to five minutes) and makes the 
 2. On an application whose posting was read (10.3), **Tailored CV → Start a tailored CV**. The
    review page opens and, within a minute or two, shows each chosen bullet with the proposed
    rewrite as a diff. A rewrite that claims more than its bullets is marked with the reason, and
-   its **Use the rewrite** is disabled.
+   its **Use the rewrite** is disabled. Seen by 2026-12-06: eighteen lines, one rewrite marked
+   "It names something your bullets do not", with its button disabled.
 3. Decide every line, then **Make the PDF**. Within seconds the page says **On file** with the
    page count and a link to the PDF, and the PDF is listed under the application's **Documents
-   sent**.
+   sent**. Seen by 2026-12-06: two pages, text layer checked.
 4. Without the gateway, step 2 still opens the review, with every line in your own words and the
    reason shown.
 
 If the review says "The model's answer was cut off", open the writer's call in **AI usage**. Its
 output limit is 16,000 tokens, and thinking counts toward it, so at effort `xhigh` or `max` the
 thinking can use the whole limit before the answer starts. Seen on 2026-12-04 with the writer set
-to `candidate-sonnet` at `max`: 16,000 tokens in 106 seconds, nothing usable. Set the writer back
-to its default effort and start a new CV. Cover letters use the same task.
+to `candidate-sonnet` at `max`: 16,000 tokens in 106 seconds, nothing usable. The same CV then
+fit at `xhigh`. Lower the writer's effort and start a new CV. Cover letters use the same task.
+**AI usage** warns beside `xhigh` and `max`, in a task's settings and when trying a call on
+another model.
 
 ### 10.5 The phase's acceptance: a CV for a real posting
 

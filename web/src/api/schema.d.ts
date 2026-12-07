@@ -4417,6 +4417,8 @@ export interface components {
             };
             /** Label */
             label: string;
+            /** Max Tokens */
+            max_tokens: number;
             /** Name */
             name: string;
             /** Paused */

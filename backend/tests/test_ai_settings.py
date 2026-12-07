@@ -9,6 +9,7 @@ import pytest
 
 from apps.accounts.models import Role
 from apps.llm import budget
+from apps.llm.config import spec_for
 from apps.llm.models import AiSettingChange, GatewayBudget, LlmCall
 from apps.notifications.models import Notification
 from apps.profiles.models import Profile
@@ -50,6 +51,8 @@ def test_only_the_owner_changes_a_model_and_each_change_is_recorded(owner, make_
         "fit-judge",
         {},
     )
+    # The limit the client warns about at a high effort is the one the call is sent with.
+    assert judge["max_tokens"] == spec_for("fit-judge").max_tokens
     assert "embedder" not in [task["name"] for task in settings_now["tasks"]]
     assert {alias["alias"] for alias in settings_now["aliases"]} >= {"candidate-sonnet"}
 
