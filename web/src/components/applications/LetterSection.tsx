@@ -18,13 +18,16 @@ export function LetterSection({ application }: { application: ApplicationDetail 
   const canWrite = useCanWrite();
   const navigate = useNavigate();
   const analysed = Boolean(analysis.data && analysis.data.requirements.length > 0);
+  // When there is no letter and no way to draft one (the guest), the description is the whole
+  // card. Decided here, not with a CSS :has(:empty) rule: the card starts empty while the analysis
+  // loads, and the button was seen missing beside an analysed posting, most likely in Safari.
+  const hasContent = canWrite || Boolean(letters.data?.length) || start.isError;
 
   return (
     <Section
       title="Cover letter"
       description="A draft from your bullets and your own answers. Every sentence that says more than they do is flagged, before and after you edit it."
-      // Before there is a letter or a way to draft one, the description is the whole card.
-      contentClassName="has-[>div:empty]:hidden"
+      contentClassName={hasContent ? undefined : "hidden"}
     >
       <div className="flex flex-col gap-4 text-sm">
         {letters.data && letters.data.length > 0 && (
@@ -42,6 +45,9 @@ export function LetterSection({ application }: { application: ApplicationDetail 
               </li>
             ))}
           </ul>
+        )}
+        {canWrite && !analysed && (
+          <p className="text-muted-foreground">Read the posting against your bank first.</p>
         )}
         {canWrite && analysed && (
           <div>

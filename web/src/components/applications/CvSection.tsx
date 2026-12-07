@@ -21,13 +21,16 @@ export function CvSection({ application }: { application: ApplicationDetail }) {
   const navigate = useNavigate();
   const [language, setLanguage] = useState<string>("");
   const analysed = Boolean(analysis.data && analysis.data.requirements.length > 0);
+  // When there is no CV and no way to start one (the guest), the description is the whole card.
+  // Decided here, not with a CSS :has(:empty) rule, which a browser may not apply again once
+  // content arrives in a card that started empty.
+  const hasContent = canWrite || builds.isError || Boolean(builds.data?.length) || start.isError;
 
   return (
     <Section
       title="Tailored CV"
       description="Built from your bank for this posting. The model proposes a rewrite of each bullet; code keeps only the ones that claim nothing your bullets do not say, and you decide each line."
-      // When there is no CV and no way to start one (the guest), the description is the whole card.
-      contentClassName="has-[>div:empty]:hidden"
+      contentClassName={hasContent ? undefined : "hidden"}
     >
       <div className="flex flex-col gap-4 text-sm">
         {builds.isError && <ErrorAlert>{builds.error.message}</ErrorAlert>}

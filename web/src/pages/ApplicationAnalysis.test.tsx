@@ -65,7 +65,7 @@ const READY = {
 };
 
 function page() {
-  renderPage(<ApplicationPage />, { route: "/applications/:id", path: "/applications/5" });
+  return renderPage(<ApplicationPage />, { route: "/applications/:id", path: "/applications/5" });
 }
 
 describe("the posting against the bank", () => {
@@ -134,6 +134,33 @@ describe("the posting against the bank", () => {
     await user.click(screen.getByRole("button", { name: "Start a tailored CV" }));
     const sent = requests.find((request) => request.method === "POST" && request.url.endsWith("/cv-builds"));
     expect(await sent?.json()).toEqual({ language: "en-CA" });
+  });
+
+  it("says the letter waits for the analysis, as the CV does, and offers a draft once it is read", async () => {
+    serve({
+      "GET /api/applications/5": () => json(200, DETAIL),
+      "GET /api/applications/5/analysis": () => empty(404),
+      "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/applications/5/cv-builds": () => json(200, []),
+      "GET /api/applications/5/cover-letters": () => json(200, []),
+    });
+    const { unmount } = page();
+    await screen.findByRole("button", { name: "Read the posting against my bank" });
+    // One line in the CV card and one in the letter card, instead of a letter card with nothing.
+    expect(await screen.findAllByText("Read the posting against your bank first.")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Draft a cover letter" })).not.toBeInTheDocument();
+    unmount();
+
+    serve({
+      "GET /api/applications/5": () => json(200, DETAIL),
+      "GET /api/applications/5/analysis": () => json(200, READY),
+      "GET /api/tracks": () => json(200, TRACKS),
+      "GET /api/applications/5/cv-builds": () => json(200, []),
+      "GET /api/applications/5/cover-letters": () => json(200, []),
+    });
+    page();
+    expect(await screen.findByRole("button", { name: "Draft a cover letter" })).toBeInTheDocument();
+    expect(screen.queryByText("Read the posting against your bank first.")).not.toBeInTheDocument();
   });
 
   it("says why there is no analysis when the model could not be asked", async () => {
