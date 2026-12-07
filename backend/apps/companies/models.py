@@ -139,3 +139,57 @@ class OfficeSearch(CatalogModel):
 
     def __str__(self) -> str:
         return f"{self.company} in {self.city}: {self.name or 'nothing found'}"
+
+
+class LookupStatus(models.TextChoices):
+    LOOKING = "looking", "Looking"
+    FOUND = "found", "Found"
+    NOTHING_FOUND = "nothing_found", "Nothing that could be checked"
+    # The call did not run or did not answer; a person may ask again.
+    NOT_EVALUATED = "not_evaluated", "Not evaluated"
+
+
+class OfficeLookup(CatalogModel):
+    """An office looked up on the company's own site by a model with web search (ADR 0057).
+
+    Asked for by a person, once per company and city, and kept for everyone like a search on the
+    map. The address is kept only when the words of a page on the site, as the search returned
+    them, contain it; it is still only offered, for a person to confirm.
+    """
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="office_lookups")
+    city = models.CharField(max_length=100)
+    # The site searched, as a bare domain ("example.com").
+    domain = models.CharField(max_length=253)
+    status = models.CharField(max_length=16, choices=LookupStatus.choices)
+    requested_at = models.DateTimeField()
+    finished_at = models.DateTimeField(null=True, blank=True)
+    # Why it was not evaluated: the call's outcome, such as "over_budget".
+    outcome = models.CharField(max_length=32, blank=True, default="")
+    address = models.CharField(max_length=300, blank=True, default="")
+    # The page whose words show the address, and those words.
+    page = models.URLField(max_length=2000, blank=True, default="")
+    quote = models.CharField(max_length=1000, blank=True, default="")
+    # Other pages of the site the search found ({"url", "title"}), for a person to read.
+    pages = models.JSONField(default=list, blank=True)
+    # Where the geocoder placed the address, when one is switched on and could.
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["company", "city"], name="office_lookup_once"),
+            models.CheckConstraint(
+                condition=models.Q(status__in=LookupStatus.values), name="office_lookup_status"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(latitude__isnull=True, longitude__isnull=True)
+                    | models.Q(latitude__isnull=False, longitude__isnull=False)
+                ),
+                name="office_lookup_coordinates_are_a_pair",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.company} in {self.city} on {self.domain}: {self.status}"

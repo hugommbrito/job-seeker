@@ -17,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
+from apps.llm.gateway import WebSearch
 from apps.llm.models import LlmCall
 from apps.llm.service import ModelTask, input_hash
 
@@ -156,6 +157,30 @@ def _cover_letter(entity_id: int) -> tuple[ModelTask, str] | None:
     return letters.LETTER, letters.model_input(letter, language)
 
 
+def _office_lookup(entity_id: int) -> tuple[ModelTask, str] | None:
+    from apps.companies.models import OfficeLookup
+    from apps.geo import web_lookup
+
+    lookup = OfficeLookup.objects.filter(pk=entity_id).select_related("company").first()
+    if lookup is None:
+        return None
+    content = web_lookup.model_input(lookup.company.name, lookup.domain, lookup.city)
+    return web_lookup.OFFICE_FINDER, content
+
+
+def web_search_of(call: LlmCall) -> WebSearch | None:
+    """The search a call carried, so that a trial of it on another model carries it too. Only
+    the office lookup has one (ADR 0057); without it, a model asked for that task's answer would
+    have nothing to cite and could only make citations up."""
+    from apps.companies.models import OfficeLookup
+    from apps.geo import web_lookup
+
+    if (call.task, call.entity_type) != ("office-finder", "office_lookup"):
+        return None
+    domain = OfficeLookup.objects.filter(pk=call.entity_id).values_list("domain", flat=True).first()
+    return web_lookup.web_search_for(domain) if domain else None
+
+
 BUILDERS: dict[tuple[str, str], Builder] = {
     ("extractor", "job_posting"): _job_posting,
     ("extractor", "user_posting"): _capture,
@@ -166,6 +191,7 @@ BUILDERS: dict[tuple[str, str], Builder] = {
     ("bank-import", "experience_import"): _experience_import,
     ("writer", "cv_build"): _cv_build,
     ("writer", "cover_letter"): _cover_letter,
+    ("office-finder", "office_lookup"): _office_lookup,
 }
 
 # Calls that are not one source's prompt, and why.

@@ -4,6 +4,8 @@
 ("no tools") and [ADR 0055](0055-an-office-is-searched-for-by-name-and-offered-not-placed.md),
 and answers the step that [ADR 0036](0036-an-office-is-asked-about-once-per-company-and-city.md)
 left for its own decision. It waits on the gateway check below and on the owner's decision.
+Taken up, with one call that asks for no JSON in place of a schema-bound answer, by
+[ADR 0057](0057-an-office-is-looked-up-on-the-companys-site-in-one-call-checked-against-what-it-cites.md).
 
 ## Context
 

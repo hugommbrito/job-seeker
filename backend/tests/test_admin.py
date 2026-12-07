@@ -168,10 +168,12 @@ def test_the_owner_edits_the_catalog_and_reads_the_records(owner):
             "offices-0-latitude": "43.648000",
             "offices-0-longitude": "-79.380000",
             "offices-0-geocode_source": "manual",
-            # The searches on the map by name are listed read-only; the page still sends their
-            # form's counts.
+            # The searches on the map and the lookups on the site are listed read-only; the page
+            # still sends their forms' counts.
             "office_searches-TOTAL_FORMS": "0",
             "office_searches-INITIAL_FORMS": "0",
+            "office_lookups-TOTAL_FORMS": "0",
+            "office_lookups-INITIAL_FORMS": "0",
         },
         HTTP_HOST=HOST,
     )

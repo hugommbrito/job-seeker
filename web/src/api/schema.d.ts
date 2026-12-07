@@ -1644,6 +1644,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reviews/{review_id}/look-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look Up Office
+         * @description Have the worker look the office up on the company's own site (ADR 0057): one model call
+         *     with web search, counted in the person's daily calls. What it finds is kept for everyone,
+         *     and is only offered: the person still adds the office.
+         */
+        post: operations["apps_ranking_api_look_up_office"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reviews/{review_id}/office": {
         parameters: {
             query?: never;
@@ -3404,6 +3426,33 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * LookupOut
+         * @description An office looked up on the company's own site (ADR 0057). The address, the words and the
+         *     titles come from the web: the page shows them as text, and links only to the company's site.
+         */
+        LookupOut: {
+            /** Address */
+            address: string;
+            /** Domain */
+            domain: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Outcome */
+            outcome: string;
+            /** Page */
+            page: string;
+            /** Pages */
+            pages: components["schemas"]["PageOut"][];
+            /** Quote */
+            quote: string;
+            /** Status */
+            status: string;
+        };
         /** MailAccountIn */
         MailAccountIn: {
             /** Address */
@@ -3588,6 +3637,13 @@ export interface components {
          * @enum {string}
          */
         Outcome: "rejected" | "ghosted" | "withdrawn";
+        /** PageOut */
+        PageOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /**
          * PlaceOut
          * @description A place found on the map by the company's name. It may be another business with the
@@ -3994,6 +4050,9 @@ export interface components {
             id: number;
             /** Kind */
             kind: string;
+            /** Look Up On */
+            look_up_on: string;
+            lookup: components["schemas"]["LookupOut"] | null;
             posting: components["schemas"]["PostingBrief"];
             /** Postings */
             postings: components["schemas"]["PostingBrief"][];
@@ -7446,6 +7505,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    apps_ranking_api_look_up_office: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupOut"];
+                };
             };
         };
     };

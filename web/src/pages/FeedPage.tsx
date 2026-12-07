@@ -23,6 +23,7 @@ import {
   type Feed,
   type FeedItem,
   type FeedView,
+  type Lookup,
   type Review,
   useAddOffice,
   useDismissReview,
@@ -30,6 +31,7 @@ import {
   useFeedItem,
   useHiddenCompanies,
   useHideCompany,
+  useLookUpOffice,
   useReviews,
   useSaveToBoard,
   useShowCompanyAgain,
@@ -400,21 +402,90 @@ function postingTitles(review: Review): string {
   return `${titles.slice(0, 2).join(", ")} and ${titles.length - 2} more`;
 }
 
+/** Why a lookup on a company's site did not finish, in words. */
+const LOOKUP_NOT_EVALUATED: Record<string, string> = {
+  over_budget: "your model calls for today are used up",
+  unavailable: "no model gateway is configured",
+  paused: "the lookup is paused in the AI settings",
+  error: "the call to the model failed",
+};
+
+/** What a lookup on the company's own site found, or why it found nothing. Its words come from
+ * the web: shown as text, and linked only to pages of the company's own site. */
+function LookupNote({ lookup, city }: { lookup: Lookup; city: string }) {
+  const site = lookup.domain;
+  if (lookup.status === "looking") {
+    return (
+      <p className="text-muted-foreground" role="status">
+        Looking for the office on {site}…
+      </p>
+    );
+  }
+  if (lookup.status === "found") {
+    return (
+      <p className="text-muted-foreground">
+        {site} gives “{lookup.address}”, filled in below. Its{" "}
+        <a className="link" href={lookup.page} target="_blank" rel="noreferrer noopener">
+          page
+        </a>{" "}
+        reads: “{lookup.quote}”. Check it before you add it.
+      </p>
+    );
+  }
+  if (lookup.status === "nothing_found") {
+    return (
+      <div className="flex flex-col gap-1 text-muted-foreground">
+        <p>
+          Nothing on {site} gave an address{city ? ` in ${city}` : ""} that could be checked
+          word for word.
+          {lookup.pages.length > 0 && " Pages it found:"}
+        </p>
+        {lookup.pages.length > 0 && (
+          <ul className="flex flex-col gap-0.5">
+            {lookup.pages.map((page) => (
+              <li key={page.url}>
+                <a className="link break-all" href={page.url} target="_blank" rel="noreferrer noopener">
+                  {page.title || page.url}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+  const reason = LOOKUP_NOT_EVALUATED[lookup.outcome] ?? lookup.outcome.replaceAll("_", " ");
+  return (
+    <p className="text-muted-foreground">
+      The lookup on {site} did not finish{reason ? `: ${reason}` : ""}. You can try again.
+    </p>
+  );
+}
+
 /** One thing only the person can settle: where a company's office is in one city. Asked once
  * for every posting that waits on it, with whatever is already known filled in. A place the
- * map found under the company's name fills the form too, but is only added once the person
- * has checked it and pressed the button: another business can have the same name. */
+ * map found under the company's name, or an address the company's own site gives, fills the
+ * form too, but is only added once the person has checked it and pressed the button. */
 function ReviewRow({ review }: { review: Review }) {
   const canWrite = useCanWrite();
   const addOffice = useAddOffice();
   const dismiss = useDismissReview();
+  const lookUp = useLookUpOffice();
   const found = review.suggestion;
-  const [address, setAddress] = useState(found ? found.address : review.address);
+  const onSite = review.lookup?.status === "found" ? review.lookup : null;
+  const coordinate = (value: number | null | undefined) => (value == null ? "" : String(value));
+  const [address, setAddress] = useState(
+    found ? found.address : onSite ? onSite.address : review.address,
+  );
   const [city, setCity] = useState(review.city);
-  const [latitude, setLatitude] = useState(found ? String(found.latitude) : "");
-  const [longitude, setLongitude] = useState(found ? String(found.longitude) : "");
+  const [latitude, setLatitude] = useState(
+    coordinate(found ? found.latitude : onSite?.latitude),
+  );
+  const [longitude, setLongitude] = useState(
+    coordinate(found ? found.longitude : onSite?.longitude),
+  );
   const company = review.posting.company_name;
-  const error = addOffice.error ?? dismiss.error;
+  const error = addOffice.error ?? dismiss.error ?? lookUp.error;
   const lookup = `https://www.openstreetmap.org/search?query=${encodeURIComponent(
     [company, review.address || review.city].filter(Boolean).join(" "),
   )}`;
@@ -463,7 +534,7 @@ function ReviewRow({ review }: { review: Review }) {
               )}{" "}
               before you add it.
             </p>
-          ) : review.address_not_found ? (
+          ) : onSite ? null : review.address_not_found ? (
             <p className="text-muted-foreground">
               OpenStreetMap could not place the address on record. Correct it, or give the
               coordinates.
@@ -474,6 +545,24 @@ function ReviewRow({ review }: { review: Review }) {
                 An address is on record; only the coordinates are missing.
               </p>
             )
+          )}
+          {!found && review.lookup && <LookupNote lookup={review.lookup} city={review.city} />}
+          {canWrite && review.look_up_on && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={lookUp.isPending}
+                onClick={() => lookUp.mutate(review.id)}
+              >
+                Look it up on {review.look_up_on}
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                One model call with a web search of that site, a few cents, counted in your daily
+                calls. What it finds is kept for everyone.
+              </span>
+            </div>
           )}
         </div>
       </div>
@@ -558,7 +647,8 @@ function NeedsYou() {
     <Section title="Waiting for you">
       <ul className="flex flex-col divide-y">
         {reviews.data.map((review) => (
-          <ReviewRow key={review.id} review={review} />
+          // A lookup that finishes fills the form in again, from what it found.
+          <ReviewRow key={`${review.id}-${review.lookup?.status ?? ""}`} review={review} />
         ))}
       </ul>
     </Section>

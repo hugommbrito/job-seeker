@@ -323,9 +323,9 @@ prints `0`.
 6. **Run the spike** (implementation plan, section 3.4), on the worker:
    `docker exec <worker-container> entrypoint manage llm_spike`. It makes six small calls and
    prints PASS or FAIL for structured output, caching, adaptive thinking with effort, refusal
-   fallbacks, and web search with structured output (the last two are informational; the web
-   search line is the check that [ADR 0056](../adr/0056-an-office-looked-up-on-the-web-is-offered-like-one-found-on-the-map.md)
-   waits on, and its detail says whether results and citations came back; an HTTP 400 there can
+   fallbacks, and web search with citations (the last two are informational; the web search
+   line is what the office lookup of [ADR 0057](../adr/0057-an-office-is-looked-up-on-the-companys-site-in-one-call-checked-against-what-it-cites.md)
+   needs, and its detail says how many results and citations came back; an HTTP 400 there can
    mean that the gateway refused the tool or that web search is off for the organisation in the
    Claude Console). If any of the first three fails, set
    `LLM_GATEWAY_URL` to `http://litellm:4000/anthropic` and `LLM_MODEL_EXTRACTOR` (and
@@ -1630,3 +1630,30 @@ before the cause was kept: a cover letter's call failed with a bare `http_400`, 
 by hand from the worker showed the credit was gone while the key had spent US$ 28 of US$ 60.
 Postings left unjudged by an error stay in the queue; a CV or letter asked for meanwhile has to
 be asked for again.
+
+### 12.4 Looking an office up on the company's site
+
+An office question in "Waiting for you" offers **Look it up on <site>** when the company has a
+site on record, the map found nothing under its name (9.7), and no lookup has been made. The
+worker then makes one model call with Anthropic's web search, held to that site, and keeps the
+address only when the words of a page on it, as the search returns them, contain it
+([ADR 0057](../adr/0057-an-office-is-looked-up-on-the-companys-site-in-one-call-checked-against-what-it-cites.md)).
+The address fills the form with a link to its page; the person still adds the office. It is the
+only call that carries a tool. No variable: it uses the extractor's alias, which the worker's
+key already has, and is listed on **AI usage** as "Looking an office up on the web", with its
+own model, effort and pause.
+
+1. The commit carries a migration that adds one empty shared table. Take a manual backup before
+   deploying it, as for any migration.
+2. **Verify** the gateway passes the tool through: run `llm_spike` (7.3, step 6) and read its
+   "web search with citations" line. A PASS with citations from `osmfoundation.org` means the
+   lookup can work. A FAIL with `searches=0, results=0` means the tool was dropped: try LiteLLM's
+   pass-through route as step 6 describes, on a test call first. An HTTP 400 can also mean web
+   search is turned off for the organisation in the Claude Console.
+3. **Verify** a lookup: on a question whose company has a site, press the button. Within a
+   minute the card says what the site gives, with the page's words, or that nothing on it could
+   be checked, with the pages it found. The call is listed on **AI usage**, its cost including
+   one cent per search. A lookup that did not run says why and can be asked for again.
+
+Each lookup is listed on the company's page in the admin under "lookups on the company's site".
+Deleting one lets a person ask for it again.

@@ -51,6 +51,8 @@ EMBEDDING_PRICES: dict[str, Decimal] = {
 }
 
 MILLION = Decimal(1_000_000)
+# A web search is billed per search, on top of the tokens its results add: $10 a thousand.
+WEB_SEARCH_PRICE = Decimal("0.01")
 
 
 def estimate_embedding(model: str, tokens: int) -> Decimal | None:
@@ -77,7 +79,13 @@ def price_for(model: str) -> Price | None:
 
 
 def estimate(
-    model: str, *, input_tokens: int, output_tokens: int, cache_write: int, cache_read: int
+    model: str,
+    *,
+    input_tokens: int,
+    output_tokens: int,
+    cache_write: int,
+    cache_read: int,
+    web_searches: int = 0,
 ) -> Decimal | None:
     price = price_for(model)
     if price is None:
@@ -88,4 +96,5 @@ def estimate(
         + cache_write * price.cache_write
         + cache_read * price.cache_read
     )
-    return (total / MILLION).quantize(Decimal("0.000001"))
+    tokens = total / MILLION
+    return (tokens + web_searches * WEB_SEARCH_PRICE).quantize(Decimal("0.000001"))

@@ -309,6 +309,14 @@ LLM_TASKS: dict[str, dict[str, Any]] = {
         "effort": "low",
         "max_tokens": 8000,
     },
+    # Looking an office up on a company's own site, with web search, when a person asks
+    # (ADR 0057). The extractor's alias, which the worker's key already has; the answer is one
+    # line, and the searches' results count as input, not output.
+    "office-finder": {
+        "model": env("LLM_MODEL_EXTRACTOR", "extractor"),
+        "effort": "low",
+        "max_tokens": 8000,
+    },
 }
 for _task in LLM_TASKS.values():
     _task.setdefault("max_tokens", 16000)

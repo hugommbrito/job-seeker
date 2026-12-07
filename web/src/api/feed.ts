@@ -11,6 +11,7 @@ export type Requirement = components["schemas"]["RequirementOut"];
 export type PostingBrief = components["schemas"]["PostingBrief"];
 export type HiddenCompany = components["schemas"]["HiddenCompanyOut"];
 export type Review = components["schemas"]["ReviewOut"];
+export type Lookup = components["schemas"]["LookupOut"];
 export type OfficeInput = components["schemas"]["OfficeIn"];
 export type FeedView = "ranked" | "waiting" | "ruled_out";
 export type Thumb = "up" | "down" | "";
@@ -136,6 +137,22 @@ export function useReviews() {
       if (!data) fail(response, error, "Could not load what is waiting for you.");
       return data;
     },
+    // A lookup on a company's site runs on the worker for a minute or so: asked again until done.
+    refetchInterval: (query) =>
+      query.state.data?.some((review) => review.lookup?.status === "looking") ? 3000 : false,
+  });
+}
+
+export function useLookUpOffice() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> => {
+      const { error, response } = await api.POST("/api/reviews/{review_id}/look-up", {
+        params: { path: { review_id: id } },
+      });
+      if (!response.ok) fail(response, error, "Could not start the lookup.");
+    },
+    onSuccess: refresh,
   });
 }
 

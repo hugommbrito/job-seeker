@@ -4594,6 +4594,90 @@
         "title": "LoginIn",
         "type": "object"
       },
+      "LookupOut": {
+        "description": "An office looked up on the company's own site (ADR 0057). The address, the words and the\ntitles come from the web: the page shows them as text, and links only to the company's site.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PageOut"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "domain",
+          "address",
+          "page",
+          "quote",
+          "pages",
+          "latitude",
+          "longitude",
+          "outcome",
+          "finished_at"
+        ],
+        "title": "LookupOut",
+        "type": "object"
+      },
       "MailAccountIn": {
         "properties": {
           "address": {
@@ -5108,6 +5192,24 @@
         ],
         "title": "Outcome",
         "type": "string"
+      },
+      "PageOut": {
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "title"
+        ],
+        "title": "PageOut",
+        "type": "object"
       },
       "PlaceOut": {
         "description": "A place found on the map by the company's name. It may be another business with the\nsame name, so it is offered with a link to check it, never taken as the office (ADR 0055).",
@@ -6224,6 +6326,20 @@
             "title": "Kind",
             "type": "string"
           },
+          "look_up_on": {
+            "title": "Look Up On",
+            "type": "string"
+          },
+          "lookup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LookupOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "posting": {
             "$ref": "#/components/schemas/PostingBrief"
           },
@@ -6255,6 +6371,8 @@
           "address",
           "address_not_found",
           "suggestion",
+          "look_up_on",
+          "lookup",
           "created_at"
         ],
         "title": "ReviewOut",
@@ -12941,6 +13059,44 @@
           }
         ],
         "summary": "Dismiss Review",
+        "tags": [
+          "feed"
+        ]
+      }
+    },
+    "/api/reviews/{review_id}/look-up": {
+      "post": {
+        "description": "Have the worker look the office up on the company's own site (ADR 0057): one model call\nwith web search, counted in the person's daily calls. What it finds is kept for everyone,\nand is only offered: the person still adds the office.",
+        "operationId": "apps_ranking_api_look_up_office",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Look Up Office",
         "tags": [
           "feed"
         ]

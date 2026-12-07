@@ -23,9 +23,13 @@ from apps.llm.config import spec_for
 from apps.llm.gateway import (
     FALLBACK_BETA,
     AnthropicGateway,
+    Cited,
     GatewayRequest,
     GatewayResult,
+    SearchAnswer,
+    SearchResult,
     Usage,
+    WebSearch,
     gateway_key,
     get_gateway,
 )
@@ -150,6 +154,107 @@ def test_the_stop_reason_is_read_before_the_answer(response, outcome, error):
     assert result.outcome == outcome
     assert result.error == error
     assert result.output is None
+
+
+def searched(text="ADDRESS: 1 Example Street, Toronto", cited="Visit 1 Example Street, Toronto"):
+    """What the API answers to a call with web search: the search, its results, and the text,
+    split where it cites a passage."""
+    return [
+        {"type": "server_tool_use", "id": "srv_1", "name": "web_search", "input": {"query": "q"}},
+        {
+            "type": "web_search_tool_result",
+            "tool_use_id": "srv_1",
+            "content": [
+                {
+                    "type": "web_search_result",
+                    "url": "https://example.com/contact",
+                    "title": "Contact",
+                    "encrypted_content": "e",
+                    "page_age": None,
+                }
+            ],
+        },
+        {"type": "text", "text": "ADDRESS: "},
+        {
+            "type": "text",
+            "text": text.removeprefix("ADDRESS: "),
+            "citations": [
+                {
+                    "type": "web_search_result_location",
+                    "url": "https://example.com/contact",
+                    "title": "Contact",
+                    "encrypted_index": "i",
+                    "cited_text": cited,
+                }
+            ],
+        },
+    ]
+
+
+def test_a_call_with_web_search_carries_that_one_tool_and_keeps_what_the_search_returned():
+    seen = []
+
+    def handler(http_request):
+        seen.append(json.loads(http_request.content))
+        return httpx2.Response(
+            200, json=message(content=searched(), server_tool_use={"web_search_requests": 2})
+        )
+
+    search = WebSearch(domains=("example.com",), max_uses=3)
+    result = mocked(handler).run(request(output=SearchAnswer, web_search=search))
+    body = seen[0]
+    assert body["tools"] == [
+        {
+            "type": "web_search_20260209",
+            "name": "web_search",
+            "max_uses": 3,
+            "allowed_domains": ["example.com"],
+        }
+    ]
+    # No JSON is asked for: the API refuses citations beside it, and they are the proof.
+    assert body["output_config"] == {"effort": "low"}
+    assert result.outcome == CallOutcome.OK
+    assert result.usage.web_search_requests == 2
+    assert result.output == SearchAnswer(
+        text="ADDRESS: 1 Example Street, Toronto",
+        citations=[
+            Cited(
+                url="https://example.com/contact",
+                title="Contact",
+                cited_text="Visit 1 Example Street, Toronto",
+            )
+        ],
+        results=[SearchResult(url="https://example.com/contact", title="Contact")],
+        searches=2,
+    )
+
+
+def test_a_search_that_stopped_half_way_or_failed_is_said_so():
+    search = WebSearch(domains=("example.com",))
+    paused = message(content=searched(), stop_reason="pause_turn")
+    result = mocked(lambda _r: httpx2.Response(200, json=paused)).run(
+        request(output=SearchAnswer, web_search=search)
+    )
+    assert (result.outcome, result.error, result.output) == (
+        CallOutcome.INVALID,
+        "stop_pause_turn",
+        None,
+    )
+
+    failed = [
+        {
+            "type": "web_search_tool_result",
+            "tool_use_id": "srv_1",
+            "content": {"type": "web_search_tool_result_error", "error_code": "max_uses_exceeded"},
+        },
+        {"type": "text", "text": "NOT FOUND"},
+    ]
+    result = mocked(lambda _r: httpx2.Response(200, json=message(content=failed))).run(
+        request(output=SearchAnswer, web_search=search)
+    )
+    assert result.outcome == CallOutcome.OK
+    assert result.output.search_errors == ["max_uses_exceeded"]
+    assert (result.output.text, result.output.citations) == ("NOT FOUND", [])
     # A failed call was still billed, so its usage is kept.
     assert result.usage.input_tokens == 100
 
@@ -279,6 +384,15 @@ def test_cost_estimate():
         cache_read=0,
     )
     assert cost == Decimal("6.000000")
+    # Each web search is billed on top of the tokens, at $10 a thousand.
+    assert estimate(
+        "claude-opus-5-5",
+        input_tokens=1_000_000,
+        output_tokens=100_000,
+        cache_write=0,
+        cache_read=0,
+        web_searches=3,
+    ) == Decimal("6.030000")
     # The gateway answers with the alias it was asked for: each is priced as the model behind it.
     assert estimate(
         "extractor", input_tokens=0, output_tokens=0, cache_write=0, cache_read=1_000_000
@@ -547,11 +661,10 @@ def test_the_spike_passes_on_a_gateway_that_does_everything():
         ("prompt caching", True),
         ("adaptive thinking with effort", True),
         ("refusal fallbacks (not gating)", True),
-        ("web search with structured output (not gating)", True),
+        ("web search with citations (not gating)", True),
     ]
     assert checks[-1].detail == (
-        "stop_reason=end_turn, searches=1, results returned: True, citations=1, "
-        "answer from osmfoundation.org: True"
+        "stop_reason=end_turn, searches=1, results=1, citations=1, from osmfoundation.org: 1"
     )
 
 
@@ -562,8 +675,7 @@ def test_the_spike_reports_what_the_gateway_lacks():
             return httpx2.Response(400, json={"error": {"type": "invalid_request_error"}})
         if body.get("tools"):
             # A gateway that drops the tool: the model answers from memory, with no search.
-            answer = {"address": "1 Example Street", "source_url": "https://example.test"}
-            return httpx2.Response(200, json=message(json.dumps(answer)))
+            return httpx2.Response(200, json=message("It is at 1 Example Street."))
         return httpx2.Response(200, json=message())
 
     checks = {check.name: check for check in run_spike(mocked(handler).client, "extractor")}
@@ -572,9 +684,9 @@ def test_the_spike_reports_what_the_gateway_lacks():
     assert checks["prompt caching"].detail == "cache_read_input_tokens=[0, 0]"
     assert not checks["refusal fallbacks (not gating)"].passed
     assert checks["refusal fallbacks (not gating)"].gating is False
-    searching = checks["web search with structured output (not gating)"]
+    searching = checks["web search with citations (not gating)"]
     assert (searching.passed, searching.gating) == (False, False)
-    assert "results returned: False, citations=0" in searching.detail
+    assert "searches=0, results=0, citations=0" in searching.detail
 
 
 def test_the_spike_command_needs_a_gateway(monkeypatch, settings):

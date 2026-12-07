@@ -11,7 +11,7 @@ which filter did it and on what fact; one not judged yet says why.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
@@ -30,8 +30,10 @@ from apps.accounts.demo import demo_denied, demo_readable
 from apps.applications import services as applications
 from apps.applications.api import ApplicationOut
 from apps.applications.models import Application
-from apps.companies.models import CompanyOffice
+from apps.companies.models import CompanyOffice, LookupStatus, OfficeLookup
 from apps.geo.offices import NOT_FOUND, names_city, office_search_for, unlocated_office_in
+from apps.geo.tasks import look_up_office as look_up_office_task
+from apps.geo.web_lookup import lookup_for, on_site, site_domain
 from apps.postings.models import JobPosting
 from apps.profiles.models import Profile
 from apps.profiles.settings import SoftSettings
@@ -437,6 +439,32 @@ class PlaceOut(Schema):
     link: str
 
 
+class PageOut(Schema):
+    url: str
+    title: str
+
+
+class LookupOut(Schema):
+    """An office looked up on the company's own site (ADR 0057). The address, the words and the
+    titles come from the web: the page shows them as text, and links only to the company's site.
+    """
+
+    status: str
+    # The site that was searched.
+    domain: str
+    # When found: the address, the page whose words show it, and those words.
+    address: str
+    page: str
+    quote: str
+    # Pages of the site the search found, for the person to read when nothing was checked.
+    pages: list[PageOut]
+    latitude: float | None
+    longitude: float | None
+    # Why it was not evaluated, such as "over_budget".
+    outcome: str
+    finished_at: datetime | None
+
+
 class ReviewOut(Schema):
     """One question for the person. An office is asked about once per company and city, with
     every posting that waits on it, and with what is already known filled in."""
@@ -455,6 +483,10 @@ class ReviewOut(Schema):
     address_not_found: bool
     # A place the map has under the company's name in the city, for the person to check.
     suggestion: PlaceOut | None
+    # The site the office can be looked up on now, or "" when it cannot: the company has no
+    # site, the map found a place, or the lookup has been made or is under way.
+    look_up_on: str
+    lookup: LookupOut | None
     created_at: datetime
 
 
@@ -522,6 +554,52 @@ def _suggestion(review: NeedsReview, city: str) -> PlaceOut | None:
     )
 
 
+# A lookup still marked as under way after this long was lost with its worker; it may be asked
+# for again.
+LOOKUP_STALLED_AFTER = timedelta(minutes=10)
+
+
+def _may_ask_again(lookup: OfficeLookup) -> bool:
+    if lookup.status == LookupStatus.NOT_EVALUATED:
+        return True
+    stalled = timezone.now() - LOOKUP_STALLED_AFTER
+    return lookup.status == LookupStatus.LOOKING and lookup.requested_at < stalled
+
+
+def _lookup_out(lookup: OfficeLookup) -> LookupOut:
+    found = lookup.status == LookupStatus.FOUND
+    return LookupOut(
+        status=lookup.status,
+        domain=lookup.domain,
+        address=lookup.address if found else "",
+        page=lookup.page if found and on_site(lookup.page, lookup.domain) else "",
+        quote=lookup.quote if found else "",
+        pages=[
+            PageOut(url=page["url"], title=str(page.get("title", "")))
+            for page in lookup.pages
+            if isinstance(page, dict)
+            and isinstance(page.get("url"), str)
+            and on_site(page["url"], lookup.domain)
+        ],
+        latitude=float(lookup.latitude) if lookup.latitude is not None else None,
+        longitude=float(lookup.longitude) if lookup.longitude is not None else None,
+        outcome=lookup.outcome,
+        finished_at=lookup.finished_at,
+    )
+
+
+def _lookup(review: NeedsReview, city: str, suggested: bool) -> tuple[str, LookupOut | None]:
+    """The site the office can be looked up on now ("" when not), and the lookup made."""
+    company = review.posting.company
+    if company is None or not city:
+        return "", None
+    lookup = lookup_for(company, city)
+    domain = site_domain(company)
+    open_to_ask = lookup is None or _may_ask_again(lookup)
+    look_up_on = domain if domain and not suggested and open_to_ask else ""
+    return look_up_on, _lookup_out(lookup) if lookup is not None else None
+
+
 @reviews_router.get("", response=list[ReviewOut])
 @demo_readable
 def reviews(request: HttpRequest) -> list[ReviewOut]:
@@ -538,6 +616,8 @@ def reviews(request: HttpRequest) -> list[ReviewOut]:
         city = city_of(review.posting) if office else ""
         mates = [o.posting for o in waiting if o.pk != review.pk and _same_question(review, o)]
         address, not_found = _known_address(review, city) if office else ("", False)
+        suggestion = _suggestion(review, city) if office else None
+        look_up_on, lookup = _lookup(review, city, suggestion is not None) if office else ("", None)
         asked.append(
             ReviewOut(
                 id=review.pk,
@@ -548,7 +628,9 @@ def reviews(request: HttpRequest) -> list[ReviewOut]:
                 city=city,
                 address=address,
                 address_not_found=not_found,
-                suggestion=_suggestion(review, city) if office else None,
+                suggestion=suggestion,
+                look_up_on=look_up_on,
+                lookup=lookup,
                 created_at=review.created_at,
             )
         )
@@ -597,6 +679,42 @@ def add_office(request: HttpRequest, review_id: int, payload: OfficeIn) -> Statu
     ]
     _resolve([review, *answered])
     return Status(204, None)
+
+
+@reviews_router.post("/{int:review_id}/look-up", response={202: LookupOut})
+@demo_denied
+def look_up_office(request: HttpRequest, review_id: int) -> Status[LookupOut]:
+    """Have the worker look the office up on the company's own site (ADR 0057): one model call
+    with web search, counted in the person's daily calls. What it finds is kept for everyone,
+    and is only offered: the person still adds the office."""
+    review = get_object_or_404(open_reviews().filter(kind=OFFICE_UNKNOWN), pk=review_id)
+    company = review.posting.company
+    city = city_of(review.posting)
+    if company is None or not city:
+        raise HttpError(409, "This question names no company and city to look for.")
+    domain = site_domain(company)
+    if not domain:
+        raise HttpError(409, "The company has no site on record to look on.")
+    lookup = lookup_for(company, city)
+    if lookup is not None and not _may_ask_again(lookup):
+        raise HttpError(409, "This office has been looked up already.")
+    lookup = lookup or OfficeLookup(company=company, city=city)
+    lookup.domain = domain
+    lookup.status = LookupStatus.LOOKING
+    lookup.requested_at = timezone.now()
+    lookup.finished_at = None
+    lookup.outcome = lookup.address = lookup.page = lookup.quote = ""
+    lookup.pages = []
+    lookup.latitude = lookup.longitude = None
+    try:
+        with transaction.atomic():
+            lookup.save()
+    except IntegrityError as clash:
+        # Another person asked for the same office at the same moment.
+        raise HttpError(409, "This office is being looked up already.") from clash
+    user_id, lookup_id = current_user_id(), lookup.pk
+    transaction.on_commit(lambda: look_up_office_task.delay(user_id, lookup_id), robust=True)
+    return Status(202, _lookup_out(lookup))
 
 
 @reviews_router.post("/{int:review_id}/dismiss", response={204: None})

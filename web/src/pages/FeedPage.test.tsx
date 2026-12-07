@@ -292,6 +292,8 @@ describe("FeedPage", () => {
       address: "",
       address_not_found: false,
       suggestion: null,
+      look_up_on: "",
+      lookup: null,
       created_at: "2026-11-29T12:00:00Z",
     };
     const other = posting({ company_name: "Other Inc" });
@@ -352,6 +354,8 @@ describe("FeedPage", () => {
         longitude: -79.381,
         link: "https://www.openstreetmap.org/node/123",
       },
+      look_up_on: "",
+      lookup: null,
       created_at: "2026-11-29T12:00:00Z",
     };
     const other = posting({ company_name: "Other Inc" });
@@ -393,6 +397,91 @@ describe("FeedPage", () => {
     if (!second) throw new Error("no review for Other Inc");
     expect(within(second).getByText(/could not place the address on record/)).toBeInTheDocument();
     expect(within(second).getByLabelText("Latitude, if you know it")).toHaveValue("");
+  });
+
+  it("looks an office up on the company's site when asked, and shows what it could check", async () => {
+    document.cookie = "csrftoken=token";
+    const lookup = {
+      status: "found",
+      domain: "example.com",
+      address: "100 Example Street, Toronto",
+      page: "https://example.com/contact",
+      quote: "Our Toronto office: 100 Example Street, Toronto, ON",
+      pages: [],
+      latitude: 43.6455,
+      longitude: -79.381,
+      outcome: "",
+      finished_at: "2026-11-29T12:01:00Z",
+    };
+    const base = {
+      id: 3,
+      kind: "office_unknown",
+      detail: "Toronto, ON",
+      posting: posting(),
+      postings: [posting()],
+      city: "Toronto",
+      address: "",
+      address_not_found: false,
+      suggestion: null,
+      look_up_on: "example.com",
+      lookup: null,
+      created_at: "2026-11-29T12:00:00Z",
+    };
+    const other = posting({ company_name: "Other Inc" });
+    const third = posting({ company_name: "Third Co" });
+    const others = [
+      {
+        ...base, id: 4, posting: other, postings: [other], look_up_on: "",
+        lookup: {
+          ...lookup, status: "nothing_found", domain: "other.example", address: "", page: "", quote: "",
+          latitude: null, longitude: null,
+          pages: [{ url: "https://other.example/careers", title: "Careers at Other" }],
+        },
+      },
+      {
+        ...base, id: 5, posting: third, postings: [third], look_up_on: "third.example",
+        lookup: { ...lookup, status: "not_evaluated", domain: "third.example", outcome: "over_budget" },
+      },
+    ];
+    let asked = false;
+    const requests = serve({
+      ...QUIET,
+      "GET /api/reviews": () =>
+        json(200, [asked ? { ...base, look_up_on: "", lookup } : base, ...others]),
+      "GET /api/feed": () => json(200, feed([])),
+      "POST /api/reviews/3/look-up": () => {
+        asked = true;
+        return json(202, { ...lookup, status: "looking" });
+      },
+    });
+    const user = userEvent.setup();
+    page();
+
+    const button = await screen.findByRole("button", { name: "Look it up on example.com" });
+    // Said beside each button: a paid call, counted for the person.
+    expect(screen.getAllByText(/a few cents, counted in your daily calls/)).toHaveLength(2);
+    await user.click(button);
+    expect(requests.some((r) => r.url.endsWith("/api/reviews/3/look-up"))).toBe(true);
+
+    // What the site gives fills the form, with the page and its words, to be checked.
+    expect(await screen.findByText(/example.com gives “100 Example Street, Toronto”/)).toBeInTheDocument();
+    expect(screen.getByText(/reads: “Our Toronto office: 100 Example Street, Toronto, ON”/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "page" })).toHaveAttribute("href", "https://example.com/contact");
+    const first = screen.getAllByRole("listitem").find((row) => within(row).queryByText("Example Corp"));
+    if (!first) throw new Error("no review for Example Corp");
+    expect(within(first).getByLabelText("Street address")).toHaveValue("100 Example Street, Toronto");
+    expect(within(first).getByLabelText("Longitude")).toHaveValue("-79.381");
+    expect(screen.queryByRole("button", { name: "Look it up on example.com" })).not.toBeInTheDocument();
+
+    // Nothing that could be checked: the site's pages it found, to read.
+    expect(screen.getByText(/Nothing on other.example gave an address in Toronto/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Careers at Other" })).toHaveAttribute(
+      "href",
+      "https://other.example/careers",
+    );
+    // A lookup that did not run says why, and can be asked for again.
+    expect(screen.getByText(/did not finish: your model calls for today are used up/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Look it up on third.example" })).toBeInTheDocument();
   });
 
   it("shows the guest an empty feed and nothing to press", async () => {

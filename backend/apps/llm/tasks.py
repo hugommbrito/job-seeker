@@ -8,7 +8,7 @@ from celery import shared_task
 
 from apps.llm import budget
 from apps.llm.models import LlmCall
-from apps.llm.rebuild import task_and_content
+from apps.llm.rebuild import task_and_content, web_search_of
 from apps.llm.service import run_task
 from apps.operations.runs import recorded
 from apps.tenancy.context import tenant_context
@@ -32,8 +32,17 @@ def try_call(user_id: int, call_id: int, alias: str, effort: str | None = None) 
         call = LlmCall.objects.filter(pk=call_id).first()
         built = task_and_content(call) if call is not None else None
         entity = (call.entity_type, call.entity_id) if call is not None else None
+        search = web_search_of(call) if call is not None else None
     if built is None or entity is None:
         logger.info("trial of call %s: nothing to send", call_id)
         return
     task, content = built
-    run_task(user_id=user_id, task=task, entity=entity, content=content, alias=alias, effort=effort)
+    run_task(
+        user_id=user_id,
+        task=task,
+        entity=entity,
+        content=content,
+        alias=alias,
+        effort=effort,
+        web_search=search,
+    )

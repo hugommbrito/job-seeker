@@ -89,6 +89,7 @@ def test_the_expected_decisions():
         "DELETE api/hidden-companies/<int:hidden_id>": DemoAccess.DENIED,
         "GET api/reviews": DemoAccess.READABLE,
         "POST api/reviews/<int:review_id>/office": DemoAccess.DENIED,
+        "POST api/reviews/<int:review_id>/look-up": DemoAccess.DENIED,
         "POST api/reviews/<int:review_id>/dismiss": DemoAccess.DENIED,
         "GET api/labels/sample": DemoAccess.READABLE,
         "PUT api/labels/<int:score_id>": DemoAccess.DENIED,

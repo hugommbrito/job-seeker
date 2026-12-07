@@ -64,6 +64,13 @@ AI_TASKS: dict[str, AiTask] = {
             ("profiles.suggest_tags",),
         ),
         AiTask(
+            "office-finder",
+            "Looking an office up on the web",
+            "Searches a company's own site for its office in a city, when you ask from a "
+            "question about an office. An address is offered only if the page's own words, as "
+            "the search returns them, show it. Each search is billed on top of the tokens.",
+        ),
+        AiTask(
             "embedder",
             "Ordering postings by closeness",
             "Turns postings and tracks into vectors, to judge the closest postings first.",

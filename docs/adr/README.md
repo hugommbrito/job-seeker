@@ -63,7 +63,8 @@ added and the old one gets a line pointing to it.
 | [0053](0053-a-trial-names-its-effort-and-a-call-records-the-effort-it-asked-for.md) | A trial names its effort, and a call records the effort it asked for | Accepted |
 | [0054](0054-an-acknowledged-application-has-a-stage-of-its-own.md) | An acknowledged application has a stage of its own | Accepted |
 | [0055](0055-an-office-is-searched-for-by-name-and-offered-not-placed.md) | An office is searched for on the map by the company's name, and what is found is offered, not placed | Accepted; adds to 0020 and 0036 |
-| [0056](0056-an-office-looked-up-on-the-web-is-offered-like-one-found-on-the-map.md) | An office looked up on the web is offered like one found on the map | Proposed |
+| [0056](0056-an-office-looked-up-on-the-web-is-offered-like-one-found-on-the-map.md) | An office looked up on the web is offered like one found on the map | Proposed; taken up with changes by 0057 |
+| [0057](0057-an-office-is-looked-up-on-the-companys-site-in-one-call-checked-against-what-it-cites.md) | An office is looked up on the company's site in one call, checked against what it cites | Accepted; adds to 0008 |
 
 ## Format
 

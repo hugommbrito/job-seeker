@@ -53,10 +53,16 @@ def office_in(company: Company, places: Iterable[str]) -> CompanyOffice | None:
     return matches[0] if len(matches) == 1 else None
 
 
+def contains_words(text: str, part: str) -> bool:
+    """Whether ``part`` is in ``text`` word for word, whatever the case, accents, punctuation
+    and spacing: "100 King St. W." is in "Our office: 100 King St W, Toronto"."""
+    wanted = _words(part)
+    return wanted.strip() != "" and wanted in _words(text)
+
+
 def names_city(places: Iterable[str], city: str) -> bool:
     """Whether one of the places names this city, word for word."""
-    wanted = _words(city)
-    return wanted.strip() != "" and any(wanted in _words(place) for place in places if place)
+    return any(contains_words(place, city) for place in places if place)
 
 
 def cities_named(places: Iterable[str]) -> list[str]:

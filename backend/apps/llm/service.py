@@ -31,7 +31,7 @@ from apps.accounts.models import Role, User
 from apps.llm import budget
 from apps.llm import gateway as gateway_module
 from apps.llm.config import Spec, daily_calls_per_user, spec_for
-from apps.llm.gateway import Gateway, GatewayRequest, GatewayResult
+from apps.llm.gateway import Gateway, GatewayRequest, GatewayResult, WebSearch
 from apps.llm.models import BILLED, CallOutcome, LlmCall
 from apps.llm.pricing import estimate
 from apps.tenancy.context import tenant_context
@@ -116,6 +116,7 @@ def _store(
                 output_tokens=usage.output_tokens,
                 cache_write=usage.cache_creation_input_tokens,
                 cache_read=usage.cache_read_input_tokens,
+                web_searches=usage.web_search_requests,
             )
             if result.outcome in BILLED
             else None
@@ -152,6 +153,7 @@ def ask(
     model: str | None = None,
     gateway: Gateway | None = None,
     spec: Spec | None = None,
+    web_search: WebSearch | None = None,
 ) -> GatewayResult:
     """One call to the gateway for ``task``: nothing is read, stored or counted here.
 
@@ -174,6 +176,7 @@ def ask(
             effort=spec.effort,
             max_tokens=spec.max_tokens,
             timeout=spec.timeout,
+            web_search=web_search,
         )
     )
 
@@ -187,6 +190,7 @@ def run_task[OutputT: pydantic.BaseModel](
     gateway: Gateway | None = None,
     alias: str | None = None,
     effort: str | None = None,
+    web_search: WebSearch | None = None,
 ) -> TaskResult[OutputT]:
     """Run ``task`` over ``content`` for ``user_id``. Call it outside any tenant context.
 
@@ -194,7 +198,9 @@ def run_task[OutputT: pydantic.BaseModel](
     limit and the record of the call included, is the same. ``alias`` asks another of the
     gateway's aliases than the task's, for the owner trying one call on a candidate model; it is
     recorded under that alias, and a pause of the task does not hold back an explicit trial.
-    ``effort`` asks another effort than the task's, for the same trial."""
+    ``effort`` asks another effort than the task's, for the same trial. ``web_search`` is for
+    the office lookup alone (ADR 0057); its sites must also be named in ``content``, so that
+    the input's hash covers them."""
     digest = input_hash(task, content)
     output_type = cast(type[OutputT], task.output)
     # Read once, so that what is asked and what is recorded agree if the owner changes it now.
@@ -228,7 +234,7 @@ def run_task[OutputT: pydantic.BaseModel](
             call = _store(task, entity, digest, GatewayResult(refusal, error=refusal.value), spec)
             return TaskResult(refusal, None, call.pk)
 
-    result = ask(task, content, gateway=gateway, spec=spec)
+    result = ask(task, content, gateway=gateway, spec=spec, web_search=web_search)
 
     with tenant_context(user_id):
         call = _store(task, entity, digest, result, spec)
