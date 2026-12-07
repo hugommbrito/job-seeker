@@ -26,7 +26,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { OUTCOME_LABELS, percent, seconds, tokens, usd } from "@/lib/ai";
+import { errorHint, OUTCOME_LABELS, percent, seconds, tokens, usd } from "@/lib/ai";
 import { formatInstant } from "@/lib/dates";
 
 /** A trial the owner sent: the model it asked for and at what effort. */
@@ -284,6 +284,7 @@ function CallDialog({ id, onClose, canConfigure }: { id: number | null; onClose:
               <OutcomeBadge outcome={call.outcome} />
               {call.error && <span className="text-xs text-muted-foreground">Reason: {call.error}</span>}
             </div>
+            {errorHint(call.error) && <p className="leading-relaxed text-destructive">{errorHint(call.error)}</p>}
             <dl className="grid gap-x-6 text-xs sm:grid-cols-2">
               {(
                 [

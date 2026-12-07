@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -86,6 +87,27 @@ def gateway_key() -> str | None:
     return None
 
 
+# Causes the gateway names only in an error's message, each needing a person to act: the API's
+# own type for them is a plain invalid_request_error. Matched in lower case.
+_CAUSES_IN_MESSAGE = (("credit balance is too low", "credit_balance_too_low"),)
+_ERROR_TYPE = re.compile(r"[a-z_]{1,40}")
+
+
+def status_error(error: anthropic.APIStatusError) -> str:
+    """The status and, when the gateway says it, the cause: "http_400_credit_balance_too_low",
+    "http_429_rate_limit_error", or "http_502" from a gateway that sent no error body. The
+    message itself is not kept, since it can quote the request."""
+    detail = error.body.get("error") if isinstance(error.body, dict) else None
+    detail = detail if isinstance(detail, dict) else {}
+    message = detail.get("message")
+    message = message.lower() if isinstance(message, str) else ""
+    cause = next((code for phrase, code in _CAUSES_IN_MESSAGE if phrase in message), None)
+    if cause is None:
+        kind = detail.get("type")
+        cause = kind if isinstance(kind, str) and _ERROR_TYPE.fullmatch(kind) else None
+    return f"http_{error.status_code}_{cause}" if cause else f"http_{error.status_code}"
+
+
 def _usage(raw: Any) -> Usage:
     return Usage(
         input_tokens=raw.input_tokens or 0,
@@ -153,7 +175,7 @@ class AnthropicGateway:
         except anthropic.APIConnectionError:
             return GatewayResult(CallOutcome.ERROR, error="connection")
         except anthropic.APIStatusError as error:
-            return GatewayResult(CallOutcome.ERROR, error=f"http_{error.status_code}")
+            return GatewayResult(CallOutcome.ERROR, error=status_error(error))
         latency_ms = int((time.monotonic() - started) * 1000)
         model = response.model or request.model
         usage = _usage(response.usage)

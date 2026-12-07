@@ -1619,3 +1619,13 @@ No variable: the limits of 12.1 become the defaults the owner's settings overrid
    is shown ([ADR 0053](../adr/0053-a-trial-names-its-effort-and-a-call-records-the-effort-it-asked-for.md)).
    The commit that added the effort carries a migration (a column with a default, and the
    unique index on stored answers widened by it): take a manual backup before deploying it.
+
+A call the gateway refuses is listed as "Gateway or network error", with the status and, when
+the gateway names it, the cause as its reason: `http_400_credit_balance_too_low` (the Anthropic
+account has no credit left), `http_400_budget_exceeded` (the worker's key spent its budget),
+`http_429_rate_limit_error`. The message itself is not kept, since it can quote the request.
+The first two fail every call until a person acts, and the call says so. Seen on 2026-12-06,
+before the cause was kept: a cover letter's call failed with a bare `http_400`, and a call made
+by hand from the worker showed the credit was gone while the key had spent US$ 28 of US$ 60.
+Postings left unjudged by an error stay in the queue; a CV or letter asked for meanwhile has to
+be asked for again.

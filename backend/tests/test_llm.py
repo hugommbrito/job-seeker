@@ -155,7 +155,7 @@ def test_the_stop_reason_is_read_before_the_answer(response, outcome, error):
 
 def test_errors_are_outcomes_not_exceptions():
     failing = mocked(lambda _request: httpx2.Response(500, json={"error": {"type": "api_error"}}))
-    assert failing.run(request()).error == "http_500"
+    assert failing.run(request()).error == "http_500_api_error"
 
     def unreachable(_request):
         raise httpx2.ConnectError("refused")
@@ -163,6 +163,33 @@ def test_errors_are_outcomes_not_exceptions():
     result = mocked(unreachable).run(request())
     assert result.outcome == CallOutcome.ERROR
     assert result.error == "connection"
+
+
+def test_an_error_keeps_the_cause_the_gateway_names_but_not_its_message():
+    # What LiteLLM passes on when the Anthropic account has no credit left: the API's type is a
+    # plain invalid_request_error, so the cause is read from the message.
+    no_credit = {
+        "type": "error",
+        "error": {
+            "type": "invalid_request_error",
+            "message": "litellm.BadRequestError: AnthropicException - "
+            '{"type":"error","error":{"type":"invalid_request_error","message":"Your credit '
+            'balance is too low to access the Anthropic API."}}',
+        },
+    }
+    result = mocked(lambda _request: httpx2.Response(400, json=no_credit)).run(request())
+    assert (result.outcome, result.error) == (CallOutcome.ERROR, "http_400_credit_balance_too_low")
+
+    # Otherwise the error's type, when it is a plain identifier; the message is never kept.
+    spent = {"error": {"type": "budget_exceeded", "message": "Budget has been exceeded! 61 > 60"}}
+    assert mocked(lambda _r: httpx2.Response(400, json=spent)).run(request()).error == (
+        "http_400_budget_exceeded"
+    )
+    odd = {"error": {"type": "Not An Identifier <b>", "message": "Title: Data Analyst"}}
+    assert mocked(lambda _r: httpx2.Response(400, json=odd)).run(request()).error == "http_400"
+    assert mocked(lambda _r: httpx2.Response(502, text="Bad gateway")).run(request()).error == (
+        "http_502"
+    )
 
 
 def test_a_task_with_its_own_timeout_is_tried_once(settings):
@@ -173,7 +200,7 @@ def test_a_task_with_its_own_timeout_is_tried_once(settings):
         return httpx2.Response(500, json={"error": {"type": "api_error"}})
 
     # By default the SDK's timeout is the configured one, and a server error is retried once.
-    assert mocked(failing).run(request()).error == "http_500"
+    assert mocked(failing).run(request()).error == "http_500_api_error"
     assert [sent.extensions["timeout"]["read"] for sent in seen] == [
         settings.LLM_TIMEOUT_SECONDS
     ] * 2
@@ -181,7 +208,7 @@ def test_a_task_with_its_own_timeout_is_tried_once(settings):
     # A task that allows itself minutes is not retried: twice that would outlast the worker's
     # limit, and the task would be killed with nothing recorded.
     seen.clear()
-    assert mocked(failing).run(request(timeout=300.0)).error == "http_500"
+    assert mocked(failing).run(request(timeout=300.0)).error == "http_500_api_error"
     assert [sent.extensions["timeout"]["read"] for sent in seen] == [300.0]
 
     # With refusal fallbacks on, the call goes through another SDK method; the same holds.

@@ -178,6 +178,33 @@ describe("the owner's model settings", () => {
     expect(within(dialog).getByText(/"seniority": "match"/)).toBeInTheDocument();
   });
 
+  it("says what to do about a call that failed for want of credit", async () => {
+    const call = {
+      id: 81, task: "fit-judge", created_at: "2026-12-06T22:12:00Z", model: "", alias: "fit-judge",
+      effort: "medium", outcome: "error", error: "http_400_credit_balance_too_low", prompt_version: "fit-v1",
+      entity_type: "posting_score", entity_id: 12, input_tokens: 0, output_tokens: 0, cache_read_tokens: 0,
+      cache_write_tokens: 0, cost_usd: null, latency_ms: null,
+    };
+    owned({
+      "GET /api/ai/calls": () => json(200, { items: [call], next_before: null }),
+      "GET /api/ai/calls/81": () =>
+        json(200, {
+          ...call,
+          response: null,
+          prompt: { status: "identical", system: "Rubric.", content: "Title: Data Analyst", output: "FitVerdict", note: "" },
+          trial_costs: {},
+          alternatives: [],
+        }),
+    });
+    const user = userEvent.setup();
+    renderPage(<AiTaskPage />, { path: "/operations/ai/fit-judge", route: "/operations/ai/:task", user: OWNER });
+
+    await user.click(await screen.findByRole("button", { name: /Dec/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Reason: http_400_credit_balance_too_low")).toBeInTheDocument();
+    expect(within(dialog).getByText(/no credit left.*Buy credit in the Anthropic Console/)).toBeInTheDocument();
+  });
+
   it("shows a member the budget and no settings", async () => {
     serve({
       "GET /api/ai": () =>
