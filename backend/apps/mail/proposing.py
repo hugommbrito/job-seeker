@@ -263,13 +263,25 @@ def approve(proposal: MailProposal, decision: Decision) -> MailProposal:
         if not created and decision.apply_change:
             change = change_for(application, proposal.target_stage, proposal.target_outcome)
             if "stage" in change:
-                applications.move_to_stage(application, change["stage"], via="email")
+                applications.move_to_stage(
+                    application, change["stage"], via="email", proposal_id=proposal.pk
+                )
             if "outcome" in change:
-                applications.close(application, change["outcome"], on=_day_of(message), via="email")
+                applications.close(
+                    application,
+                    change["outcome"],
+                    on=_day_of(message),
+                    via="email",
+                    proposal_id=proposal.pk,
+                )
             done.update(change)
         if decision.interview_on is not None:
             applications.add_event(
-                application, EventKind.INTERVIEW, decision.interview_on, text="From an email."
+                application,
+                EventKind.INTERVIEW,
+                decision.interview_on,
+                text="From an email.",
+                proposal_id=proposal.pk,
             )
             done["interview_on"] = decision.interview_on.isoformat()
         done["document_id"] = _attach(application, message)

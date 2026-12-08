@@ -6,7 +6,7 @@ for safety. Reads are open to the demo account; every write is denied to it.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from django.core.exceptions import ValidationError
@@ -30,6 +30,7 @@ from apps.applications.models import (
 )
 from apps.documents.api import DocumentOut
 from apps.documents.models import Document
+from apps.mail.models import MailProposal, ProposalStatus
 
 router = Router(tags=["applications"])
 
@@ -116,6 +117,10 @@ class ApplicationOut(Schema):
         return obj.outcome or None
 
 
+# How far apart an approval and the event it wrote may be stamped.
+PROPOSAL_MATCH_WINDOW = timedelta(seconds=5)
+
+
 class EventOut(Schema):
     id: int
     kind: EventKind
@@ -124,6 +129,30 @@ class EventOut(Schema):
     payload: dict[str, Any]
     editable: bool
     created_at: datetime
+    # The inbox proposal an approved email wrote this from, for the timeline to link to it.
+    proposal_id: int | None
+
+    @staticmethod
+    def resolve_proposal_id(obj: ApplicationEvent) -> int | None:
+        stored = obj.payload.get("proposal_id")
+        if isinstance(stored, int):
+            return stored
+        if obj.payload.get("via") != "email":
+            return None
+        # Approved before the id was kept: approving wrote this event and decided the proposal
+        # in one transaction, so their times are a moment apart.
+        return (
+            MailProposal.objects.filter(
+                application_id=obj.application_id,
+                status=ProposalStatus.APPROVED,
+                decided_at__range=(
+                    obj.created_at - PROPOSAL_MATCH_WINDOW,
+                    obj.created_at + PROPOSAL_MATCH_WINDOW,
+                ),
+            )
+            .values_list("pk", flat=True)
+            .first()
+        )
 
 
 Email = Annotated[

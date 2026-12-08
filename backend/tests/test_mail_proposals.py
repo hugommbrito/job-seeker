@@ -10,6 +10,7 @@ from django.db import connection
 
 from apps.accounts.models import Role
 from apps.applications import services as applications
+from apps.applications.api import EventOut
 from apps.applications.models import Application, ApplicationEvent, Contact, EventKind, Stage
 from apps.documents.models import Document
 from apps.documents.store import document_store
@@ -135,7 +136,15 @@ def test_approving_a_rejection_closes_the_card_on_the_emails_day_with_the_email_
         document = Document.objects.get(application_id=applied)
         content = document_store().read(document)
     assert closed.occurred_on == date(2026, 11, 30)
-    assert closed.payload == {"outcome": "rejected", "via": "email"}
+    assert closed.payload == {"outcome": "rejected", "via": "email", "proposal_id": proposal.pk}
+    # The timeline links the change to its proposal. One approved before the id was kept is
+    # found by its time: approving wrote both in one transaction.
+    with tenant_context(user.pk):
+        assert EventOut.resolve_proposal_id(closed) == proposal.pk
+        closed.payload = {"outcome": "rejected", "via": "email"}
+        assert EventOut.resolve_proposal_id(closed) == proposal.pk
+        closed.created_at -= timedelta(minutes=1)
+        assert EventOut.resolve_proposal_id(closed) is None
     assert document.kind == "email"
     assert document.content_type == "message/rfc822"
     assert document.filename == "Your application to Example Corp.eml"
@@ -183,7 +192,12 @@ def test_a_confirmation_moves_an_applied_card_to_confirmed(mailbox, imap, mail_m
     assert application(user, applied).stage == Stage.CONFIRMED
     with tenant_context(user.pk):
         moved = ApplicationEvent.objects.get(application_id=applied, kind=EventKind.STAGE_CHANGED)
-    assert moved.payload == {"from": "applied", "to": "confirmed", "via": "email"}
+    assert moved.payload == {
+        "from": "applied",
+        "to": "confirmed",
+        "via": "email",
+        "proposal_id": proposal.pk,
+    }
 
 
 def test_a_confirmation_for_an_application_made_elsewhere_starts_its_card_confirmed(

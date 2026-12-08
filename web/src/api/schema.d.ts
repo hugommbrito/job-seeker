@@ -3078,6 +3078,8 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+            /** Proposal Id */
+            proposal_id: number | null;
             /** Text */
             text: string;
         };

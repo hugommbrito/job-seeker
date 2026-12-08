@@ -48,6 +48,14 @@ class NewApplication:
     user_posting_id: int | None = None
 
 
+def _source(via: str, proposal_id: int | None) -> dict[str, Any]:
+    """What a change came from, for the timeline: nothing for the person's own."""
+    return {
+        **({"via": via} if via else {}),
+        **({"proposal_id": proposal_id} if proposal_id else {}),
+    }
+
+
 def _record(
     application: Application,
     kind: str,
@@ -115,9 +123,11 @@ def create_application(data: NewApplication) -> Application:
     return application
 
 
-def move_to_stage(application: Application, stage: str, *, via: str = "") -> Application:
+def move_to_stage(
+    application: Application, stage: str, *, via: str = "", proposal_id: int | None = None
+) -> Application:
     """``via`` names what the change came from ("email"), for the timeline; empty is the
-    person's own move."""
+    person's own move. ``proposal_id`` is the email's proposal, which the timeline links to."""
     if stage not in Stage.values:
         raise ValueError(f"unknown stage {stage!r}")
     if application.stage == stage:
@@ -130,14 +140,19 @@ def move_to_stage(application: Application, stage: str, *, via: str = "") -> App
     if stage in (Stage.APPLIED, Stage.CONFIRMED) and application.applied_at is None:
         application.applied_at = today
     application.save(update_fields=["stage", "applied_at", "updated_at"])
-    payload = {"from": previous, "to": stage, **({"via": via} if via else {})}
+    payload = {"from": previous, "to": stage, **_source(via, proposal_id)}
     _record(application, EventKind.STAGE_CHANGED, today, payload=payload)
     refresh_derived_dates(application)
     return application
 
 
 def close(
-    application: Application, outcome: str, on: date | None = None, *, via: str = ""
+    application: Application,
+    outcome: str,
+    on: date | None = None,
+    *,
+    via: str = "",
+    proposal_id: int | None = None,
 ) -> Application:
     if outcome not in Outcome.values:
         raise ValueError(f"unknown outcome {outcome!r}")
@@ -146,7 +161,7 @@ def close(
     application.outcome = outcome
     application.closed_at = timezone.now()
     application.save(update_fields=["outcome", "closed_at", "updated_at"])
-    payload = {"outcome": outcome, **({"via": via} if via else {})}
+    payload = {"outcome": outcome, **_source(via, proposal_id)}
     _record(application, EventKind.CLOSED, on or user_today(), payload=payload)
     refresh_derived_dates(application)
     return application
@@ -165,11 +180,22 @@ def reopen(application: Application) -> Application:
 
 
 def add_event(
-    application: Application, kind: str, occurred_on: date | None = None, text: str = ""
+    application: Application,
+    kind: str,
+    occurred_on: date | None = None,
+    text: str = "",
+    *,
+    proposal_id: int | None = None,
 ) -> ApplicationEvent:
     if kind not in USER_EVENT_KINDS:
         raise ValueError(f"{kind!r} events are recorded by the app, not added by hand")
-    event = _record(application, kind, occurred_on or user_today(), text=text)
+    event = _record(
+        application,
+        kind,
+        occurred_on or user_today(),
+        text=text,
+        payload=_source("email" if proposal_id else "", proposal_id),
+    )
     refresh_derived_dates(application)
     return event
 

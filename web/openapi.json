@@ -3553,6 +3553,17 @@
             "title": "Payload",
             "type": "object"
           },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -3565,7 +3576,8 @@
           "text",
           "payload",
           "editable",
-          "created_at"
+          "created_at",
+          "proposal_id"
         ],
         "title": "EventOut",
         "type": "object"

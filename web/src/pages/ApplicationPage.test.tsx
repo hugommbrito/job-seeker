@@ -40,6 +40,16 @@ const DETAIL = {
   ],
   events: [
     {
+      id: 12,
+      kind: "stage_changed",
+      occurred_on: "2026-03-12",
+      text: "",
+      payload: { from: "interviews", to: "offer", via: "email", proposal_id: 42 },
+      editable: false,
+      created_at: "2026-03-12T15:00:00Z",
+      proposal_id: 42,
+    },
+    {
       id: 11,
       kind: "interview",
       occurred_on: "2026-03-10",
@@ -47,6 +57,7 @@ const DETAIL = {
       payload: {},
       editable: true,
       created_at: "2026-03-10T15:00:00Z",
+      proposal_id: null,
     },
     {
       id: 10,
@@ -56,6 +67,7 @@ const DETAIL = {
       payload: { from: "applied", to: "interviews" },
       editable: false,
       created_at: "2026-03-01T15:00:00Z",
+      proposal_id: null,
     },
   ],
 };
@@ -67,6 +79,9 @@ describe("ApplicationPage", () => {
     expect(await screen.findByRole("heading", { name: "Example Corp" })).toBeInTheDocument();
     expect(screen.getByText(/must say whether a decision has been made by/)).toBeInTheDocument();
     expect(screen.getByText("Moved to Interviews")).toBeInTheDocument();
+    // A change an approved email wrote links to that email in the inbox; the person's own do not.
+    expect(screen.getByText("Moved to Offer, from an email you approved")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See the email" })).toHaveAttribute("href", "/inbox/42");
     expect(screen.getByText("Panel")).toBeInTheDocument();
     // Untrusted text is shown as text, never parsed as markup.
     expect(screen.getByText("<script>not markup</script>")).toBeInTheDocument();

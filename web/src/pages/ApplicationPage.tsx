@@ -1,6 +1,6 @@
 import { ChevronDownIcon, ExternalLinkIcon, FileTextIcon, ScaleIcon, Trash2Icon } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
 import {
   type ApplicationDetail,
@@ -336,6 +336,11 @@ function Timeline({ application }: { application: ApplicationDetail }) {
               <span className="text-xs text-muted-foreground tabular-nums">
                 {formatDay(event.occurred_on)}
               </span>
+              {event.proposal_id != null && (
+                <Link to={`/inbox/${event.proposal_id}`} className="link text-xs">
+                  See the email
+                </Link>
+              )}
               {canWrite && event.editable && (
                 <Button
                   variant="ghost"
