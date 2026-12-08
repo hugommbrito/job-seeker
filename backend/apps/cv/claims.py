@@ -161,6 +161,19 @@ def every_verb(language: Language) -> frozenset[str]:
     return allowed_verbs("hands_on", language)
 
 
+def opening_verb(text: str, language: Language) -> str | None:
+    """The listed verb a sentence opens with, case and accents ignored; None when it opens with
+    any other word. In a CV, a sentence that opens with a verb claims it for the person."""
+    words = text.split()
+    first = _fold(words[0].strip(".,;:!?")) if words else ""
+    return first if first in every_verb(language) else None
+
+
+def said_words(text: str) -> frozenset[str]:
+    """Every word of the text, case, accents and punctuation around it ignored."""
+    return frozenset(_fold(word.strip(".,;:!?()[]\"'“”")) for word in text.split())
+
+
 # --- Reading a line
 
 _TOKEN = re.compile(r"[\w][\w.+#/'’-]*", re.UNICODE)
@@ -257,6 +270,11 @@ def _contains_term(text: str, term: str) -> bool:
     pattern = r"(?<![\w])" + re.escape(term) + r"(?![\w])"
     flags = 0 if len(term) <= 3 else re.IGNORECASE
     return re.search(pattern, text, flags=flags) is not None
+
+
+def mentions(text: str, term: str) -> bool:
+    """Whether the text names the term as a whole word, as the vocabulary check reads it."""
+    return _contains_term(text, term)
 
 
 def _contains_name(text: str, name: str) -> bool:

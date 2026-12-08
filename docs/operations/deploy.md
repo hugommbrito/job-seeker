@@ -1733,3 +1733,30 @@ the owner sets it.
    limit reached" with the reason `over_task_limit`, and the postings wait in line for the next
    day. Preparing an application, a tailored CV and a cover letter that evening still reach the
    model.
+
+### 12.6 A tailored summary and skills line
+
+A tailored CV's writer call also proposes the summary at the top and picks the skills line,
+both checked in code and chosen by you like the lines
+([ADR 0060](../adr/0060-a-tailored-cvs-summary-and-skills-line-are-proposed-with-its-lines.md)).
+No variable and no key change: it is the same `writer` call. The CV's languages are also listed
+one to a line.
+
+1. The commit carries a migration: five columns on `cv_cvbuild`, each with a default of the
+   database's own, and two checks that every existing CV meets. Take a manual backup before
+   deploying it, as for any migration. CVs made before it keep their summary and their skills
+   line as they were.
+2. **Verify** on an application whose posting was read (10.3): **Tailored CV → Start a tailored
+   CV**. With a summary of your own under **Settings → CV details**, the review page shows a
+   **Summary** card under the header: your words, the proposal as a diff, the bullets it rests
+   on, and the same three choices as a line. A proposal that claims more than its sources says
+   why and its **Use the rewrite** is disabled. **Make the PDF** waits until the summary is
+   chosen, and the bar says so.
+3. **Verify** the **Skills** card below the lines lists at most twelve skills, the ones the
+   posting looks for first, and **Also on your bullets** lists the rest. Removing and adding one
+   is kept on reload, and a skill only on lines you left out is struck through and not printed.
+4. **Verify** the PDF opens with the summary you chose, its skills line is the card's, and its
+   languages are one to a line. Then `check_cv_build` (10.5) prints a `summary (…)` line and a
+   `skills: …, each on a bullet shown` line, and ends with `OK`.
+5. Without the gateway, step 2 shows no Summary card (your own summary is used) and the Skills
+   card holds the skills code ranked: the posting's tools first.

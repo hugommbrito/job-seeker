@@ -34,6 +34,13 @@ class Details(pydantic.BaseModel):
     languages: Annotated[list[Short], Field(max_length=8)] = Field(default_factory=list)
     summary: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1200)] = ""
 
+    @pydantic.field_validator("summary", mode="after")
+    @classmethod
+    def _one_paragraph(cls, value: str) -> str:
+        # The CV prints the summary as one paragraph, so a line break pasted in from another
+        # document would only show in the review, mid-sentence.
+        return " ".join(value.split())
+
 
 def load() -> Details:
     """In a tenant context: the person's details, or empty ones."""

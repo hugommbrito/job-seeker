@@ -12,6 +12,18 @@ export const LINE_PROBLEMS: Record<string, string> = {
   empty: "It is empty.",
 };
 
+/** The same reasons, said of a summary: its sentences rest on bullets and on the person's own words. */
+export const SUMMARY_PROBLEMS: Record<string, string> = {
+  unknown_source: "A sentence names bullets it was not given.",
+  no_source: "A sentence rests on none of your bullets, and you have no summary of your own.",
+  verb_claims_more: "A verb in it claims more than your involvement in the bullets it rests on.",
+  number_not_in_sources: "It has a number neither your bullets nor your own words state.",
+  name_not_in_sources: "It names something neither your bullets nor your own words do.",
+  skill_not_on_sources: "It names a skill neither your bullets nor your own words show.",
+  too_long: "It is longer than a summary should be.",
+  empty: "It is empty.",
+};
+
 export const RENDER_PROBLEMS: Record<string, string> = {
   too_long: "Even with every line left out the CV is longer than two pages. Shorten the summary.",
   text_layer_mismatch:
@@ -28,14 +40,14 @@ export const RENDER_PROBLEMS: Record<string, string> = {
 };
 
 export const MODEL_OUTCOMES: Record<string, string> = {
-  unavailable: "The model is not set up on this instance, so every line is in your own words.",
-  over_budget: "Today's model calls are used up, so every line is in your own words.",
-  paused: "The owner has paused the writer, so every line is in your own words.",
-  refused: "The model declined, so every line is in your own words.",
-  invalid: "The model's answer could not be used, so every line is in your own words.",
-  truncated: "The model's answer was cut off, so every line is in your own words.",
-  error: "The model could not be reached, so every line is in your own words.",
-  stalled: "The model did not answer in time, so every line is in your own words.",
+  unavailable: "The model is not set up on this instance, so every line and the summary are in your own words.",
+  over_budget: "Today's model calls are used up, so every line and the summary are in your own words.",
+  paused: "The owner has paused the writer, so every line and the summary are in your own words.",
+  refused: "The model declined, so every line and the summary are in your own words.",
+  invalid: "The model's answer could not be used, so every line and the summary are in your own words.",
+  truncated: "The model's answer was cut off, so every line and the summary are in your own words.",
+  error: "The model could not be reached, so every line and the summary are in your own words.",
+  stalled: "The model did not answer in time, so every line and the summary are in your own words.",
 };
 
 export const LEVEL_LABELS: Record<string, string> = {

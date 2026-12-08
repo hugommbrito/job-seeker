@@ -235,6 +235,33 @@ class CvLineOut(Schema):
     dropped: bool
 
 
+class CvSummarySentenceOut(Schema):
+    text: str
+    # The bullets it names, as the build froze them.
+    sources: list[CvSourceOut]
+
+
+class CvSummaryOut(Schema):
+    """The writer's summary for this CV, against the person's own."""
+
+    proposed: str
+    sentences: list[CvSummarySentenceOut]
+    # Why the proposal may not be used (apps.cv.rewriting.check_summary). Empty when it may.
+    problems: list[str]
+    decision: Decision
+    # The person's own summary against the proposal, word by word.
+    diff: list[CvDiffPart]
+    may_rewrite: bool
+
+
+class CvSkillOut(Schema):
+    name: str
+    # On the CV's skills line; the others are tagged on its bullets and may be added.
+    chosen: bool
+    # Tagged on a line that is not left out. Only those reach the PDF.
+    on_kept_line: bool
+
+
 class CvBuildSummaryOut(Schema):
     id: int
     status: BuildStatus
@@ -251,6 +278,9 @@ class CvBuildOut(CvBuildSummaryOut):
     header: Details
     rewrite_outcome: str
     render_problems: list[str]
+    summary: CvSummaryOut
+    # The skills line in order, then every other skill tagged on the build's bullets.
+    skills: list[CvSkillOut]
     lines: list[CvLineOut]
 
 
@@ -295,6 +325,51 @@ def _line_out(line: CvLine, roles: dict[int, str], dropped: set[int]) -> CvLineO
     )
 
 
+def _summary_out(build: CvBuild, lines: list[CvLine]) -> CvSummaryOut:
+    frozen = {
+        source["id"]: CvSourceOut(
+            id=source["id"], text=source["text"], evidence_level=source["evidence_level"]
+        )
+        for line in lines
+        for source in line.sources
+    }
+    own = Details.model_validate(build.header).summary
+    return CvSummaryOut(
+        proposed=build.summary_proposed,
+        sentences=[
+            CvSummarySentenceOut(
+                text=str(entry.get("text", "")),
+                sources=[frozen[i] for i in entry.get("source_ids", []) if i in frozen],
+            )
+            for entry in build.summary_sentences
+        ],
+        problems=build.summary_problems,
+        decision=Decision(build.summary_decision),
+        diff=_diff(own, build.summary_proposed),
+        may_rewrite=bool(build.summary_proposed) and not build.summary_problems,
+    )
+
+
+def _skills_out(build: CvBuild, lines: list[CvLine]) -> list[CvSkillOut]:
+    chosen = building.chosen_skills(build, lines)
+    kept = building.tagged_on(line for line in lines if line.decision != Decision.DROP)
+    picked = {skill.casefold() for skill in chosen}
+    others = sorted(
+        (skill for key, skill in building.tagged_on(lines).items() if key not in picked),
+        key=str.casefold,
+    )
+    return [
+        *(
+            CvSkillOut(name=skill, chosen=True, on_kept_line=skill.casefold() in kept)
+            for skill in chosen
+        ),
+        *(
+            CvSkillOut(name=skill, chosen=False, on_kept_line=skill.casefold() in kept)
+            for skill in others
+        ),
+    ]
+
+
 def _summary(build: CvBuild, undecided: int) -> dict[str, object]:
     return {
         "id": build.pk,
@@ -316,10 +391,12 @@ def _build_out(build: CvBuild) -> CvBuildOut:
     lines.sort(key=lambda line: (order.get(line.role_id, len(order)), line.position, line.pk))
     dropped = set(build.dropped)
     return CvBuildOut(
-        **_summary(build, building.undecided(lines)),  # type: ignore[arg-type]
+        **_summary(build, building.to_decide(build, lines)),  # type: ignore[arg-type]
         header=Details.model_validate(build.header),
         rewrite_outcome=build.rewrite_outcome,
         render_problems=build.render_problems,
+        summary=_summary_out(build, lines),
+        skills=_skills_out(build, lines),
         lines=[_line_out(line, roles, dropped) for line in lines],
     )
 
@@ -356,7 +433,9 @@ def list_builds(request: HttpRequest, application_id: int) -> list[CvBuildSummar
     return [
         CvBuildSummaryOut(
             **_summary(  # type: ignore[arg-type]
-                build, build.lines.filter(decision=Decision.PENDING).count()
+                build,
+                build.lines.filter(decision=Decision.PENDING).count()
+                + (build.summary_decision == Decision.PENDING),
             )
         )
         for build in builds.order_by("-created_at", "-id")
@@ -404,7 +483,10 @@ def get_build(request: HttpRequest, application_id: int, build_id: int) -> CvBui
 
 
 class CvBuildPatch(Schema):
-    header: Details
+    # What this one CV says above the experience, in the person's own words.
+    header: Details | None = None
+    # The skills line in order. Each must be tagged on one of the build's bullets.
+    skills: list[str] | None = None
 
 
 @router.patch("/{int:application_id}/cv-builds/{int:build_id}", response=CvBuildOut)
@@ -412,11 +494,27 @@ class CvBuildPatch(Schema):
 def change_build(
     request: HttpRequest, application_id: int, build_id: int, payload: CvBuildPatch
 ) -> CvBuildOut:
-    """Adjust what this one CV says above the experience. The person's own words."""
+    """Adjust what this one CV says above the experience, or its skills line."""
     build = _build(application_id, build_id)
     _in_review(build)
-    build.header = payload.header.model_dump()
-    build.save(update_fields=["header", "updated_at"])
+    lines = list(build.lines.all())
+    if payload.skills is not None:
+        tagged = building.tagged_on(lines)
+        names = [name.strip().casefold() for name in payload.skills if name.strip()]
+        if any(key not in tagged for key in names):
+            raise HttpError(
+                409, "Only a skill tagged on this CV's bullets can be on its skills line."
+            )
+        chosen = list(dict.fromkeys(tagged[key] for key in names))
+        if len(chosen) > building.MAX_SKILLS:
+            raise HttpError(409, f"A skills line holds at most {building.MAX_SKILLS} skills.")
+        build.skills = chosen
+    if payload.header is not None:
+        build.header = payload.header.model_dump()
+        # A sentence of the proposed summary may rest on the person's own words, so it is
+        # checked again against the words as they now stand.
+        building.check_summary_of(build, lines, building.vocabulary(build))
+    build.save()
     return _build_out(build)
 
 
@@ -443,15 +541,35 @@ def decide_line(
     return _build_out(build)
 
 
+@router.put("/{int:application_id}/cv-builds/{int:build_id}/summary", response=CvBuildOut)
+@demo_denied
+def decide_summary(
+    request: HttpRequest, application_id: int, build_id: int, payload: CvDecisionIn
+) -> CvBuildOut:
+    """Open the CV with the writer's summary, the person's own, or none."""
+    build = _build(application_id, build_id)
+    _in_review(build)
+    if payload.decision == "rewrite" and (not build.summary_proposed or build.summary_problems):
+        raise HttpError(
+            409, "This summary did not pass the checks: keep your own words or leave it out."
+        )
+    build.summary_decision = payload.decision
+    build.save(update_fields=["summary_decision", "updated_at"])
+    return _build_out(build)
+
+
 @router.post("/{int:application_id}/cv-builds/{int:build_id}/render", response={202: CvBuildOut})
 @demo_denied
 def render(request: HttpRequest, application_id: int, build_id: int) -> Status[CvBuildOut]:
-    """Make the PDF, once every line is decided. The worker lays it out and checks it."""
+    """Make the PDF, once every line and the summary are decided. The worker lays it out and
+    checks it."""
     build = _build(application_id, build_id)
     _in_review(build)
     lines = list(build.lines.all())
     if building.undecided(lines):
         raise HttpError(409, "Decide every line first.")
+    if build.summary_decision == Decision.PENDING:
+        raise HttpError(409, "Choose the summary first.")
     if not any(building.shown_texts(line) for line in lines):
         raise HttpError(409, "Every line is left out: there would be nothing to send.")
     build.status = BuildStatus.RENDERING

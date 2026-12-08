@@ -97,8 +97,8 @@ def test_the_headings_follow_the_language():
 
 
 def test_each_language_is_a_bullet_of_its_own():
-    # A language often carries its own commas (a level, then a test and its scores), so one
-    # line joined by commas could not be read apart.
+    # A language carries a level, often a test and its scores: joined by commas on one line they
+    # run together. A comma inside one, which the API allows, stays within its bullet.
     cv = _cv(bullets=0).model_copy(
         update={"languages": ["Portuguese – Native", "French – B2, TCF"]}
     )

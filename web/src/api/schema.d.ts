@@ -444,7 +444,7 @@ export interface paths {
         head?: never;
         /**
          * Change Build
-         * @description Adjust what this one CV says above the experience. The person's own words.
+         * @description Adjust what this one CV says above the experience, or its skills line.
          */
         patch: operations["apps_cv_api_change_build"];
         trace?: never;
@@ -477,9 +477,30 @@ export interface paths {
         put?: never;
         /**
          * Render
-         * @description Make the PDF, once every line is decided. The worker lays it out and checks it.
+         * @description Make the PDF, once every line and the summary are decided. The worker lays it out and
+         *     checks it.
          */
         post: operations["apps_cv_api_render"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application_id}/cv-builds/{build_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Decide Summary
+         * @description Open the CV with the writer's summary, the person's own, or none.
+         */
+        put: operations["apps_cv_api_decide_summary"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2847,7 +2868,10 @@ export interface components {
             render_problems: string[];
             /** Rewrite Outcome */
             rewrite_outcome: string;
+            /** Skills */
+            skills: components["schemas"]["CvSkillOut"][];
             status: components["schemas"]["BuildStatus"];
+            summary: components["schemas"]["CvSummaryOut"];
             /** Track Name */
             track_name: string;
             /** Undecided */
@@ -2855,7 +2879,9 @@ export interface components {
         };
         /** CvBuildPatch */
         CvBuildPatch: {
-            header: components["schemas"]["Details"];
+            header?: components["schemas"]["Details"] | null;
+            /** Skills */
+            skills?: string[] | null;
         };
         /** CvBuildSummaryOut */
         CvBuildSummaryOut: {
@@ -2926,12 +2952,45 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["CvSourceOut"][];
         };
+        /** CvSkillOut */
+        CvSkillOut: {
+            /** Chosen */
+            chosen: boolean;
+            /** Name */
+            name: string;
+            /** On Kept Line */
+            on_kept_line: boolean;
+        };
         /** CvSourceOut */
         CvSourceOut: {
             /** Evidence Level */
             evidence_level: string;
             /** Id */
             id: number;
+            /** Text */
+            text: string;
+        };
+        /**
+         * CvSummaryOut
+         * @description The writer's summary for this CV, against the person's own.
+         */
+        CvSummaryOut: {
+            decision: components["schemas"]["Decision"];
+            /** Diff */
+            diff: components["schemas"]["CvDiffPart"][];
+            /** May Rewrite */
+            may_rewrite: boolean;
+            /** Problems */
+            problems: string[];
+            /** Proposed */
+            proposed: string;
+            /** Sentences */
+            sentences: components["schemas"]["CvSummarySentenceOut"][];
+        };
+        /** CvSummarySentenceOut */
+        CvSummarySentenceOut: {
+            /** Sources */
+            sources: components["schemas"]["CvSourceOut"][];
             /** Text */
             text: string;
         };
@@ -5780,6 +5839,33 @@ export interface operations {
         responses: {
             /** @description Accepted */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvBuildOut"];
+                };
+            };
+        };
+    };
+    apps_cv_api_decide_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                build_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

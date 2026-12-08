@@ -143,6 +143,9 @@ def test_the_expected_decisions():
         "PUT api/applications/<int:application_id>/cv-builds/<int:build_id>/lines/<int:line_id>": (
             DemoAccess.DENIED
         ),
+        "PUT api/applications/<int:application_id>/cv-builds/<int:build_id>/summary": (
+            DemoAccess.DENIED
+        ),
         "POST api/applications/<int:application_id>/cv-builds/<int:build_id>/render": (
             DemoAccess.DENIED
         ),

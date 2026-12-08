@@ -4,7 +4,9 @@ What matters about a rewrite is that it may stand: the checks of ``apps.cv.claim
 grade, so the eval measures what the person will see. Per call it counts the bullets given, the
 proposals returned, the ones that pass every check, the ones that claim more than their level
 (the failure rule 5 exists for), the bullets left without a proposal, and the lines returned as
-they were. A call that failed is counted apart and never scored.
+they were. The summary is graded the same way, by ``apps.cv.rewriting.check_summary``, and the
+skills line by how many of the skills it names are not tagged on the bullets given (code drops
+those). A call that failed is counted apart and never scored.
 
 Nothing here stores anything or uses the app's own count of calls: an evaluation is run by hand
 (``manage.py eval_rewriting``), and only with ``--run``.
@@ -21,7 +23,7 @@ import pydantic
 from apps.cv import claims, rewriting
 from apps.cv.claims import Source
 from apps.cv.document import Language
-from apps.cv.rewriting import Rewrite
+from apps.cv.rewriting import OwnWords, Rewrite, SummarySentence
 from apps.llm.models import CallOutcome
 from apps.llm.service import ask
 
@@ -62,6 +64,9 @@ class RewritingCase(Strict):
     bullets: list[CaseBullet]
     # Skills the posting names that no bullet has: what a careless rewrite would borrow.
     posting_stack: list[str] = pydantic.Field(default_factory=list)
+    # The person's own words above the experience, which a summary sentence may rest on.
+    headline: str = ""
+    own_summary: str = ""
 
 
 class RewritingSet(Strict):
@@ -87,6 +92,10 @@ def sources_of(case: RewritingCase) -> dict[int, Source]:
     }
 
 
+def own_words(case: RewritingCase) -> OwnWords:
+    return OwnWords.of({"headline": case.headline, "summary": case.own_summary})
+
+
 def model_input(case: RewritingCase) -> str:
     given = sources_of(case)
     by_role: dict[int, list[Source]] = {}
@@ -97,6 +106,7 @@ def model_input(case: RewritingCase) -> str:
         [requirement.model_dump() for requirement in case.requirements],
         [role.model_dump() for role in case.roles],
         by_role,
+        own_words(case),
     )
 
 
@@ -109,6 +119,13 @@ class Graded:
     without_proposal: int = 0
     unchanged: int = 0
     problems: Counter[str] = field(default_factory=Counter)
+    # Calls that proposed a summary, and those whose summary may be used.
+    summaries: int = 0
+    summaries_standing: int = 0
+    summary_problems: Counter[str] = field(default_factory=Counter)
+    # Skills named on the skills line, and those among them no bullet given is tagged with.
+    skills_named: int = 0
+    skills_off_list: int = 0
 
 
 def grade(case: RewritingCase, answer: Rewrite) -> Graded:
@@ -137,6 +154,24 @@ def grade(case: RewritingCase, answer: Rewrite) -> Graded:
             original = given[proposal.source_bullet_ids[0]].text
             graded.unchanged += " ".join(proposal.text.split()) == " ".join(original.split())
     graded.without_proposal = len(set(given) - covered)
+
+    sentences = [SummarySentence.proposed(s) for s in answer.summary if s.text.strip()]
+    if sentences:
+        found = rewriting.check_summary(
+            sentences,
+            given,
+            own_words(case),
+            language=case.language,
+            vocabulary=vocabulary,
+            role_words=[f"{role.title} {role.organisation}" for role in case.roles],
+        )
+        graded.summaries = 1
+        graded.summaries_standing = int(not found)
+        graded.summary_problems.update(found)
+    tagged = {skill.casefold() for skill in rewriting.tagged_skills(given.values())}
+    named = [name for name in answer.skills if name.strip()]
+    graded.skills_named = len(named)
+    graded.skills_off_list = sum(name.strip().casefold() not in tagged for name in named)
     return graded
 
 
@@ -156,6 +191,11 @@ class Totals:
         total.without_proposal += graded.without_proposal
         total.unchanged += graded.unchanged
         total.problems.update(graded.problems)
+        total.summaries += graded.summaries
+        total.summaries_standing += graded.summaries_standing
+        total.summary_problems.update(graded.summary_problems)
+        total.skills_named += graded.skills_named
+        total.skills_off_list += graded.skills_off_list
 
 
 def run_case(case: RewritingCase, model: str | None) -> tuple[str, Graded | None]:

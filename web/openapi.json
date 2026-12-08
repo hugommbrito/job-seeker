@@ -2950,8 +2950,18 @@
             "title": "Rewrite Outcome",
             "type": "string"
           },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/CvSkillOut"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
           "status": {
             "$ref": "#/components/schemas/BuildStatus"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CvSummaryOut"
           },
           "track_name": {
             "title": "Track Name",
@@ -2975,6 +2985,8 @@
           "header",
           "rewrite_outcome",
           "render_problems",
+          "summary",
+          "skills",
           "lines"
         ],
         "title": "CvBuildOut",
@@ -2983,12 +2995,30 @@
       "CvBuildPatch": {
         "properties": {
           "header": {
-            "$ref": "#/components/schemas/Details"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Details"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skills": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills"
           }
         },
-        "required": [
-          "header"
-        ],
         "title": "CvBuildPatch",
         "type": "object"
       },
@@ -3192,6 +3222,29 @@
         "title": "CvLineOut",
         "type": "object"
       },
+      "CvSkillOut": {
+        "properties": {
+          "chosen": {
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on_kept_line": {
+            "title": "On Kept Line",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "chosen",
+          "on_kept_line"
+        ],
+        "title": "CvSkillOut",
+        "type": "object"
+      },
       "CvSourceOut": {
         "properties": {
           "evidence_level": {
@@ -3213,6 +3266,74 @@
           "evidence_level"
         ],
         "title": "CvSourceOut",
+        "type": "object"
+      },
+      "CvSummaryOut": {
+        "description": "The writer's summary for this CV, against the person's own.",
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "diff": {
+            "items": {
+              "$ref": "#/components/schemas/CvDiffPart"
+            },
+            "title": "Diff",
+            "type": "array"
+          },
+          "may_rewrite": {
+            "title": "May Rewrite",
+            "type": "boolean"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "proposed": {
+            "title": "Proposed",
+            "type": "string"
+          },
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/CvSummarySentenceOut"
+            },
+            "title": "Sentences",
+            "type": "array"
+          }
+        },
+        "required": [
+          "proposed",
+          "sentences",
+          "problems",
+          "decision",
+          "diff",
+          "may_rewrite"
+        ],
+        "title": "CvSummaryOut",
+        "type": "object"
+      },
+      "CvSummarySentenceOut": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CvSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "sources"
+        ],
+        "title": "CvSummarySentenceOut",
         "type": "object"
       },
       "DashboardOut": {
@@ -10315,7 +10436,7 @@
         ]
       },
       "patch": {
-        "description": "Adjust what this one CV says above the experience. The person's own words.",
+        "description": "Adjust what this one CV says above the experience, or its skills line.",
         "operationId": "apps_cv_api_change_build",
         "parameters": [
           {
@@ -10437,7 +10558,7 @@
     },
     "/api/applications/{application_id}/cv-builds/{build_id}/render": {
       "post": {
-        "description": "Make the PDF, once every line is decided. The worker lays it out and checks it.",
+        "description": "Make the PDF, once every line and the summary are decided. The worker lays it out and\nchecks it.",
         "operationId": "apps_cv_api_render",
         "parameters": [
           {
@@ -10477,6 +10598,63 @@
           }
         ],
         "summary": "Render",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/cv-builds/{build_id}/summary": {
+      "put": {
+        "description": "Open the CV with the writer's summary, the person's own, or none.",
+        "operationId": "apps_cv_api_decide_summary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "title": "Build Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvBuildOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Decide Summary",
         "tags": [
           "application help"
         ]

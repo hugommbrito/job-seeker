@@ -6,7 +6,9 @@
 
 Nothing is sent without `--run`. Each case is asked `--repeats` times; a failed call is counted
 apart and never scored. The grade is `apps.cv.claims`: what share of the proposed lines may
-stand, how often a line claims more than its sources' level, how many bullets got no proposal.
+stand, how often a line claims more than its sources' level, how many bullets got no proposal;
+then what share of the summaries may be used, and how many skills on the skills line were not
+on the list given.
 """
 
 from __future__ import annotations
@@ -74,10 +76,17 @@ class Command(BaseCommand):
                     totals.failed[outcome] += 1
                     continue
                 totals.add(graded)
+                summary = (
+                    "no summary"
+                    if not graded.summaries
+                    else "summary may stand"
+                    if graded.summaries_standing
+                    else "summary refused"
+                )
                 self.stdout.write(
                     f"  {case.id}: {graded.standing}/{graded.proposals} may stand, "
                     f"{graded.over_claiming} over-claim, {graded.without_proposal} bullet(s) "
-                    f"without a proposal"
+                    f"without a proposal, {summary}"
                 )
         whole = totals.graded
         self.stdout.write(f"Answered: {totals.calls}; failed: {sum(totals.failed.values())}")
@@ -91,3 +100,12 @@ class Command(BaseCommand):
         self.stdout.write(f"Lines returned unchanged: {_share(whole.unchanged, whole.proposals)}")
         for problem, count in whole.problems.most_common():
             self.stdout.write(f"  {problem}: {count}")
+        self.stdout.write(
+            f"Summaries that may stand: {_share(whole.summaries_standing, whole.summaries)}"
+            f" ({totals.calls - whole.summaries} call(s) without one)"
+        )
+        for problem, count in whole.summary_problems.most_common():
+            self.stdout.write(f"  summary {problem}: {count}")
+        self.stdout.write(
+            f"Skills named off the list: {_share(whole.skills_off_list, whole.skills_named)}"
+        )

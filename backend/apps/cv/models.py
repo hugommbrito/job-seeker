@@ -91,6 +91,13 @@ class CvDetails(TenantModel):
         return f"cv details {self.pk}"
 
 
+class Decision(models.TextChoices):
+    PENDING = "pending", "Not decided"
+    REWRITE = "rewrite", "Use the rewrite"
+    ORIGINAL = "original", "Keep my words"
+    DROP = "drop", "Leave out"
+
+
 class BuildStatus(models.TextChoices):
     # The lines are chosen; the model is proposing rewrites.
     DRAFTING = "drafting", "Proposing rewrites"
@@ -122,6 +129,27 @@ class CvBuild(TenantModel):
     roles = models.JSONField(default=list, blank=True)
     # The posting's tools, for ordering the skills line; never a source of claims.
     stack = models.JSONField(default=list, blank=True)
+    # The summary the writer proposed for this CV, its sentences with the bullets each names
+    # ([{text, source_ids}]), and what apps.cv.rewriting.check_summary found wrong with it.
+    # Each with a default of the database's own, so that the version still running during a
+    # deploy can insert a build without them.
+    summary_proposed = models.TextField(blank=True, default="", db_default="")
+    summary_sentences = models.JSONField(
+        default=list, blank=True, db_default=models.Value([], models.JSONField())
+    )
+    summary_problems = models.JSONField(
+        default=list, blank=True, db_default=models.Value([], models.JSONField())
+    )
+    # Whether the CV opens with the proposal, the person's own summary, or none. "original"
+    # until there is a proposal to decide on, so that a build without one is never held up.
+    summary_decision = models.CharField(
+        max_length=10, choices=Decision.choices, default=Decision.ORIGINAL, db_default="original"
+    )
+    # The skills line in order: the writer's pick among the skills tagged on the build's
+    # bullets, or code's when there is none, as the person then adjusted it. Only those tagged
+    # on a bullet the CV shows are printed. Null on builds made before there was a pick: they
+    # list every skill on their shown bullets, the posting's tools first.
+    skills = models.JSONField(null=True, blank=True)
     # Why the last PDF could not be made or sent: apps.cv.pdf and apps.cv.canadian reasons.
     render_problems = models.JSONField(default=list, blank=True)
     # Lines left out to fit two pages, in the order they were dropped.
@@ -143,17 +171,21 @@ class CvBuild(TenantModel):
                 condition=models.Q(language__in=["en-CA", "fr-CA"]),
                 name="cv_build_language_valid",
             ),
+            models.CheckConstraint(
+                condition=models.Q(summary_decision__in=Decision.values),
+                name="cv_build_summary_decision_valid",
+            ),
+            # As for a line: the writer's summary is never the one used while code found a
+            # problem with it.
+            models.CheckConstraint(
+                condition=~models.Q(summary_decision="rewrite")
+                | (models.Q(summary_problems=[]) & ~models.Q(summary_proposed="")),
+                name="cv_build_summary_rewrite_only_when_sound",
+            ),
         ]
 
     def __str__(self) -> str:
         return f"cv build {self.pk}"
-
-
-class Decision(models.TextChoices):
-    PENDING = "pending", "Not decided"
-    REWRITE = "rewrite", "Use the rewrite"
-    ORIGINAL = "original", "Keep my words"
-    DROP = "drop", "Leave out"
 
 
 class CvLine(TenantModel):

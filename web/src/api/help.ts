@@ -74,6 +74,9 @@ export function useSaveCvDetails() {
 export type CvBuild = components["schemas"]["CvBuildOut"];
 export type CvBuildSummary = components["schemas"]["CvBuildSummaryOut"];
 export type CvLine = components["schemas"]["CvLineOut"];
+export type CvSummary = components["schemas"]["CvSummaryOut"];
+export type CvSkill = components["schemas"]["CvSkillOut"];
+export type CvDiffPart = components["schemas"]["CvDiffPart"];
 export type CvLanguage = "en-CA" | "fr-CA";
 export type LineDecision = "rewrite" | "original" | "drop";
 
@@ -162,6 +165,35 @@ export function useDecideLine(applicationId: number, buildId: number) {
       return data;
     },
   );
+}
+
+export function useDecideSummary(applicationId: number, buildId: number) {
+  return useBuildChange(applicationId, buildId, async (decision: LineDecision) => {
+    const { data, error, response } = await api.PUT(
+      "/api/applications/{application_id}/cv-builds/{build_id}/summary",
+      {
+        params: { path: { application_id: applicationId, build_id: buildId } },
+        body: { decision },
+      },
+    );
+    if (!data) throw new ApiError(response.status, errorMessage(error, "Could not save the choice."));
+    return data;
+  });
+}
+
+/** The skills line in order: each a skill tagged on one of the build's bullets. */
+export function useChangeBuildSkills(applicationId: number, buildId: number) {
+  return useBuildChange(applicationId, buildId, async (skills: string[]) => {
+    const { data, error, response } = await api.PATCH(
+      "/api/applications/{application_id}/cv-builds/{build_id}",
+      {
+        params: { path: { application_id: applicationId, build_id: buildId } },
+        body: { skills },
+      },
+    );
+    if (!data) throw new ApiError(response.status, errorMessage(error, "Could not save the skills."));
+    return data;
+  });
 }
 
 export function useChangeBuildHeader(applicationId: number, buildId: number) {

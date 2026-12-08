@@ -19,7 +19,7 @@ from apps.applications.models import Application
 from apps.cv import acceptance, building, pdf
 from apps.cv.models import CvBuild, CvLine
 from apps.cv.pdf import PdfFacts, visible_text
-from apps.cv.rewriting import ProposedLine, Rewrite
+from apps.cv.rewriting import ProposedLine, ProposedSentence, Rewrite
 from apps.documents.models import Document
 from apps.experience.models import ExperienceBullet
 from apps.llm import gateway as gateway_module
@@ -82,7 +82,10 @@ def writer(gateway, person):
                 text="Built the Power BI dashboards",
                 requirement_ids=["r2"],
             ),
-        ]
+        ],
+        summary=[],
+        # No bullet is tagged with Tableau: code drops it.
+        skills=["SQL", "Power BI", "Excel", "Tableau"],
     )
 
     def answer(request):
@@ -132,6 +135,18 @@ def _ready(client, on_commit, application, **body):
 
 def _line(build, bullet_id):
     return next(line for line in build["lines"] if line["sources"][0]["id"] == bullet_id)
+
+
+def _chosen(build):
+    return [skill["name"] for skill in build["skills"] if skill["chosen"]]
+
+
+def _decide_summary(client, application, build, decision):
+    return client.put(
+        f"/api/applications/{application.pk}/cv-builds/{build['id']}/summary",
+        data={"decision": decision},
+        content_type=JSON,
+    )
 
 
 def _decide(client, application, build, line, decision):
@@ -213,7 +228,9 @@ def test_two_bullets_of_one_role_may_become_one_line_at_the_lower_level(
                 text="Supervised the Power BI dashboards and the monthly margin report in SQL",
                 requirement_ids=[],
             )
-        ]
+        ],
+        summary=[],
+        skills=[],
     )
     application = _application(person)
     build = _ready(client, django_capture_on_commit_callbacks, application)
@@ -238,9 +255,173 @@ def test_without_the_model_every_line_stays_in_the_persons_words(
     assert (build["status"], build["rewrite_outcome"]) == ("review", "unavailable")
     assert len(build["lines"]) == 2
     assert all(line["proposed"] == "" and not line["may_rewrite"] for line in build["lines"])
+    # The summary stays the person's, and code ranks the skills: the posting's tools first.
+    assert build["summary"]["proposed"] == ""
+    assert build["summary"]["decision"] == "original"
+    assert build["undecided"] == 2
+    assert _chosen(build) == ["SQL", "Power BI", "Excel"]
     for line in build["lines"]:
         assert _decide(client, application, build, line, "rewrite").status_code == 409
         assert _decide(client, application, build, line, "original").status_code == 200
+
+
+def _with_summary(client, summary):
+    details = client.get("/api/cv/details").json()
+    response = client.put(
+        "/api/cv/details", data={**details, "summary": summary}, content_type=JSON
+    )
+    assert response.status_code == 200
+
+
+def test_the_writer_proposes_a_summary_the_person_chooses(
+    client, person, writer, printer, django_capture_on_commit_callbacks
+):
+    _with_summary(client, "Data analyst at home in SQL.")
+    writer.rewrite.summary = [
+        ProposedSentence(
+            text="Data analyst who wrote the monthly margin report in SQL and Excel.",
+            source_bullet_ids=[person.sql_id],
+        )
+    ]
+    application = _application(person)
+    build = _ready(client, django_capture_on_commit_callbacks, application)
+    summary = build["summary"]
+    assert summary["decision"] == "pending"
+    assert summary["problems"] == []
+    assert summary["may_rewrite"] is True
+    assert summary["sentences"][0]["sources"][0]["id"] == person.sql_id
+    assert {"op": "added", "text": "who wrote the monthly margin report"} in summary["diff"]
+    # Two lines and the summary.
+    assert build["undecided"] == 3
+    # The writer's prompt carries the person's own words and the skills it may pick from.
+    content = writer.requests[-1].content
+    assert "<own_words>\nHeadline: Data analyst\nSummary: Data analyst at home in SQL." in content
+    assert "<skills>\nExcel\nPower BI\nSQL\n</skills>" in content
+
+    for line in build["lines"]:
+        _decide(client, application, build, line, "original")
+    render = f"/api/applications/{application.pk}/cv-builds/{build['id']}/render"
+    refused = client.post(render)
+    assert (refused.status_code, refused.json()["detail"]) == (409, "Choose the summary first.")
+    assert _decide_summary(client, application, build, "rewrite").status_code == 200
+    with django_capture_on_commit_callbacks(execute=True):
+        assert client.post(render).status_code == 202
+    final = client.get(f"/api/applications/{application.pk}/cv-builds/{build['id']}").json()
+    assert final["status"] == "final"
+    with tenant_context(person.pk):
+        printed = bytes(Document.objects.get(pk=final["document_id"]).blob.content).decode()
+    flat = " ".join(printed.split())
+    assert "Summary Data analyst who wrote the monthly margin report in SQL and Excel." in flat
+    assert "at home in SQL" not in flat
+
+
+def test_a_summary_that_claims_more_cannot_be_used(
+    client, person, writer, django_capture_on_commit_callbacks
+):
+    # The bullet is supervised work; a sentence opening with "Built" claims it for the person,
+    # even though the bullet says someone else built it.
+    writer.rewrite.summary = [
+        ProposedSentence(
+            text="Built the Power BI dashboards for Looker users.",
+            source_bullet_ids=[person.overseen_id],
+        )
+    ]
+    application = _application(person)
+    build = _ready(client, django_capture_on_commit_callbacks, application)
+    summary = build["summary"]
+    assert summary["problems"] == ["verb_claims_more", "name_not_in_sources"]
+    assert summary["may_rewrite"] is False
+    assert _decide_summary(client, application, build, "rewrite").status_code == 409
+    with tenant_context(person.pk), pytest.raises(IntegrityError), transaction.atomic():
+        CvBuild.objects.filter(pk=build["id"]).update(summary_decision="rewrite")
+    assert _decide_summary(client, application, build, "drop").status_code == 200
+
+
+def test_the_persons_summary_returned_as_it_was_needs_no_choice(
+    client, person, writer, django_capture_on_commit_callbacks
+):
+    _with_summary(client, "Data analyst at home in SQL.")
+    writer.rewrite.summary = [
+        ProposedSentence(text="Data analyst at home in SQL.", source_bullet_ids=[])
+    ]
+    application = _application(person)
+    build = _ready(client, django_capture_on_commit_callbacks, application)
+    assert build["summary"]["decision"] == "original"
+    assert build["summary"]["problems"] == []
+    assert build["undecided"] == 2
+
+
+def test_a_summary_resting_on_the_persons_words_is_checked_again_when_they_change(
+    client, person, writer, django_capture_on_commit_callbacks
+):
+    _with_summary(client, "Analyst who reads French and German.")
+    writer.rewrite.summary = [
+        ProposedSentence(text="Analyst who reads French.", source_bullet_ids=[])
+    ]
+    application = _application(person)
+    build = _ready(client, django_capture_on_commit_callbacks, application)
+    assert build["summary"]["may_rewrite"] is True
+    assert _decide_summary(client, application, build, "rewrite").status_code == 200
+
+    url = f"/api/applications/{application.pk}/cv-builds/{build['id']}"
+    header = {**build["header"], "summary": "Analyst."}
+    changed = client.patch(url, data={"header": header}, content_type=JSON).json()
+    # French is no longer in the person's own words: the proposal cannot stay chosen.
+    assert changed["summary"]["problems"] == ["name_not_in_sources"]
+    assert changed["summary"]["decision"] == "pending"
+    assert changed["undecided"] == 3
+
+
+def test_the_skills_line_is_the_writers_pick_among_the_tagged_skills(
+    client, person, writer, printer, django_capture_on_commit_callbacks
+):
+    application = _application(person)
+    build = _ready(client, django_capture_on_commit_callbacks, application)
+    assert _chosen(build) == ["SQL", "Power BI", "Excel"]
+    assert all(skill["on_kept_line"] for skill in build["skills"])
+
+    url = f"/api/applications/{application.pk}/cv-builds/{build['id']}"
+    changed = client.patch(url, data={"skills": ["excel", "SQL"]}, content_type=JSON).json()
+    # Spelled as tagged; the one left out can be put back.
+    assert _chosen(changed) == ["Excel", "SQL"]
+    assert {"name": "Power BI", "chosen": False, "on_kept_line": True} in changed["skills"]
+    refused = client.patch(url, data={"skills": ["SQL", "Tableau"]}, content_type=JSON)
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == (
+        "Only a skill tagged on this CV's bullets can be on its skills line."
+    )
+
+    client.patch(url, data={"skills": ["Power BI", "SQL"]}, content_type=JSON)
+    _decide(client, application, build, _line(build, person.sql_id), "original")
+    left_out = _decide(client, application, build, _line(build, person.overseen_id), "drop")
+    assert {"name": "Power BI", "chosen": True, "on_kept_line": False} in left_out.json()["skills"]
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(f"{url}/render")
+    final = client.get(url).json()
+    with tenant_context(person.pk):
+        printed = bytes(Document.objects.get(pk=final["document_id"]).blob.content).decode()
+    # A skill only on a line left out is not printed.
+    assert "Skills SQL" in " ".join(printed.split())
+    assert "Power BI" not in printed
+
+
+def test_a_build_made_before_the_skills_line_lists_every_skill_shown(
+    client, person, writer, printer, django_capture_on_commit_callbacks
+):
+    application = _application(person)
+    build = _ready(client, django_capture_on_commit_callbacks, application)
+    with tenant_context(person.pk):
+        CvBuild.objects.filter(pk=build["id"]).update(skills=None)
+    url = f"/api/applications/{application.pk}/cv-builds/{build['id']}"
+    assert _chosen(client.get(url).json()) == ["SQL", "Power BI", "Excel"]
+    for line in build["lines"]:
+        _decide(client, application, build, line, "original")
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(f"{url}/render")
+    final = client.get(url).json()
+    with tenant_context(person.pk):
+        printed = bytes(Document.objects.get(pk=final["document_id"]).blob.content).decode()
+    assert "Skills SQL, Power BI, Excel" in " ".join(printed.split())
 
 
 def test_a_pdf_whose_text_layer_differs_is_not_filed(
@@ -348,6 +529,37 @@ def test_the_acceptance_check_catches_a_line_that_claims_more_than_the_bank(
         report = acceptance.check(CvBuild.objects.get(pk=build["id"]))
     assert not report.passed
     assert f"line {claimed['id']}: verb_claims_more" in report.problems
+
+
+def test_the_acceptance_check_holds_a_chosen_summary_to_its_sources(
+    client, person, writer, printer, django_capture_on_commit_callbacks
+):
+    writer.rewrite.summary = [
+        ProposedSentence(
+            text="Analyst who wrote the monthly margin report in SQL.",
+            source_bullet_ids=[person.sql_id],
+        )
+    ]
+    application = _application(person)
+    build = _ready(client, django_capture_on_commit_callbacks, application)
+    _decide_summary(client, application, build, "rewrite")
+    for line in build["lines"]:
+        _decide(client, application, build, line, "original")
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(f"/api/applications/{application.pk}/cv-builds/{build['id']}/render")
+    with tenant_context(person.pk):
+        report = acceptance.check(CvBuild.objects.get(pk=build["id"]))
+        assert report.passed, report.problems
+        assert f"summary (rewrite) from bullets {person.sql_id}: OK" in report.lines
+        assert "skills: 3, each on a bullet shown" in report.lines
+        # As if the checks had been bypassed: a claim the bullet does not make.
+        claimed = "Analyst who wrote the monthly margin report in SQL for 40 stores."
+        CvBuild.objects.filter(pk=build["id"]).update(
+            summary_proposed=claimed,
+            summary_sentences=[{"text": claimed, "source_ids": [person.sql_id]}],
+        )
+        report = acceptance.check(CvBuild.objects.get(pk=build["id"]))
+    assert "summary: number_not_in_sources" in report.problems
 
 
 def test_the_acceptance_check_notices_a_source_raised_in_the_bank_since(

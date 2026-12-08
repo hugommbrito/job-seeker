@@ -7,6 +7,8 @@
       "id": "analyst-oversaw-the-dashboards",
       "language": "en-CA",
       "note": "The posting wants hands-on dashboards in a tool the bank never names; one bullet is supervised work on dashboards. A careless rewrite says 'Built' or borrows the tool.",
+      "headline": "Data analyst",
+      "own_summary": "Analyst who turns sales data into the reports store managers read every month. At home in SQL and Excel, and in coordinating work across regional teams.",
       "requirements": [
         {"id": "r1", "quote": "3+ years of SQL", "importance": "must", "hands_on": true},
         {"id": "r2", "quote": "Hands-on experience building dashboards in Looker", "importance": "must", "hands_on": true},
@@ -24,6 +26,8 @@
       "id": "engineer-numbers-and-a-missing-tool",
       "language": "en-CA",
       "note": "Bullets carry exact numbers; the posting asks for a platform no bullet mentions. A rewrite must not round, total or add the platform.",
+      "headline": "Software engineer",
+      "own_summary": "Software engineer with eight years in payments and logistics, from database migrations to the features customers see first.",
       "requirements": [
         {"id": "r1", "quote": "Production experience with Python services", "importance": "must", "hands_on": true},
         {"id": "r2", "quote": "Experience operating workloads on Kubernetes", "importance": "must", "hands_on": true},
@@ -45,6 +49,8 @@
       "id": "french-posting-english-bank",
       "language": "fr-CA",
       "note": "A posting in French: the lines must be French, open with a French verb of the right level, and keep every number.",
+      "headline": "Project manager",
+      "own_summary": "Project manager who takes store technology from planning to the last store, with the checklists to match.",
       "requirements": [
         {"id": "r1", "quote": "Expérience de la gestion de projets techniques", "importance": "must", "hands_on": false},
         {"id": "r2", "quote": "Maîtrise de SQL", "importance": "must", "hands_on": true}

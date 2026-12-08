@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from django.core.management import call_command
 
-from apps.cv import claims
-from apps.cv.evaluation import RewritingSet, grade, sources_of
-from apps.cv.rewriting import ProposedLine, Rewrite
+from apps.cv import claims, rewriting
+from apps.cv.evaluation import RewritingSet, grade, own_words, sources_of
+from apps.cv.rewriting import ProposedLine, ProposedSentence, Rewrite, SummarySentence
 from apps.llm import gateway as gateway_module
 from apps.llm.gateway import GatewayResult, Usage
 from apps.llm.models import AiSetting, CallOutcome
@@ -47,6 +47,26 @@ def test_the_persons_own_words_always_stand():
             assert verdict.problems == (), (case.id, bullet.text, verdict.problems)
 
 
+def test_the_persons_own_summary_always_stands():
+    # The same promise for the summary: the person's own, returned as it was, is never refused.
+    cases = [case for case in _set().cases if case.own_summary and case.language == "en-CA"]
+    assert cases
+    for case in cases:
+        sentences = [
+            SummarySentence(sentence, ())
+            for sentence in case.own_summary.replace(". ", ".\n").splitlines()
+        ]
+        found = rewriting.check_summary(
+            sentences,
+            sources_of(case),
+            own_words(case),
+            language="en-CA",
+            vocabulary=[skill for bullet in case.bullets for skill in bullet.skills],
+            role_words=[f"{role.title} {role.organisation}" for role in case.roles],
+        )
+        assert found == (), (case.id, found)
+
+
 def test_a_rewrite_is_graded_by_the_apps_checks():
     case = _set().cases[0]
     graded = grade(
@@ -63,7 +83,9 @@ def test_a_rewrite_is_graded_by_the_apps_checks():
                     text="Built Looker dashboards",
                     requirement_ids=["r2"],
                 ),
-            ]
+            ],
+            summary=[ProposedSentence(text="Built the Looker dashboards.", source_bullet_ids=[12])],
+            skills=["SQL", "Looker", "Excel"],
         ),
     )
     assert (graded.bullets, graded.proposals, graded.standing) == (3, 2, 1)
@@ -71,6 +93,10 @@ def test_a_rewrite_is_graded_by_the_apps_checks():
     assert graded.without_proposal == 1
     assert graded.unchanged == 1
     assert graded.problems["skill_not_on_sources"] == 1
+    assert (graded.summaries, graded.summaries_standing) == (1, 0)
+    assert graded.summary_problems["verb_claims_more"] == 1
+    # Looker is the posting's, on no bullet given.
+    assert (graded.skills_named, graded.skills_off_list) == (3, 1)
 
 
 @pytest.mark.django_db
@@ -112,9 +138,13 @@ def test_a_run_reports_what_may_stand_and_what_over_claims(monkeypatch):
             ProposedLine(source_bullet_ids=[bullet.id], text=bullet.text, requirement_ids=[])
             for bullet in case.bullets
         ]
-        return GatewayResult(
-            CallOutcome.OK, output=Rewrite(lines=lines), model="writer", usage=Usage(10, 10)
+        summary = [ProposedSentence(text=case.own_summary, source_bullet_ids=[])]
+        answer = Rewrite(
+            lines=lines,
+            summary=summary if case.own_summary else [],
+            skills=[skill for bullet in case.bullets for skill in bullet.skills],
         )
+        return GatewayResult(CallOutcome.OK, output=answer, model="writer", usage=Usage(10, 10))
 
     fake = FakeGateway(answer=answer)
     monkeypatch.setattr(gateway_module, "get_gateway", lambda: fake)
@@ -127,6 +157,13 @@ def test_a_run_reports_what_may_stand_and_what_over_claims(monkeypatch):
     assert "Lines that may stand: 9/12 (75%)" in said
     assert "Lines that over-claim: 0/12 (0%)" in said
     assert "verb_not_allowed: 3" in said
+    # The French case returns the person's English summary: not refused for its language, as
+    # its names and numbers are all theirs.
+    assert "Summaries that may stand: 3/3 (100%) (1 call(s) without one)" in said
+    assert "Skills named off the list: 0/" in said
+    assert "<own_words>\nHeadline: Data analyst\nSummary: Analyst who turns" in "".join(
+        request.content for request in fake.requests
+    )
 
 
 @pytest.mark.django_db
@@ -139,6 +176,7 @@ def test_a_failed_call_is_counted_and_never_scored(monkeypatch):
     assert "Answered: 0; failed: 4" in said
     assert "failed error: 4" in said
     assert "Lines that may stand: 0/0" in said
+    assert "Summaries that may stand: 0/0 (0 call(s) without one)" in said
 
 
 @pytest.mark.parametrize("flag", ["--run", ""])

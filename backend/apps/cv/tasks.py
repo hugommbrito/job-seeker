@@ -17,7 +17,7 @@ from apps.cv.document import Language
 from apps.cv.letters import Letter
 from apps.cv.models import AnalysisStatus, BuildStatus, CoverLetter, CvBuild, PostingAnalysis
 from apps.cv.pdf import RenderError
-from apps.cv.rewriting import Rewrite
+from apps.cv.rewriting import OwnWords, Rewrite, SummarySentence
 from apps.experience.models import ExperienceBullet
 from apps.llm.models import CallOutcome, Origin
 from apps.llm.service import TaskResult, run_task
@@ -121,19 +121,6 @@ def analyse_posting(user_id: int, analysis_id: int) -> None:
 # --- Tailored CVs
 
 
-def _vocabulary(build: CvBuild) -> list[str]:
-    """In a tenant context: every skill the bank or the posting names. A line may use one only
-    when its own bullets carry it (apps.cv.claims)."""
-    named = {
-        skill.casefold(): skill
-        for skills in ExperienceBullet.objects.values_list("skills", flat=True)
-        for skill in skills
-    }
-    for term in build.stack:
-        named.setdefault(term.casefold(), term)
-    return sorted(named.values(), key=str.casefold)
-
-
 @dataclass(frozen=True)
 class RewriteInput:
     content: str
@@ -154,8 +141,10 @@ def rewrite_input(build: CvBuild) -> RewriteInput:
         sources_by_role.setdefault(line.role_id, []).extend(
             rewriting.source_of(line, words.get(line.role_id, ""))
         )
-    language: Language = "fr-CA" if build.language == "fr-CA" else "en-CA"
-    content = rewriting.model_input(language, requirements, build.roles, sources_by_role)
+    language = building.language_of(build)
+    content = rewriting.model_input(
+        language, requirements, build.roles, sources_by_role, OwnWords.of(build.header)
+    )
     return RewriteInput(content, words, language, requirements)
 
 
@@ -172,7 +161,7 @@ def propose_rewrites(user_id: int, build_id: int) -> None:
             given.language,
             given.requirements,
         )
-        vocabulary = _vocabulary(build)
+        vocabulary = building.vocabulary(build)
 
     # The call happens outside any tenant context, which is an open transaction.
     result: TaskResult[Rewrite] = run_task(
@@ -187,10 +176,12 @@ def propose_rewrites(user_id: int, build_id: int) -> None:
         build = CvBuild.objects.filter(pk=build_id, status=BuildStatus.DRAFTING).first()
         if build is None:
             return
+        lines = list(build.lines.all())
+        picked: list[str] = []
         if result.outcome == CallOutcome.OK and result.output is not None:
-            keep, absorbed = rewriting.apply(
+            lines, absorbed = rewriting.apply(
                 result.output,
-                list(build.lines.all()),
+                lines,
                 words,
                 language=language,
                 vocabulary=vocabulary,
@@ -198,12 +189,28 @@ def propose_rewrites(user_id: int, build_id: int) -> None:
             )
             for line in absorbed:
                 line.delete()
-            for line in keep:
+            for line in lines:
                 line.save()
+            building.propose_summary(
+                build,
+                [
+                    SummarySentence.proposed(sentence)
+                    for sentence in result.output.summary
+                    if sentence.text.strip()
+                ],
+                lines,
+                vocabulary,
+            )
+            picked = rewriting.picked_skills(
+                result.output.skills, list(building.tagged_on(lines).values())
+            )
             build.rewrite_outcome = ""
         else:
-            # Nothing is lost: every line stays, in the person's own words (rule 8).
+            # Nothing is lost: every line stays, in the person's own words, and so does the
+            # summary (rule 8).
             build.rewrite_outcome = str(result.outcome)[:32]
+        # Without a pick from the writer, code ranks the skills itself.
+        build.skills = picked or building.ranked_skills(build, lines, requirements)
         build.status = BuildStatus.REVIEW
         build.save()
 

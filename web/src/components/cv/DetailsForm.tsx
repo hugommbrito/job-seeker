@@ -73,9 +73,14 @@ export function DetailsForm({
         <Textarea
           id={`${formId}-summary`}
           rows={3}
+          aria-describedby={`${formId}-summary-hint`}
           value={draft.summary}
           onChange={(event) => setDraft({ ...draft, summary: event.target.value })}
         />
+        <p id={`${formId}-summary-hint`} className="text-xs text-muted-foreground">
+          Printed as one paragraph. A tailored CV may propose another for its posting, from these words and your
+          bullets.
+        </p>
       </div>
       {error && <FormError>{error.message}</FormError>}
       <div>
