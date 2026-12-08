@@ -1246,6 +1246,10 @@ cases, three repeats) and prints the share of lines that may stand, the share th
 than their sources, the bullets left without a proposal, and each problem with its count. That
 run is yours to decide; nothing in the deploy needs it.
 
+Seen on 2026-12-07, both at effort `xhigh`: `candidate-sonnet` and `writer` each had 36 of 36
+lines that may stand, none over-claiming and no bullet without a proposal. They differed in how
+much they rewrote: `candidate-sonnet` returned 24 of 36 lines unchanged, `writer` 17.
+
 ## 11. Phase 4: email reading
 
 **Status on 2026-12-01: written, not deployed.** Every step below is marked **verify** until it
