@@ -659,6 +659,68 @@
         "title": "ApplicationFilters",
         "type": "object"
       },
+      "ApplicationFormOut": {
+        "properties": {
+          "dropped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
+          "exists": {
+            "title": "Exists",
+            "type": "boolean"
+          },
+          "has_paste": {
+            "title": "Has Paste",
+            "type": "boolean"
+          },
+          "job": {
+            "title": "Job",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/FormQuestionOut"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "exists",
+          "language",
+          "job",
+          "outcome",
+          "dropped",
+          "has_paste",
+          "updated_at",
+          "questions"
+        ],
+        "title": "ApplicationFormOut",
+        "type": "object"
+      },
       "ApplicationIn": {
         "properties": {
           "applied_at": {
@@ -3556,6 +3618,47 @@
         "title": "DocumentOut",
         "type": "object"
       },
+      "DraftIn": {
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "fr"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "question_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Ids"
+          }
+        },
+        "title": "DraftIn",
+        "type": "object"
+      },
       "EmailOut": {
         "properties": {
           "available": {
@@ -3831,6 +3934,58 @@
         ],
         "title": "ExtractionStatus",
         "type": "string"
+      },
+      "Facts": {
+        "additionalProperties": false,
+        "properties": {
+          "relocation": {
+            "default": "",
+            "enum": [
+              "",
+              "yes",
+              "no",
+              "depends"
+            ],
+            "title": "Relocation",
+            "type": "string"
+          },
+          "relocation_note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Relocation Note",
+            "type": "string"
+          },
+          "residence": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Residence",
+            "type": "string"
+          },
+          "salaries": {
+            "items": {
+              "$ref": "#/components/schemas/SalaryFigure"
+            },
+            "maxItems": 6,
+            "title": "Salaries",
+            "type": "array"
+          },
+          "start": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Start",
+            "type": "string"
+          },
+          "work_rights": {
+            "items": {
+              "$ref": "#/components/schemas/WorkRight"
+            },
+            "maxItems": 6,
+            "title": "Work Rights",
+            "type": "array"
+          }
+        },
+        "title": "Facts",
+        "type": "object"
       },
       "FeedDetail": {
         "properties": {
@@ -4268,6 +4423,18 @@
         "title": "FeedbackIn",
         "type": "object"
       },
+      "FieldType": {
+        "enum": [
+          "text",
+          "paragraph",
+          "choice",
+          "yes_no",
+          "number",
+          "file"
+        ],
+        "title": "FieldType",
+        "type": "string"
+      },
       "Focus": {
         "enum": [
           "more",
@@ -4276,6 +4443,185 @@
         ],
         "title": "Focus",
         "type": "string"
+      },
+      "FormFlagOut": {
+        "properties": {
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sentence",
+          "problems"
+        ],
+        "title": "FormFlagOut",
+        "type": "object"
+      },
+      "FormQuestionOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "answer_from": {
+            "title": "Answer From",
+            "type": "string"
+          },
+          "cited": {
+            "items": {
+              "$ref": "#/components/schemas/FormSourceOut"
+            },
+            "title": "Cited",
+            "type": "array"
+          },
+          "drafted": {
+            "title": "Drafted",
+            "type": "boolean"
+          },
+          "field_type": {
+            "$ref": "#/components/schemas/FieldType"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/FormFlagOut"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Chars"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/QuestionOrigin"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "similar": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarAnswerOut"
+            },
+            "title": "Similar",
+            "type": "array"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/Topic"
+          },
+          "topic_chosen": {
+            "title": "Topic Chosen",
+            "type": "boolean"
+          },
+          "used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used At"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "label",
+          "hint",
+          "field_type",
+          "options",
+          "required",
+          "max_chars",
+          "topic",
+          "topic_chosen",
+          "origin",
+          "answer",
+          "answer_from",
+          "note",
+          "cited",
+          "flags",
+          "problems",
+          "used_at",
+          "drafted",
+          "similar"
+        ],
+        "title": "FormQuestionOut",
+        "type": "object"
+      },
+      "FormSourceOut": {
+        "properties": {
+          "evidence_level": {
+            "title": "Evidence Level",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "evidence_level"
+        ],
+        "title": "FormSourceOut",
+        "type": "object"
       },
       "GroupOut": {
         "properties": {
@@ -4635,6 +4981,17 @@
           "unread"
         ],
         "title": "InboxCounts",
+        "type": "object"
+      },
+      "KeepIn": {
+        "properties": {
+          "acknowledged": {
+            "default": false,
+            "title": "Acknowledged",
+            "type": "boolean"
+          }
+        },
+        "title": "KeepIn",
         "type": "object"
       },
       "LabelIn": {
@@ -5578,6 +5935,21 @@
         "title": "PageOut",
         "type": "object"
       },
+      "PasteIn": {
+        "properties": {
+          "text": {
+            "maxLength": 50000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "PasteIn",
+        "type": "object"
+      },
       "PerDayOut": {
         "properties": {
           "limit": {
@@ -6454,6 +6826,211 @@
         "title": "ProviderOut",
         "type": "object"
       },
+      "QuestionIn": {
+        "properties": {
+          "field_type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FieldType"
+              }
+            ],
+            "default": "text"
+          },
+          "hint": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Hint",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "max_chars": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Chars"
+          },
+          "options": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Options",
+            "type": "array"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Topic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "QuestionIn",
+        "type": "object"
+      },
+      "QuestionOrigin": {
+        "enum": [
+          "paste",
+          "person"
+        ],
+        "title": "QuestionOrigin",
+        "type": "string"
+      },
+      "QuestionPatch": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "maxLength": 6000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "field_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "max_chars": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Chars"
+          },
+          "move": {
+            "anyOf": [
+              {
+                "enum": [
+                  "up",
+                  "down"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Topic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          }
+        },
+        "title": "QuestionPatch",
+        "type": "object"
+      },
       "QueuedOut": {
         "properties": {
           "queued": {
@@ -7199,6 +7776,51 @@
         "title": "RunOutcome",
         "type": "string"
       },
+      "SalaryFigure": {
+        "additionalProperties": false,
+        "description": "What the person asks for in one currency and period: an amount, or a range from it.",
+        "properties": {
+          "amount": {
+            "maximum": 100000000,
+            "minimum": 1,
+            "title": "Amount",
+            "type": "integer"
+          },
+          "currency": {
+            "default": "CAD",
+            "title": "Currency",
+            "type": "string"
+          },
+          "period": {
+            "default": "year",
+            "enum": [
+              "year",
+              "month",
+              "hour"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "up_to": {
+            "anyOf": [
+              {
+                "maximum": 100000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Up To"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "SalaryFigure",
+        "type": "object"
+      },
       "SalaryFloor": {
         "additionalProperties": false,
         "properties": {
@@ -7664,6 +8286,34 @@
           "changes"
         ],
         "title": "SettingsOut",
+        "type": "object"
+      },
+      "SimilarAnswerOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "text",
+          "language"
+        ],
+        "title": "SimilarAnswerOut",
         "type": "object"
       },
       "SoftSettings": {
@@ -8267,6 +8917,25 @@
         ],
         "title": "TelegramOut",
         "type": "object"
+      },
+      "Topic": {
+        "description": "What a question asks about, which decides who answers it.",
+        "enum": [
+          "salary",
+          "work_authorisation",
+          "sponsorship",
+          "location",
+          "relocation",
+          "start_date",
+          "links",
+          "personal",
+          "demographic",
+          "document",
+          "motivation",
+          "experience"
+        ],
+        "title": "Topic",
+        "type": "string"
       },
       "TotalsOut": {
         "properties": {
@@ -8912,6 +9581,38 @@
           "devices"
         ],
         "title": "WebPushOut",
+        "type": "object"
+      },
+      "WorkRight": {
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Country",
+            "type": "string"
+          },
+          "needs_sponsorship": {
+            "default": false,
+            "title": "Needs Sponsorship",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "citizen",
+              "permanent_resident",
+              "work_permit",
+              "none"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "country",
+          "status"
+        ],
+        "title": "WorkRight",
         "type": "object"
       },
       "WorkplaceType": {
@@ -10949,6 +11650,338 @@
         ]
       }
     },
+    "/api/applications/{application_id}/form": {
+      "get": {
+        "operationId": "apps_cv_forms_api_get_form",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationFormOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Form",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/form/draft": {
+      "post": {
+        "description": "Fill what code can at once, and ask the writer for the rest in the background.",
+        "operationId": "apps_cv_forms_api_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationFormOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Draft",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/form/paste": {
+      "post": {
+        "description": "Read the questions out of the form's text the person pasted, in the background.",
+        "operationId": "apps_cv_forms_api_paste_form",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationFormOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Paste Form",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/form/questions": {
+      "post": {
+        "description": "Add a question by hand, with code's answer to it when it has one.",
+        "operationId": "apps_cv_forms_api_add_question",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationFormOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Add Question",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/form/questions/{question_id}": {
+      "delete": {
+        "operationId": "apps_cv_forms_api_delete_question",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Delete Question",
+        "tags": [
+          "application help"
+        ]
+      },
+      "patch": {
+        "description": "Correct a question, choose its topic, write or clear its answer, mark it as entered.",
+        "operationId": "apps_cv_forms_api_change_question",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationFormOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Change Question",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/applications/{application_id}/form/questions/{question_id}/keep": {
+      "post": {
+        "description": "Keep this answer with the person's other answers, to reuse on later forms.",
+        "operationId": "apps_cv_forms_api_keep_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Keep Answer",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
     "/api/applications/{application_id}/reopen": {
       "post": {
         "operationId": "apps_applications_api_reopen_application",
@@ -11978,6 +13011,68 @@
           }
         ],
         "summary": "Put Details",
+        "tags": [
+          "application help"
+        ]
+      }
+    },
+    "/api/cv/facts": {
+      "get": {
+        "operationId": "apps_cv_forms_api_get_facts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Facts"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Facts",
+        "tags": [
+          "application help"
+        ]
+      },
+      "put": {
+        "operationId": "apps_cv_forms_api_put_facts",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Facts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Facts"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Put Facts",
         "tags": [
           "application help"
         ]

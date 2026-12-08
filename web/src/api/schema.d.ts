@@ -577,6 +577,124 @@ export interface paths {
         patch: operations["apps_applications_api_update_event"];
         trace?: never;
     };
+    "/api/applications/{application_id}/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Form */
+        get: operations["apps_cv_forms_api_get_form"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application_id}/form/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft
+         * @description Fill what code can at once, and ask the writer for the rest in the background.
+         */
+        post: operations["apps_cv_forms_api_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application_id}/form/paste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Paste Form
+         * @description Read the questions out of the form's text the person pasted, in the background.
+         */
+        post: operations["apps_cv_forms_api_paste_form"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application_id}/form/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Question
+         * @description Add a question by hand, with code's answer to it when it has one.
+         */
+        post: operations["apps_cv_forms_api_add_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application_id}/form/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Question */
+        delete: operations["apps_cv_forms_api_delete_question"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Question
+         * @description Correct a question, choose its topic, write or clear its answer, mark it as entered.
+         */
+        patch: operations["apps_cv_forms_api_change_question"];
+        trace?: never;
+    };
+    "/api/applications/{application_id}/form/questions/{question_id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Answer
+         * @description Keep this answer with the person's other answers, to reuse on later forms.
+         */
+        post: operations["apps_cv_forms_api_keep_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications/{application_id}/reopen": {
         parameters: {
             query?: never;
@@ -1026,6 +1144,24 @@ export interface paths {
         get: operations["apps_cv_api_get_details"];
         /** Put Details */
         put: operations["apps_cv_api_put_details"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cv/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Facts */
+        get: operations["apps_cv_forms_api_get_facts"];
+        /** Put Facts */
+        put: operations["apps_cv_forms_api_put_facts"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2088,6 +2224,25 @@ export interface components {
              */
             status: "open" | "closed" | "all";
         };
+        /** ApplicationFormOut */
+        ApplicationFormOut: {
+            /** Dropped */
+            dropped: string[];
+            /** Exists */
+            exists: boolean;
+            /** Has Paste */
+            has_paste: boolean;
+            /** Job */
+            job: string;
+            /** Language */
+            language: string;
+            /** Outcome */
+            outcome: string;
+            /** Questions */
+            questions: components["schemas"]["FormQuestionOut"][];
+            /** Updated At */
+            updated_at: string | null;
+        };
         /** ApplicationIn */
         ApplicationIn: {
             /** Applied At */
@@ -3101,6 +3256,18 @@ export interface components {
             /** Size */
             size: number;
         };
+        /** DraftIn */
+        DraftIn: {
+            /** Language */
+            language?: ("en" | "fr") | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Question Ids */
+            question_ids?: number[] | null;
+        };
         /** EmailOut */
         EmailOut: {
             /** Available */
@@ -3217,6 +3384,34 @@ export interface components {
          * @enum {string}
          */
         ExtractionStatus: "pending" | "extracted" | "not_evaluated";
+        /** Facts */
+        Facts: {
+            /**
+             * Relocation
+             * @default
+             * @enum {string}
+             */
+            relocation: "" | "yes" | "no" | "depends";
+            /**
+             * Relocation Note
+             * @default
+             */
+            relocation_note: string;
+            /**
+             * Residence
+             * @default
+             */
+            residence: string;
+            /** Salaries */
+            salaries?: components["schemas"]["SalaryFigure"][];
+            /**
+             * Start
+             * @default
+             */
+            start: string;
+            /** Work Rights */
+            work_rights?: components["schemas"]["WorkRight"][];
+        };
         /** FeedDetail */
         FeedDetail: {
             /** Application Id */
@@ -3348,10 +3543,71 @@ export interface components {
             note: string;
         };
         /**
+         * FieldType
+         * @enum {string}
+         */
+        FieldType: "text" | "paragraph" | "choice" | "yes_no" | "number" | "file";
+        /**
          * Focus
          * @enum {string}
          */
         Focus: "more" | "normal" | "less";
+        /** FormFlagOut */
+        FormFlagOut: {
+            /** Problems */
+            problems: string[];
+            /** Sentence */
+            sentence: string;
+        };
+        /** FormQuestionOut */
+        FormQuestionOut: {
+            /** Answer */
+            answer: string;
+            /** Answer From */
+            answer_from: string;
+            /** Cited */
+            cited: components["schemas"]["FormSourceOut"][];
+            /** Drafted */
+            drafted: boolean;
+            field_type: components["schemas"]["FieldType"];
+            /** Flags */
+            flags: components["schemas"]["FormFlagOut"][];
+            /** Hint */
+            hint: string;
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+            /** Max Chars */
+            max_chars: number | null;
+            /** Note */
+            note: string;
+            /** Options */
+            options: string[];
+            origin: components["schemas"]["QuestionOrigin"];
+            /** Position */
+            position: number;
+            /** Problems */
+            problems: string[];
+            /** Required */
+            required: boolean;
+            /** Similar */
+            similar: components["schemas"]["SimilarAnswerOut"][];
+            topic: components["schemas"]["Topic"];
+            /** Topic Chosen */
+            topic_chosen: boolean;
+            /** Used At */
+            used_at: string | null;
+        };
+        /** FormSourceOut */
+        FormSourceOut: {
+            /** Evidence Level */
+            evidence_level: string;
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
+        };
         /** GroupOut */
         GroupOut: {
             /** Answered */
@@ -3465,6 +3721,14 @@ export interface components {
             pending: number;
             /** Unread */
             unread: number;
+        };
+        /** KeepIn */
+        KeepIn: {
+            /**
+             * Acknowledged
+             * @default false
+             */
+            acknowledged: boolean;
         };
         /** LabelIn */
         LabelIn: {
@@ -3819,6 +4083,11 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** PasteIn */
+        PasteIn: {
+            /** Text */
+            text: string;
+        };
         /** PerDayOut */
         PerDayOut: {
             /** Limit */
@@ -4121,6 +4390,54 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** QuestionIn */
+        QuestionIn: {
+            /** @default text */
+            field_type: components["schemas"]["FieldType"];
+            /**
+             * Hint
+             * @default
+             */
+            hint: string;
+            /** Label */
+            label: string;
+            /** Max Chars */
+            max_chars?: number | null;
+            /** Options */
+            options?: string[];
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            topic?: components["schemas"]["Topic"] | null;
+        };
+        /**
+         * QuestionOrigin
+         * @enum {string}
+         */
+        QuestionOrigin: "paste" | "person";
+        /** QuestionPatch */
+        QuestionPatch: {
+            /** Answer */
+            answer?: string | null;
+            field_type?: components["schemas"]["FieldType"] | null;
+            /** Hint */
+            hint?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Max Chars */
+            max_chars?: number | null;
+            /** Move */
+            move?: ("up" | "down") | null;
+            /** Options */
+            options?: string[] | null;
+            /** Required */
+            required?: boolean | null;
+            topic?: components["schemas"]["Topic"] | null;
+            /** Used */
+            used?: boolean | null;
+        };
         /** QueuedOut */
         QueuedOut: {
             /** Queued */
@@ -4390,6 +4707,27 @@ export interface components {
          * @enum {string}
          */
         RunOutcome: "running" | "ok" | "changed" | "paused" | "error";
+        /**
+         * SalaryFigure
+         * @description What the person asks for in one currency and period: an amount, or a range from it.
+         */
+        SalaryFigure: {
+            /** Amount */
+            amount: number;
+            /**
+             * Currency
+             * @default CAD
+             */
+            currency: string;
+            /**
+             * Period
+             * @default year
+             * @enum {string}
+             */
+            period: "year" | "month" | "hour";
+            /** Up To */
+            up_to?: number | null;
+        };
         /** SalaryFloor */
         SalaryFloor: {
             /** Amount */
@@ -4552,6 +4890,17 @@ export interface components {
             limits: components["schemas"]["LimitSettingsOut"];
             /** Tasks */
             tasks: components["schemas"]["TaskSettingOut"][];
+        };
+        /** SimilarAnswerOut */
+        SimilarAnswerOut: {
+            /** Id */
+            id: number;
+            /** Language */
+            language: string;
+            /** Question */
+            question: string;
+            /** Text */
+            text: string;
         };
         /**
          * SoftSettings
@@ -4748,6 +5097,12 @@ export interface components {
             /** Linking */
             linking: boolean;
         };
+        /**
+         * Topic
+         * @description What a question asks about, which decides who answers it.
+         * @enum {string}
+         */
+        Topic: "salary" | "work_authorisation" | "sponsorship" | "location" | "relocation" | "start_date" | "links" | "personal" | "demographic" | "document" | "motivation" | "experience";
         /** TotalsOut */
         TotalsOut: {
             /** Answered */
@@ -4954,6 +5309,21 @@ export interface components {
             enabled: boolean;
             /** Public Key */
             public_key: string;
+        };
+        /** WorkRight */
+        WorkRight: {
+            /** Country */
+            country: string;
+            /**
+             * Needs Sponsorship
+             * @default false
+             */
+            needs_sponsorship: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "citizen" | "permanent_resident" | "work_permit" | "none";
         };
         /**
          * WorkplaceType
@@ -6025,6 +6395,181 @@ export interface operations {
             };
         };
     };
+    apps_cv_forms_api_get_form: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationFormOut"];
+                };
+            };
+        };
+    };
+    apps_cv_forms_api_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationFormOut"];
+                };
+            };
+        };
+    };
+    apps_cv_forms_api_paste_form: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasteIn"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationFormOut"];
+                };
+            };
+        };
+    };
+    apps_cv_forms_api_add_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationFormOut"];
+                };
+            };
+        };
+    };
+    apps_cv_forms_api_delete_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_cv_forms_api_change_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationFormOut"];
+                };
+            };
+        };
+    };
+    apps_cv_forms_api_keep_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerOut"];
+                };
+            };
+        };
+    };
     apps_applications_api_reopen_application: {
         parameters: {
             query?: never;
@@ -6748,6 +7293,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Details"];
+                };
+            };
+        };
+    };
+    apps_cv_forms_api_get_facts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Facts"];
+                };
+            };
+        };
+    };
+    apps_cv_forms_api_put_facts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Facts"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Facts"];
                 };
             };
         };

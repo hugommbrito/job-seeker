@@ -157,6 +157,30 @@ def _cover_letter(entity_id: int) -> tuple[ModelTask, str] | None:
     return letters.LETTER, letters.model_input(letter, language)
 
 
+def _form_reading(entity_id: int) -> tuple[ModelTask, str] | None:
+    from apps.cv import questions
+    from apps.cv.models import ApplicationForm
+
+    form = ApplicationForm.objects.filter(pk=entity_id).first()
+    if form is None or not form.paste:
+        return None
+    return questions.READ_FORM, questions.model_input(form.paste)
+
+
+def _form_answers(entity_id: int) -> tuple[ModelTask, str] | None:
+    from apps.cv import answering
+    from apps.cv.models import ApplicationForm
+
+    form = ApplicationForm.objects.filter(pk=entity_id).first()
+    if form is None:
+        return None
+    by_id = {question.pk: question for question in form.questions.filter(pk__in=form.draft_ids)}
+    asked = [by_id[i] for i in form.draft_ids if i in by_id]
+    if not asked:
+        return None
+    return answering.DRAFT, answering.model_input(form, asked)
+
+
 def _office_lookup(entity_id: int) -> tuple[ModelTask, str] | None:
     from apps.companies.models import OfficeLookup
     from apps.geo import web_lookup
@@ -191,6 +215,8 @@ BUILDERS: dict[tuple[str, str], Builder] = {
     ("bank-import", "experience_import"): _experience_import,
     ("writer", "cv_build"): _cv_build,
     ("writer", "cover_letter"): _cover_letter,
+    ("extractor", "application_form"): _form_reading,
+    ("writer", "application_form"): _form_answers,
     ("office-finder", "office_lookup"): _office_lookup,
 }
 

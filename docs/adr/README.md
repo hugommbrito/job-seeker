@@ -40,7 +40,7 @@ added and the old one gets a line pointing to it.
 | [0030](0030-consistency-audit-between-a-persons-sources.md) | The consistency audit compares the bank with every document read into it | Accepted |
 | [0031](0031-posting-analysis-belongs-to-the-application.md) | A posting analysis belongs to the application and reuses the feed's readings | Accepted |
 | [0032](0032-a-tailored-cv-is-held-to-its-sources-in-code.md) | A tailored CV is chosen in code, rewritten by the model and held to its sources in code | Accepted; verb rule refined by 0034 |
-| [0033](0033-cover-letters-are-flagged-not-refused.md) | Screening answers are the person's own; a cover letter is flagged, not refused | Accepted |
+| [0033](0033-cover-letters-are-flagged-not-refused.md) | Screening answers are the person's own; a cover letter is flagged, not refused | Accepted; answers drafted since 0063 |
 | [0034](0034-the-cv-writer-is-measured-with-the-apps-own-checks.md) | The CV writer is measured with the app's own checks, and a verb the sources use may stay | Accepted; refines 0032 |
 | [0035](0035-the-first-pass-filters-on-a-postings-reading-once-there-is-one.md) | The first pass filters on a posting's reading once there is one | Accepted; changes stage 1 of 0021 |
 | [0036](0036-an-office-is-asked-about-once-per-company-and-city.md) | An office is asked about once per company and city, after what is known is used | Accepted; adds to 0020 |
@@ -67,6 +67,10 @@ added and the old one gets a line pointing to it.
 | [0057](0057-an-office-is-looked-up-on-the-companys-site-in-one-call-checked-against-what-it-cites.md) | An office is looked up on the company's site in one call, checked against what it cites | Accepted; adds to 0008 |
 | [0058](0058-each-model-task-has-daily-limits-of-its-own-for-the-schedule-and-for-what-a-person-asks.md) | Each model task has daily limits of its own, apart for the schedule and for what a person asks | Accepted; adds to 0008 and 0050; replaces 0040's email allowance |
 | [0059](0059-the-ai-usage-page-has-a-dashboard-over-a-period.md) | The AI usage page has a dashboard over a period, grouped four ways | Accepted; adds to 0048 |
+| [0060](0060-a-tailored-cvs-summary-and-skills-line-are-proposed-with-its-lines.md) | A tailored CV's summary and skills line are proposed with its lines, checked in code and chosen by the person | Accepted; adds to 0032 |
+| [0061](0061-a-forms-questions-come-from-a-paste-or-from-the-person.md) | A form's questions come from a paste or from the person, and code sorts them | Accepted; adds to 0033 |
+| [0062](0062-facts-about-a-persons-circumstances-are-answered-in-code.md) | Facts about a person's circumstances are answered in code; self-identification never | Accepted |
+| [0063](0063-a-forms-other-answers-are-drafted-flagged-and-kept-only-when-saved.md) | A form's other answers are drafted in one call, flagged like a letter, and kept only when the person saves them | Accepted; changes 0033's first point |
 
 ## Format
 

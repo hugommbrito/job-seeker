@@ -1760,3 +1760,41 @@ one to a line.
    `skills: …, each on a bullet shown` line, and ends with `OK`.
 5. Without the gateway, step 2 shows no Summary card (your own summary is used) and the Skills
    card holds the skills code ranked: the posting's tools first.
+
+### 12.7 An application form's questions
+
+An application gets a page for its form's questions: pasted or typed in, sorted by code, answered
+by code from your application facts or drafted by the writer from your bullets, then copied into
+the employer's form ([ADRs 0061](../adr/0061-a-forms-questions-come-from-a-paste-or-from-the-person.md),
+[0062](../adr/0062-facts-about-a-persons-circumstances-are-answered-in-code.md) and
+[0063](../adr/0063-a-forms-other-answers-are-drafted-flagged-and-kept-only-when-saved.md)).
+No variable and no key change: a paste is read by the `extractor`, the answers are drafted by the
+`writer`, and both count in those tasks' limits for what you ask.
+
+1. The commit carries a migration that only creates three tables (`cv_applicationform`,
+   `cv_formquestion`, `cv_applicationfacts`) with row-level security; no existing row changes.
+   Take a manual backup before deploying it, as for any migration.
+2. **Verify** under **Settings → Application facts**: fill where you live, when you can start, a
+   salary figure in CAD per year and a row for Canada; **Save**, reload, and they are kept. A
+   currency that is not three letters is refused.
+3. **Verify** on an application: **Application questions → Add the form's questions**. Paste the
+   text of a real form (select everything on its page, copy) and press **Find the questions**.
+   Within a minute the questions are listed in order, each with a topic; the salary in CAD and
+   your city are already answered, marked **From your application facts**. A question the model
+   gave that the paste does not hold is listed above, with **Add it anyway**, and not added.
+4. **Verify** **Add a question by hand** adds one at the end; changing its topic answers it again;
+   the arrows reorder; a self-identification question shows a note and no answer box.
+5. **Verify** **Draft the answers**: within a minute or two the questions about your work and why
+   this company have answers marked **Drafted from your bullets**, each with **Rests on N of your
+   bullets**. One that claims more than its bullets names the sentence and why. Questions only you
+   can answer (how you heard, a referral, other deadlines) stay empty with a note. On **AI usage**,
+   the call is listed under **Answering an application form**, and its **What was sent** shows the
+   questions and your bullets.
+6. **Verify** editing an answer and **Save and check** checks it again; **Copy** puts it on the
+   clipboard; **Keep in my answers** needs the box ticked while something is flagged, and the
+   answer then appears under **Settings → Screening answers**. On another application, the same
+   question added by hand is answered at once with **Your saved answer**, with no call.
+7. **Verify** **Mark as entered** freezes the answer; **Draft the answers** again leaves it, and
+   anything you wrote, as it was.
+8. Without the gateway, step 3 says the model is not set up and keeps the paste; step 5 still
+   fills the facts and leaves the rest empty, saying why.

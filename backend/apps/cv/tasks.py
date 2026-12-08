@@ -1,5 +1,5 @@
 """Background work for application help: reading a posting against the bank, proposing the
-rewrites of a tailored CV, and making its PDF."""
+rewrites of a tailored CV, making its PDF, and reading and answering a form's questions."""
 
 from __future__ import annotations
 
@@ -11,12 +11,22 @@ from celery import shared_task
 from django.utils import timezone
 
 from apps.cv import analysis as analysing
-from apps.cv import building, letters, rewriting
+from apps.cv import answering, building, letters, questions, rewriting
+from apps.cv.answering import FormAnswers
 from apps.cv.claims import Source
 from apps.cv.document import Language
 from apps.cv.letters import Letter
-from apps.cv.models import AnalysisStatus, BuildStatus, CoverLetter, CvBuild, PostingAnalysis
+from apps.cv.models import (
+    AnalysisStatus,
+    ApplicationForm,
+    BuildStatus,
+    CoverLetter,
+    CvBuild,
+    FormJob,
+    PostingAnalysis,
+)
 from apps.cv.pdf import RenderError
+from apps.cv.questions import ReadForm
 from apps.cv.rewriting import OwnWords, Rewrite, SummarySentence
 from apps.experience.models import ExperienceBullet
 from apps.llm.models import CallOutcome, Origin
@@ -340,3 +350,81 @@ def render_letter(user_id: int, letter_id: int) -> None:
         letter.render_problems = []
         letter.finalised_at = timezone.now()
         letter.save()
+
+
+# --- An application form's questions (ADRs 0061 to 0063)
+
+
+def _finish_form(user_id: int, form_id: int, job: FormJob, **fields: Any) -> None:
+    with tenant_context(user_id):
+        # Only while that job is still the form's: one handed back as stalled is left alone.
+        ApplicationForm.objects.filter(pk=form_id, job=job).update(
+            job=FormJob.IDLE, updated_at=timezone.now(), **fields
+        )
+
+
+@shared_task(name="cv.read_form", soft_time_limit=4 * 60, time_limit=5 * 60)
+def read_form(user_id: int, form_id: int) -> None:
+    with tenant_context(user_id):
+        form = ApplicationForm.objects.filter(pk=form_id, job=FormJob.READING).first()
+        if form is None:
+            return
+        content = questions.model_input(form.paste)
+
+    # The call happens outside any tenant context, which is an open transaction.
+    result: TaskResult[ReadForm] = run_task(
+        user_id=user_id,
+        task=questions.READ_FORM,
+        entity=("application_form", form_id),
+        content=content,
+        origin=Origin.ASKED,
+    )
+
+    if result.outcome != CallOutcome.OK or result.output is None:
+        # The paste stays; the person adds the questions by hand (rule 8).
+        _finish_form(user_id, form_id, FormJob.READING, outcome=str(result.outcome)[:32])
+        return
+    with tenant_context(user_id):
+        form = ApplicationForm.objects.filter(pk=form_id, job=FormJob.READING).first()
+        if form is None:
+            return
+        found, dropped = questions.verify(result.output, form.paste)
+        added = questions.add_found(form, found)
+        answering.fill_all(form, added)
+    outcome = "" if found or dropped else "no_questions"
+    _finish_form(user_id, form_id, FormJob.READING, outcome=outcome, dropped=dropped)
+
+
+@shared_task(name="cv.draft_answers", soft_time_limit=4 * 60, time_limit=5 * 60)
+def draft_answers(user_id: int, form_id: int) -> None:
+    with tenant_context(user_id):
+        form = ApplicationForm.objects.filter(pk=form_id, job=FormJob.DRAFTING).first()
+        if form is None:
+            return
+        by_id = {question.pk: question for question in form.questions.filter(pk__in=form.draft_ids)}
+        asked = [by_id[i] for i in form.draft_ids if i in by_id]
+        if not asked:
+            _finish_form(user_id, form_id, FormJob.DRAFTING, outcome="")
+            return
+        content = answering.model_input(form, asked)
+        skills = bank_skills()
+
+    result: TaskResult[FormAnswers] = run_task(
+        user_id=user_id,
+        task=answering.DRAFT,
+        entity=("application_form", form_id),
+        content=content,
+        origin=Origin.ASKED,
+    )
+
+    if result.outcome != CallOutcome.OK or result.output is None:
+        # Facts and kept answers are already filled; the rest stays for the person (rule 8).
+        _finish_form(user_id, form_id, FormJob.DRAFTING, outcome=str(result.outcome)[:32])
+        return
+    with tenant_context(user_id):
+        form = ApplicationForm.objects.filter(pk=form_id, job=FormJob.DRAFTING).first()
+        if form is None:
+            return
+        asked = list(form.questions.filter(pk__in=form.draft_ids))
+        answering.apply_draft(form, asked, result.output, skills)
+    _finish_form(user_id, form_id, FormJob.DRAFTING, outcome="")

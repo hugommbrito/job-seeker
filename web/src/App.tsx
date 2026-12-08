@@ -10,6 +10,7 @@ import { EmptyState, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
 import { ApplicationPage } from "@/pages/ApplicationPage";
 import { CoverLetterPage } from "@/pages/CoverLetterPage";
+import { QuestionsPage } from "@/pages/QuestionsPage";
 import { CvBuildPage } from "@/pages/CvBuildPage";
 import { ApplicationsPage } from "@/pages/ApplicationsPage";
 import { BoardPage } from "@/pages/BoardPage";
@@ -88,6 +89,7 @@ export function App() {
           <Route path="applications/:id" element={<ApplicationPage />} />
           <Route path="applications/:id/cv/:buildId" element={<CvBuildPage />} />
           <Route path="applications/:id/letters/:letterId" element={<CoverLetterPage />} />
+          <Route path="applications/:id/questions" element={<QuestionsPage />} />
           <Route path="capture" element={<CapturePage />} />
           <Route path="capture/:id" element={<ReviewCapturePage />} />
           <Route path="feed" element={<FeedPage />} />

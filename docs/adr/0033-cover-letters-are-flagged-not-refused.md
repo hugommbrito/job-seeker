@@ -2,6 +2,8 @@
 
 2026-11-30. Accepted. Builds "cover letter and screening-answer bank (salary expectation, why
 us, availability, work authorisation)" of Phase 3 in the implementation plan, section 7.
+Its first point (answers are never generated) is changed by
+[ADR 0063](0063-a-forms-other-answers-are-drafted-flagged-and-kept-only-when-saved.md).
 
 ## Context
 

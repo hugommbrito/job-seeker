@@ -39,7 +39,8 @@ AI_TASKS: dict[str, AiTask] = {
             "Reading a posting",
             "Reads a posting once, for everyone who sees it: its requirements, stack, level, "
             "pay and office, each with the words it rests on. Also reads a posting you add, "
-            "and one you prepare an application for when the feed has not read it.",
+            "one you prepare an application for when the feed has not read it, and the "
+            "questions of an application form you paste.",
             BOTH,
             ("ranking.rank", "postings.sweep_stalled_captures"),
         ),
@@ -62,8 +63,9 @@ AI_TASKS: dict[str, AiTask] = {
         ),
         AiTask(
             "writer",
-            "Writing CV lines and cover letters",
-            "Rewrites CV lines from your own bullets and drafts cover letters, when you ask.",
+            "Writing CV lines, cover letters and form answers",
+            "Rewrites CV lines from your own bullets, and drafts cover letters and answers to "
+            "an application form's questions, when you ask.",
             ASKED,
         ),
         AiTask(

@@ -199,7 +199,7 @@ def test_the_dashboard_sums_a_period_by_day_hour_task_model_work_and_origin(make
         ("automatic", Decimal("0.051")),
     ]
     assert groups["origin"][0]["label"] == "When you ask"
-    assert groups["task"][0]["label"] == "Writing CV lines and cover letters"
+    assert groups["task"][0]["label"] == "Writing CV lines, cover letters and form answers"
     # A call not sent is listed under the model its alias names.
     models = {row["key"]: row for row in groups["model"]}
     assert models["claude-opus-5-5"]["not_sent"] == 1

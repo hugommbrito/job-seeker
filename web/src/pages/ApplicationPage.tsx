@@ -15,6 +15,7 @@ import { AnalysisSection } from "@/components/applications/AnalysisSection";
 import { AnswersCard } from "@/components/applications/AnswersCard";
 import { CvSection } from "@/components/applications/CvSection";
 import { LetterSection } from "@/components/applications/LetterSection";
+import { QuestionsSection } from "@/components/applications/QuestionsSection";
 import { ApplicationFields } from "@/components/applications/ApplicationFields";
 import { ContactsSection } from "@/components/applications/ContactsSection";
 import { DocumentsSection } from "@/components/applications/DocumentsSection";
@@ -474,6 +475,7 @@ export function ApplicationPage() {
           </Section>
           <CvSection application={data} />
           <LetterSection application={data} />
+          <QuestionsSection application={data} />
           <Section title="Screening answers">
             <AnswersCard
               language={String((data.posting_snapshot as Record<string, unknown>).language ?? "en").slice(0, 2)}

@@ -47,6 +47,7 @@ PARAMETERS: dict[str, str] = {
     "line_id": "CvLine",
     "answer_id": "Answer",
     "letter_id": "CoverLetter",
+    "question_id": "FormQuestion",
     "account_id": "MailAccount",
     "proposal_id": "MailProposal",
     "sender_id": "MailSender",

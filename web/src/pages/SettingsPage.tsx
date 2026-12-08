@@ -15,6 +15,7 @@ import {
 import { AnswersSection } from "@/components/settings/AnswersSection";
 import { CvDetailsSection } from "@/components/settings/CvDetailsSection";
 import { EmailSection } from "@/components/settings/EmailSection";
+import { FactsSection } from "@/components/settings/FactsSection";
 import { MailboxSection } from "@/components/settings/MailboxSection";
 import { PushSection } from "@/components/settings/PushSection";
 import { RankingSection } from "@/components/settings/RankingSection";
@@ -34,7 +35,7 @@ interface Group {
 }
 
 /**
- * Thirteen sections in four groups, so a long page reads as a few short ones: what the search
+ * Fourteen sections in four groups, so a long page reads as a few short ones: what the search
  * looks for, how the app reaches you, the mailbox it reads, and where you are.
  */
 const GROUPS: Group[] = [
@@ -44,6 +45,7 @@ const GROUPS: Group[] = [
       { id: "tracks", title: "Tracks", render: () => <TracksSection /> },
       { id: "cv-details", title: "CV details", render: () => <CvDetailsSection /> },
       { id: "screening-answers", title: "Screening answers", render: () => <AnswersSection /> },
+      { id: "application-facts", title: "Application facts", render: () => <FactsSection /> },
       { id: "saved-searches", title: "Saved searches", render: () => <SearchesSection /> },
       { id: "filters", title: "Filters", render: (profile) => <FiltersSection profile={profile} /> },
       { id: "ranking", title: "Ranking", render: (profile) => <RankingSection profile={profile} /> },

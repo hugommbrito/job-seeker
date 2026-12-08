@@ -22,11 +22,14 @@ from apps.companies.models import Company
 from apps.cv.models import (
     AnalysisStatus,
     Answer,
+    ApplicationFacts,
+    ApplicationForm,
     BuildStatus,
     CoverLetter,
     CvBuild,
     CvDetails,
     CvLine,
+    FormQuestion,
     PostingAnalysis,
 )
 from apps.documents.models import Document, DocumentBlob
@@ -175,6 +178,40 @@ def _cover_letters(user: User, canary: str) -> None:
 @seeds(Answer)
 def _answers(user: User, canary: str) -> None:
     Answer.objects.create(question=canary, text=canary)
+
+
+def _application_form(canary: str = "") -> ApplicationForm:
+    return ApplicationForm.objects.create(
+        application=_application("parent of a form"),
+        paste=canary,
+        dropped=[canary],
+        sources=[{"id": 1, "text": canary, "evidence_level": "led", "skills": [], "metrics": []}],
+        context={"company": canary, "role": canary, "person": [canary], "answers": []},
+    )
+
+
+@seeds(ApplicationForm)
+def _application_forms(user: User, canary: str) -> None:
+    _application_form(canary)
+
+
+@seeds(FormQuestion)
+def _form_questions(user: User, canary: str) -> None:
+    FormQuestion.objects.create(
+        form=_application_form(),
+        label=canary,
+        hint=canary,
+        options=[canary],
+        answer=canary,
+        answer_from="person",
+        note=canary,
+        flags=[{"sentence": canary, "problems": ["name_not_in_sources"]}],
+    )
+
+
+@seeds(ApplicationFacts)
+def _application_facts(user: User, canary: str) -> None:
+    ApplicationFacts.objects.create(data={"residence": canary, "start": canary})
 
 
 @seeds(MailAccount)

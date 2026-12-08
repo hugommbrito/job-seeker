@@ -10,6 +10,8 @@ from apps.accounts.api import router as auth_router
 from apps.applications.api import router as applications_router
 from apps.cv.api import details_router as cv_details_router
 from apps.cv.api import router as application_help_router
+from apps.cv.forms_api import facts_router as cv_facts_router
+from apps.cv.forms_api import router as application_form_router
 from apps.documents.api import router as documents_router
 from apps.experience.api import router as experience_router
 from apps.llm.api import router as ai_router
@@ -54,7 +56,10 @@ api.add_router("/applications", applications_router)
 api.add_router("/applications", documents_router)
 # Application help (the posting's analysis, the tailored CV) belongs to an application too.
 api.add_router("/applications", application_help_router)
+# An application form's questions and answers, and the facts code answers them from.
+api.add_router("/applications", application_form_router)
 api.add_router("/cv", cv_details_router)
+api.add_router("/cv", cv_facts_router)
 api.add_router("/captures", captures_router)
 api.add_router("/notifications", notifications_router)
 api.add_router("/channels", channels_router)

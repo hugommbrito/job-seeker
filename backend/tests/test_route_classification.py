@@ -163,6 +163,21 @@ def test_the_expected_decisions():
         "POST api/applications/<int:application_id>/cover-letters/<int:letter_id>/render": (
             DemoAccess.DENIED
         ),
+        "GET api/applications/<int:application_id>/form": DemoAccess.READABLE,
+        "POST api/applications/<int:application_id>/form/paste": DemoAccess.DENIED,
+        "POST api/applications/<int:application_id>/form/questions": DemoAccess.DENIED,
+        "PATCH api/applications/<int:application_id>/form/questions/<int:question_id>": (
+            DemoAccess.DENIED
+        ),
+        "DELETE api/applications/<int:application_id>/form/questions/<int:question_id>": (
+            DemoAccess.DENIED
+        ),
+        "POST api/applications/<int:application_id>/form/questions/<int:question_id>/keep": (
+            DemoAccess.DENIED
+        ),
+        "POST api/applications/<int:application_id>/form/draft": DemoAccess.DENIED,
+        "GET api/cv/facts": DemoAccess.READABLE,
+        "PUT api/cv/facts": DemoAccess.DENIED,
         "GET api/cv/details": DemoAccess.READABLE,
         "PUT api/cv/details": DemoAccess.DENIED,
         "GET api/cv/answers": DemoAccess.READABLE,
