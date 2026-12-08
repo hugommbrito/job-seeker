@@ -1314,6 +1314,22 @@ Keep the key file with the server's other secrets. A new key means every connect
 to be given its app password again: what was sealed with the old one no longer opens, and the
 account says so.
 
+Seen on 2026-12-08, all four steps. The first deploy had come before step 1, so the directory
+existed, empty and owned by root; step 1 fixed its owner. The key may also be made elsewhere and
+kept in a password manager, then typed in with `read -rs`: it must be 32 random bytes in base64
+(`openssl rand -base64 32`), which a password generator does not make. A
+`MAIL_SEAL_PUBLIC_KEY` that is not the key's public half keeps the mail reader restarting
+(`mail.E004`), so `mail_key` cannot be run in it: run it in a container of its own, with the
+key mounted and that variable left out:
+
+```sh
+docker run --rm -e SERVICE_NAME=mail-reader -e DJANGO_SECRET_KEY=mail-key \
+  -e DATABASE_URL=postgres://none@localhost/none \
+  -e MAIL_SEAL_PRIVATE_KEY_FILE=/run/secrets/mail/private_key \
+  -v /data/job-seeker/mail-key:/run/secrets/mail:ro \
+  "$(docker inspect -f '{{.Config.Image}}' $(docker ps -aqf name=mail-reader-))" manage mail_key
+```
+
 ### 11.2 Connecting a mailbox
 
 **Settings → Email reading.** Pick the provider, give the address and an app password, and the
