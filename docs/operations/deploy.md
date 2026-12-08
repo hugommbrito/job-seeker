@@ -1348,6 +1348,7 @@ read-only and logs out.
 
 1. **Verify**: the account shows **Connected** within a minute. A wrong password shows
    **Failed** with the reason in words; enter a new one with **Change password**.
+   Seen on 2026-12-08 for a Zoho mailbox.
 2. **Verify** nothing was marked as read: a message unread in the mailbox before connecting is
    still unread after.
 
