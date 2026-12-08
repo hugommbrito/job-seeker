@@ -1351,6 +1351,7 @@ read-only and logs out.
    Seen on 2026-12-08 for a Zoho mailbox.
 2. **Verify** nothing was marked as read: a message unread in the mailbox before connecting is
    still unread after.
+   Seen on 2026-12-08.
 
 ### 11.3 Fetching
 
