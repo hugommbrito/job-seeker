@@ -106,6 +106,10 @@
     --viz-answered: #257de0;
     --viz-failed: #f47230;
     --viz-not-sent: #00b894;
+    /* Model calls by who started the work: slots 1-2, on the AI usage dashboard, where the
+       outcomes above are not drawn. Every chart of them has a table too. */
+    --viz-automatic: #257de0;
+    --viz-asked: #f47230;
 }
 
 /* Dark: a deep ink, not black, with surfaces stepping lighter as they rise. The accents are
@@ -114,6 +118,8 @@
     --viz-answered: #338ced;
     --viz-failed: #e76624;
     --viz-not-sent: #00a888;
+    --viz-automatic: #338ced;
+    --viz-asked: #e76624;
     --background: oklch(0.18 0.012 270);
     --foreground: oklch(0.955 0.006 270);
     --card: oklch(0.215 0.014 270);

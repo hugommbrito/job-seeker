@@ -26,11 +26,11 @@ def call(user, task="fit-judge", outcome="ok", ago=timedelta(hours=1), **fields)
     with tenant_context(user.pk):
         made = LlmCall.objects.create(
             task=task,
-            entity_type="posting_score",
+            entity_type=fields.pop("entity_type", "posting_score"),
             entity_id=fields.pop("entity_id", 1),
             prompt_version="fit-v1",
             input_hash=f"{task}-{outcome}-{LlmCall.objects.count()}",
-            model="claude-opus-5-5",
+            model=fields.pop("model", "claude-opus-5-5"),
             outcome=outcome,
             **fields,
         )
@@ -161,3 +161,48 @@ def test_an_operation_names_the_model_tasks_it_calls(make_user, client_for):
     assert by_name["ranking.rank"] == ["extractor", "fit-judge", "embedder"]
     assert by_name["profiles.suggest_tags"] == ["company-tagger"]
     assert by_name["sources.poll_boards"] == []
+
+
+def test_the_dashboard_sums_a_period_by_day_hour_task_model_work_and_origin(make_user, client_for):
+    person = make_user()
+    call(person, estimated_cost_usd=Decimal("0.05"), input_tokens=900)
+    call(person, task="writer", origin="asked", entity_type="cv_build", alias="writer",
+         estimated_cost_usd=Decimal("0.20"))  # fmt: skip
+    call(person, task="extractor", outcome="over_budget", entity_type="job_posting", model="",
+         alias="extractor")  # fmt: skip
+    call(person, task="embedder", entity_type="embedding_batch", model="text-embedding-3-large",
+         estimated_cost_usd=Decimal("0.001"))  # fmt: skip
+    # Before the period: counted only in the one it is compared with.
+    call(person, ago=timedelta(days=10), estimated_cost_usd=Decimal("0.03"))
+    # Someone else's calls are never counted.
+    call(make_user(), estimated_cost_usd=Decimal("5"))
+
+    client = client_for(person)
+    body = client.get("/api/ai/dashboard", {"days": 7}).json()
+    assert len(body["daily"]) == 7
+    period, previous = body["totals"], body["previous"]
+    assert (period["calls"], period["billed"], period["not_sent"]) == (4, 3, 1)
+    assert Decimal(period["cost_usd"]) == Decimal("0.251")
+    assert (previous["answered"], Decimal(previous["cost_usd"])) == (1, Decimal("0.03"))
+    assert sum(day["automatic_calls"] for day in body["daily"]) == 2
+    assert sum(day["asked_calls"] for day in body["daily"]) == 1
+    assert sum(Decimal(day["asked_cost_usd"]) for day in body["daily"]) == Decimal("0.20")
+    assert len(body["hours"]) == 24
+    assert sum(hour["automatic"] + hour["asked"] for hour in body["hours"]) == 3
+
+    groups = body["groups"]
+    assert [row["key"] for row in groups["work"]] == ["cvs", "feed"]
+    feed = groups["work"][1]
+    assert (feed["calls"], feed["answered"], feed["not_sent"]) == (3, 2, 1)
+    assert [(row["key"], Decimal(row["cost_usd"])) for row in groups["origin"]] == [
+        ("asked", Decimal("0.20")),
+        ("automatic", Decimal("0.051")),
+    ]
+    assert groups["origin"][0]["label"] == "When you ask"
+    assert groups["task"][0]["label"] == "Writing CV lines and cover letters"
+    # A call not sent is listed under the model its alias names.
+    models = {row["key"]: row for row in groups["model"]}
+    assert models["claude-opus-5-5"]["not_sent"] == 1
+    assert models["text-embedding-3-large"]["calls"] == 1
+
+    assert client.get("/api/ai/dashboard", {"days": 5}).status_code == 422

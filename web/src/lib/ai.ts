@@ -122,3 +122,48 @@ export function shortDay(day: string): string {
   const [year = 1970, month = 1, date = 1] = day.split("-").map(Number);
   return new Date(year, month - 1, date).toLocaleDateString("en-CA", { month: "short", day: "numeric" });
 }
+
+/** Why a call failed or was not sent, in words; an unknown reason is shown as recorded. */
+const REASON_LABELS: Record<string, string> = {
+  over_budget: "The day's limit of calls was reached",
+  over_task_limit: "The task's own daily limit was reached",
+  paused: "The task was paused",
+  denied: "Not available to this account",
+  no_gateway: "No gateway configured",
+  schema: "The answer did not match the schema",
+  timeout: "The gateway took too long",
+};
+
+// The gateway's refusals, by the cause recorded after the status ("http_400_credit_…").
+const GATEWAY_CAUSES: Record<string, string> = {
+  credit_balance_too_low: "The Anthropic account had no credit left",
+  budget_exceeded: "The worker's key had spent its budget",
+  rate_limit_error: "The gateway asked for fewer calls at once",
+  authentication_error: "The gateway refused the worker's key",
+};
+
+export function reasonLabel(reason: string): string {
+  const known = REASON_LABELS[reason];
+  if (known) return known;
+  const gateway = /^http_(\d{3})(?:_(\w+))?$/.exec(reason);
+  if (gateway) {
+    const [, status, cause] = gateway;
+    return (cause && GATEWAY_CAUSES[cause]) || `The gateway answered with an error (HTTP ${status})`;
+  }
+  return reason;
+}
+
+/** A figure beside the same figure for the days before, in words: "up 12% on the 7 days
+ * before". ``points`` compares two shares by their difference, not by a ratio of ratios. */
+export function compared(current: number, previous: number, days: number, points = false): string {
+  const before = `the ${days} days before`;
+  if (points) {
+    const difference = Math.round((current - previous) * 100);
+    if (difference === 0) return `the same as ${before}`;
+    return `${difference > 0 ? "up" : "down"} ${Math.abs(difference)} points on ${before}`;
+  }
+  if (previous === 0) return current === 0 ? `none ${before} either` : `none ${before}`;
+  const change = Math.round(((current - previous) / previous) * 100);
+  if (change === 0) return `the same as ${before}`;
+  return `${change > 0 ? "up" : "down"} ${Math.abs(change)}% on ${before}`;
+}

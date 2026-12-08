@@ -18,6 +18,8 @@ export type Rejudge = components["schemas"]["RejudgeOut"];
 /** The account's daily limit, and the tasks' own limits that changed: a limit left out keeps
  * its value, and null goes back to the default. */
 export type LimitsChange = components["schemas"]["LimitsIn"];
+export type AiDashboard = components["schemas"]["DashboardOut"];
+export type UsageGroup = components["schemas"]["GroupOut"];
 
 export const AI_KEY = ["ai"] as const;
 
@@ -35,6 +37,19 @@ export function useAiOverview() {
       return data;
     },
     refetchInterval: 60_000,
+  });
+}
+
+/** The person's calls over 7, 30 or 90 days, compared with the days before, and grouped. */
+export function useAiDashboard(days: number) {
+  return useQuery({
+    queryKey: [...AI_KEY, "dashboard", days],
+    queryFn: async (): Promise<AiDashboard> => {
+      const { data, error, response } = await api.GET("/api/ai/dashboard", { params: { query: { days } } });
+      if (!data) fail(response, error, "Could not load the dashboard.");
+      return data;
+    },
+    placeholderData: (previous) => previous,
   });
 }
 

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { type AiTask, useAiOverview } from "@/api/ai";
 import { BudgetLine, LimitsEditor } from "@/components/ai/BudgetCard";
+import { Dashboard } from "@/components/ai/Dashboard";
 import { Meter } from "@/components/ai/Meter";
 import { Tag } from "@/components/common/Tag";
 import { Page, PageHeader } from "@/components/layout/Page";
@@ -145,11 +146,17 @@ export function AiPage() {
           </details>
         )}
       </section>
-      <ul className="flex flex-col gap-3">
-        {tasks.map((task) => (
-          <TaskRow key={task.name} task={task} />
-        ))}
-      </ul>
+      <Dashboard />
+      <section className="flex flex-col gap-3" aria-labelledby="tasks-title">
+        <h2 id="tasks-title" className="font-heading text-base font-semibold">
+          Each task
+        </h2>
+        <ul className="flex flex-col gap-3">
+          {tasks.map((task) => (
+            <TaskRow key={task.name} task={task} />
+          ))}
+        </ul>
+      </section>
     </Page>
   );
 }

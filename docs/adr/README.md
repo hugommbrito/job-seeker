@@ -55,7 +55,7 @@ added and the old one gets a line pointing to it.
 | [0045](0045-a-persons-own-focus-and-tags-on-a-company.md) | A person's own focus and tags on a company they follow | Accepted |
 | [0046](0046-sector-tags-are-suggested-twenty-companies-to-a-call.md) | Sector tags are suggested twenty companies to a call, and kept only on a quote | Accepted |
 | [0047](0047-the-companies-a-search-names-are-followed-once-their-board-is-found.md) | The companies a saved search names are followed once their own board is found | Accepted |
-| [0048](0048-a-persons-model-calls-are-theirs-to-see-task-by-task.md) | A person's model calls are theirs to see, task by task | Accepted |
+| [0048](0048-a-persons-model-calls-are-theirs-to-see-task-by-task.md) | A person's model calls are theirs to see, task by task | Accepted; dashboard added by 0059 |
 | [0049](0049-what-a-call-sent-is-rebuilt-and-proven-by-its-hash.md) | What a call sent is built again from its source and proven by its hash, never stored | Accepted |
 | [0050](0050-the-owner-sets-the-models-in-the-app-and-every-change-is-recorded.md) | The owner sets the models in the app, every change is recorded, and a new model is not held back by the evaluation | Accepted |
 | [0051](0051-a-remote-job-has-no-commute-to-score.md) | A remote job has no commute to score | Accepted |
@@ -66,6 +66,7 @@ added and the old one gets a line pointing to it.
 | [0056](0056-an-office-looked-up-on-the-web-is-offered-like-one-found-on-the-map.md) | An office looked up on the web is offered like one found on the map | Proposed; taken up with changes by 0057 |
 | [0057](0057-an-office-is-looked-up-on-the-companys-site-in-one-call-checked-against-what-it-cites.md) | An office is looked up on the company's site in one call, checked against what it cites | Accepted; adds to 0008 |
 | [0058](0058-each-model-task-has-daily-limits-of-its-own-for-the-schedule-and-for-what-a-person-asks.md) | Each model task has daily limits of its own, apart for the schedule and for what a person asks | Accepted; adds to 0008 and 0050; replaces 0040's email allowance |
+| [0059](0059-the-ai-usage-page-has-a-dashboard-over-a-period.md) | The AI usage page has a dashboard over a period, grouped four ways | Accepted; adds to 0048 |
 
 ## Format
 

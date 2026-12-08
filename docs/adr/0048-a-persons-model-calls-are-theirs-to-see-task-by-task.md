@@ -2,6 +2,7 @@
 
 2026-12-02. Accepted. Adds to [ADR 0008](0008-model-gateway-calls-and-keys.md) (what `llm_calls`
 holds) and [ADR 0044](0044-candidate-models-for-judging.md).
+A dashboard over 7, 30 or 90 days is added by [ADR 0059](0059-the-ai-usage-page-has-a-dashboard-over-a-period.md).
 
 ## Context
 

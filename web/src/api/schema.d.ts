@@ -64,6 +64,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard Route
+         * @description The person's calls over a period, compared with the one before it: by day and hour of
+         *     their own time zone, by how they ended, and by task, model, kind of work and origin.
+         */
+        get: operations["apps_llm_api_dashboard_route"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/history": {
         parameters: {
             query?: never;
@@ -2914,6 +2935,29 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** DashboardOut */
+        DashboardOut: {
+            /** Daily */
+            daily: components["schemas"]["OriginDayOut"][];
+            /** Days */
+            days: number;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            groups: components["schemas"]["GroupsOut"];
+            /** Hours */
+            hours: components["schemas"]["OriginHourOut"][];
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            month: components["schemas"]["MonthOut"];
+            previous: components["schemas"]["TotalsOut"];
+            totals: components["schemas"]["TotalsOut"];
+        };
         /** DayOut */
         DayOut: {
             /** Answered */
@@ -3249,6 +3293,44 @@ export interface components {
          * @enum {string}
          */
         Focus: "more" | "normal" | "less";
+        /** GroupOut */
+        GroupOut: {
+            /** Answered */
+            answered: number;
+            /** Billed */
+            billed: number;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Calls */
+            calls: number;
+            /** Cost Usd */
+            cost_usd: string;
+            /** Failed */
+            failed: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Not Sent */
+            not_sent: number;
+            /** Output Tokens */
+            output_tokens: number;
+        };
+        /** GroupsOut */
+        GroupsOut: {
+            /** Model */
+            model: components["schemas"]["GroupOut"][];
+            /** Origin */
+            origin: components["schemas"]["GroupOut"][];
+            /** Task */
+            task: components["schemas"]["GroupOut"][];
+            /** Work */
+            work: components["schemas"]["GroupOut"][];
+        };
         /**
          * HardFilters
          * @description What eliminates a posting outright. An empty list means "any"; nothing is assumed.
@@ -3527,6 +3609,17 @@ export interface components {
             /** Too Large */
             too_large: boolean;
         };
+        /** MonthOut */
+        MonthOut: {
+            /** Cost Usd */
+            cost_usd: string;
+            /** Day */
+            day: number;
+            /** Days In Month */
+            days_in_month: number;
+            /** Projected Usd */
+            projected_usd: string | null;
+        };
         /** MustHave */
         MustHave: {
             /** Id */
@@ -3628,6 +3721,31 @@ export interface components {
         OptionsOut: {
             /** Demo Login */
             demo_login: boolean;
+        };
+        /** OriginDayOut */
+        OriginDayOut: {
+            /** Asked Calls */
+            asked_calls: number;
+            /** Asked Cost Usd */
+            asked_cost_usd: string;
+            /** Automatic Calls */
+            automatic_calls: number;
+            /** Automatic Cost Usd */
+            automatic_cost_usd: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
+        /** OriginHourOut */
+        OriginHourOut: {
+            /** Asked */
+            asked: number;
+            /** Automatic */
+            automatic: number;
+            /** Hour */
+            hour: number;
         };
         /**
          * Outcome
@@ -4864,6 +4982,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CallDetail"];
+                };
+            };
+        };
+    };
+    apps_llm_api_dashboard_route: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardOut"];
                 };
             };
         };

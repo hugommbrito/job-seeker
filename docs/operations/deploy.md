@@ -1658,6 +1658,12 @@ No variable: the limits of 12.1 become the defaults the owner's settings overrid
    is shown ([ADR 0053](../adr/0053-a-trial-names-its-effort-and-a-call-records-the-effort-it-asked-for.md)).
    The commit that added the effort carries a migration (a column with a default, and the
    unique index on stored answers widened by it): take a manual backup before deploying it.
+6. **Verify** the dashboard ([ADR 0059](../adr/0059-the-ai-usage-page-has-a-dashboard-over-a-period.md)): **AI usage** opens on the last 30
+   days, with six figures each compared with the 30 days before, cost and calls a day split
+   between what runs on a schedule and what you asked for, calls by hour of the day, how calls
+   ended, and "Where it went" grouped by task, kind of work, model or origin. Switch to 7 and
+   90 days. The hours are your own time zone's (Settings); a burst in the morning hours is the
+   schedule. No migration and no variable.
 
 A call the gateway refuses is listed as "Gateway or network error", with the status and, when
 the gateway names it, the cause as its reason: `http_400_credit_balance_too_low` (the Anthropic

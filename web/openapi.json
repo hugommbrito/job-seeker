@@ -3215,6 +3215,63 @@
         "title": "CvSourceOut",
         "type": "object"
       },
+      "DashboardOut": {
+        "properties": {
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/OriginDayOut"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "groups": {
+            "$ref": "#/components/schemas/GroupsOut"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/OriginHourOut"
+            },
+            "title": "Hours",
+            "type": "array"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "month": {
+            "$ref": "#/components/schemas/MonthOut"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TotalsOut"
+          }
+        },
+        "required": [
+          "days",
+          "first_day",
+          "last_day",
+          "totals",
+          "previous",
+          "month",
+          "daily",
+          "hours",
+          "groups"
+        ],
+        "title": "DashboardOut",
+        "type": "object"
+      },
       "DayOut": {
         "properties": {
           "answered": {
@@ -4099,6 +4156,114 @@
         "title": "Focus",
         "type": "string"
       },
+      "GroupOut": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "billed": {
+            "title": "Billed",
+            "type": "integer"
+          },
+          "cache_read_tokens": {
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "not_sent": {
+            "title": "Not Sent",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "calls",
+          "billed",
+          "answered",
+          "failed",
+          "not_sent",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "cost_usd"
+        ],
+        "title": "GroupOut",
+        "type": "object"
+      },
+      "GroupsOut": {
+        "properties": {
+          "model": {
+            "items": {
+              "$ref": "#/components/schemas/GroupOut"
+            },
+            "title": "Model",
+            "type": "array"
+          },
+          "origin": {
+            "items": {
+              "$ref": "#/components/schemas/GroupOut"
+            },
+            "title": "Origin",
+            "type": "array"
+          },
+          "task": {
+            "items": {
+              "$ref": "#/components/schemas/GroupOut"
+            },
+            "title": "Task",
+            "type": "array"
+          },
+          "work": {
+            "items": {
+              "$ref": "#/components/schemas/GroupOut"
+            },
+            "title": "Work",
+            "type": "array"
+          }
+        },
+        "required": [
+          "task",
+          "model",
+          "work",
+          "origin"
+        ],
+        "title": "GroupsOut",
+        "type": "object"
+      },
       "HardFilters": {
         "additionalProperties": false,
         "description": "What eliminates a posting outright. An empty list means \"any\"; nothing is assumed.",
@@ -4927,6 +5092,41 @@
         "title": "MessageOut",
         "type": "object"
       },
+      "MonthOut": {
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "days_in_month": {
+            "title": "Days In Month",
+            "type": "integer"
+          },
+          "projected_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Usd"
+          }
+        },
+        "required": [
+          "cost_usd",
+          "projected_usd",
+          "day",
+          "days_in_month"
+        ],
+        "title": "MonthOut",
+        "type": "object"
+      },
       "MustHave": {
         "properties": {
           "id": {
@@ -5170,6 +5370,63 @@
           "demo_login"
         ],
         "title": "OptionsOut",
+        "type": "object"
+      },
+      "OriginDayOut": {
+        "properties": {
+          "asked_calls": {
+            "title": "Asked Calls",
+            "type": "integer"
+          },
+          "asked_cost_usd": {
+            "title": "Asked Cost Usd",
+            "type": "string"
+          },
+          "automatic_calls": {
+            "title": "Automatic Calls",
+            "type": "integer"
+          },
+          "automatic_cost_usd": {
+            "title": "Automatic Cost Usd",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "automatic_calls",
+          "asked_calls",
+          "automatic_cost_usd",
+          "asked_cost_usd"
+        ],
+        "title": "OriginDayOut",
+        "type": "object"
+      },
+      "OriginHourOut": {
+        "properties": {
+          "asked": {
+            "title": "Asked",
+            "type": "integer"
+          },
+          "automatic": {
+            "title": "Automatic",
+            "type": "integer"
+          },
+          "hour": {
+            "title": "Hour",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hour",
+          "automatic",
+          "asked"
+        ],
+        "title": "OriginHourOut",
         "type": "object"
       },
       "Outcome": {
@@ -8716,6 +8973,47 @@
           }
         ],
         "summary": "Call Detail",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/ai/dashboard": {
+      "get": {
+        "description": "The person's calls over a period, compared with the one before it: by day and hour of\ntheir own time zone, by how they ended, and by task, model, kind of work and origin.",
+        "operationId": "apps_llm_api_dashboard_route",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Dashboard Route",
         "tags": [
           "ai"
         ]

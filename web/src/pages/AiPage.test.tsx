@@ -1,10 +1,10 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { AiPage } from "@/pages/AiPage";
 import { AiTaskPage } from "@/pages/AiTaskPage";
-import { aiTask, overview, totals } from "@/test/ai";
+import { aiTask, dashboard, overview, totals } from "@/test/ai";
 import { renderPage } from "@/test/render";
 import { json, serve } from "@/test/server";
 
@@ -77,6 +77,48 @@ describe("AiPage", () => {
     expect(within(judge).getByText("42%")).toBeInTheDocument();
     expect(within(judge).getByText("claude-opus-5-5 · medium effort")).toBeInTheDocument();
     expect(screen.getByText("text-embedding-3-large")).toBeInTheDocument();
+  });
+});
+
+describe("the dashboard", () => {
+  it("compares the period with the one before, and groups the calls as asked", async () => {
+    const requests = serve({
+      "GET /api/ai": () => json(200, overview()),
+      "GET /api/ai/dashboard": () => json(200, dashboard()),
+    });
+    const user = userEvent.setup();
+    renderPage(<AiPage />, { route: "/operations/ai", path: "/operations/ai" });
+
+    const cost = (await screen.findByText("up 50% on the 30 days before")).parentElement!;
+    expect(within(cost).getByText("Cost")).toBeInTheDocument();
+    expect(within(cost).getByText("US$ 3.00")).toBeInTheDocument();
+    expect(screen.getByText(/at this pace, US\$ 18.60 by the end of the month/)).toBeInTheDocument();
+    expect(screen.getByText(/14 not sent; up 27 points on the 30 days before/)).toBeInTheDocument();
+    expect(screen.getByText(/42% of the cost was work you asked for/)).toBeInTheDocument();
+    expect(screen.getByText(/The busiest hour is 7:00, with 40 calls/)).toBeInTheDocument();
+    expect(screen.getByText("The task's own daily limit was reached")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Cost a day/ })).toBeInTheDocument();
+
+    const where = screen.getByRole("heading", { name: "Where it went" }).closest("[data-slot=card]") as HTMLElement;
+    expect(within(where).getAllByText("Writing CV lines and cover letters").length).toBeGreaterThan(0);
+    await user.click(within(where).getByRole("tab", { name: "By model" }));
+    expect(within(where).getAllByText("claude-opus-5-5").length).toBeGreaterThan(0);
+    await user.click(within(where).getByRole("tab", { name: "Calls" }));
+    expect(within(where.querySelector("ul")!).getByText("46")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "7 days" }));
+    await vi.waitFor(() =>
+      expect(requests.some((request) => new URL(request.url).searchParams.get("days") === "7")).toBe(true),
+    );
+  });
+
+  it("says so when there were no calls", async () => {
+    serve({
+      "GET /api/ai": () => json(200, overview()),
+      "GET /api/ai/dashboard": () => json(200, dashboard({ totals: totals() })),
+    });
+    renderPage(<AiPage />, { route: "/operations/ai", path: "/operations/ai" });
+    expect(await screen.findByText("No model calls in these days")).toBeInTheDocument();
   });
 });
 

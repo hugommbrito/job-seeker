@@ -21,7 +21,7 @@ from ninja.errors import HttpError
 
 from apps.accounts.demo import demo_readable
 from apps.accounts.models import Role, User
-from apps.llm import usage
+from apps.llm import dashboard, usage
 from apps.llm.config import spec_for
 from apps.llm.models import AiSettingChange, CallOutcome, GatewayBudget, LlmCall
 from apps.llm.pricing import estimate
@@ -126,6 +126,64 @@ class DayOut(Schema):
     input_tokens: int
     output_tokens: int
     cost_usd: Decimal
+
+
+class GroupOut(Schema):
+    key: str
+    label: str
+    calls: int
+    billed: int
+    answered: int
+    failed: int
+    not_sent: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    cost_usd: Decimal
+
+
+class GroupsOut(Schema):
+    task: list[GroupOut]
+    model: list[GroupOut]
+    # What the work was for: the feed, an application, a CV, a letter, email, …
+    work: list[GroupOut]
+    origin: list[GroupOut]
+
+
+class OriginDayOut(Schema):
+    day: date
+    automatic_calls: int
+    asked_calls: int
+    automatic_cost_usd: Decimal
+    asked_cost_usd: Decimal
+
+
+class OriginHourOut(Schema):
+    # The hour of the day in the person's time zone, 0 to 23.
+    hour: int
+    automatic: int
+    asked: int
+
+
+class MonthOut(Schema):
+    cost_usd: Decimal
+    projected_usd: Decimal | None
+    day: int
+    days_in_month: int
+
+
+class DashboardOut(Schema):
+    days: int
+    first_day: date
+    last_day: date
+    totals: TotalsOut
+    # The same number of days just before, to compare.
+    previous: TotalsOut
+    month: MonthOut
+    daily: list[OriginDayOut]
+    hours: list[OriginHourOut]
+    groups: GroupsOut
 
 
 class HistoryOut(Schema):
@@ -324,6 +382,35 @@ def _budget() -> BudgetOut | None:
         resets_at=row.resets_at,
         checked_at=row.checked_at,
         error=row.error,
+    )
+
+
+@router.get("/dashboard", response=DashboardOut)
+@demo_readable
+def dashboard_route(
+    request: HttpRequest,
+    days: Annotated[int, Query(ge=1, le=90)] = 30,
+) -> DashboardOut:
+    """The person's calls over a period, compared with the one before it: by day and hour of
+    their own time zone, by how they ended, and by task, model, kind of work and origin."""
+    if days not in dashboard.PERIODS:
+        raise HttpError(422, "A period is 7, 30 or 90 days.")
+    found = dashboard.dashboard(days, timezone.now())
+    return DashboardOut(
+        days=found.days,
+        first_day=found.first_day,
+        last_day=found.last_day,
+        totals=_totals(found.totals),
+        previous=_totals(found.previous),
+        month=MonthOut(**vars(found.month)),
+        daily=[OriginDayOut(**vars(day)) for day in found.daily],
+        hours=[OriginHourOut(**vars(hour)) for hour in found.hours],
+        groups=GroupsOut(
+            **{
+                name: [GroupOut(**vars(group)) for group in rows]
+                for name, rows in found.groups.items()
+            }
+        ),
     )
 
 

@@ -199,6 +199,7 @@ def test_the_expected_decisions():
         "GET api/operations": DemoAccess.DENIED,
         # The guest's own model calls: none, since its calls are refused.
         "GET api/ai": DemoAccess.READABLE,
+        "GET api/ai/dashboard": DemoAccess.READABLE,
         "GET api/ai/history": DemoAccess.READABLE,
         "GET api/ai/calls": DemoAccess.READABLE,
         "GET api/ai/calls/<int:call_id>": DemoAccess.READABLE,

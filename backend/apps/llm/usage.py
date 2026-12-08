@@ -62,9 +62,12 @@ class Totals:
         return (self.cost_usd / self.answered).quantize(Decimal("0.000001"))
 
 
-def totals(task: str | None, since: datetime) -> Totals:
-    """In a tenant context: the person's calls since then, for one task or all of them."""
+def totals(task: str | None, since: datetime, until: datetime | None = None) -> Totals:
+    """In a tenant context: the person's calls since then (and before ``until``, when given),
+    for one task or all of them."""
     calls = LlmCall.objects.filter(created_at__gte=since)
+    if until is not None:
+        calls = calls.filter(created_at__lt=until)
     if task:
         calls = calls.filter(task=task)
     result = Totals()
