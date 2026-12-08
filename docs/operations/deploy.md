@@ -1365,7 +1365,9 @@ and the address of each contact recorded on an application
 1. **Verify**: **Settings → Email reading** shows "Looking back over the last 90 days: N
    messages so far", and then "N messages read from the last 90 days and since". A large
    mailbox takes several runs.
+   Seen on 2026-12-08: 11 messages, from INBOX and a second folder.
 2. **Verify** in **Operations** that `mailbox.poll` runs every 15 minutes with `failed` at 0.
+   Seen on 2026-12-08: 94 runs, 0 failed.
 3. **Verify** what was stored and why, without any address or subject: per person, each
    mailbox's state, the reasons its messages were let in, and how many were too large to read.
 
@@ -1409,6 +1411,7 @@ again by `mail.read_waiting`, every 30 minutes. Nothing here changes an applicat
 1. **Verify** in **Operations** that `mail.read_waiting` runs every 30 minutes.
 2. **Verify** what was read, without any text: per person, the readings by status and by kind,
    and why the ones not read were not.
+   Seen on 2026-12-08 on **AI usage → Reading an email** instead: 11 calls, all answered.
 
    ```sh
    docker exec $(docker ps -qf name=worker-) entrypoint manage shell --no-imports -c "
@@ -1453,10 +1456,14 @@ approving would change ([ADR 0041](../adr/0041-a-message-is-linked-and-proposed-
 
 1. **Verify**: once the 90 days are read, a notification says how many proposals wait, and
    **Inbox** lists them, newest first, each with what it would change.
+   Seen on 2026-12-08: one notification for 11 proposals, all then approved or dismissed.
 2. **Verify** on one real email: open it from the inbox. Its text shows as plain text, the
    reading quotes the email's own words, and the signature line matches what your mail client
    shows for it. Approve it: the card moves (or closes), its timeline says "from an email you
    approved", and the email is among its documents.
+   Seen on 2026-12-08: plain text, the reading's quotes from the email, DKIM and DMARC as
+   checked by the mail host. Two rejections from one sender with one subject went each to its
+   own application, told apart by the role in the text.
 3. **Verify** nothing changed for the proposals you did not approve.
 
 ### 11.6 Other senders
