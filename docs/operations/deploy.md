@@ -1297,10 +1297,12 @@ the file (`mail.E002`).
 3. **Verify**: print the public half and set it as `MAIL_SEAL_PUBLIC_KEY`, then redeploy:
 
    ```sh
-   docker exec $(docker ps -qf name=mail-reader-) entrypoint manage mail_key
+   docker exec -e SERVICE_NAME=mail-reader $(docker ps -qf name=mail-reader-) entrypoint manage mail_key
    ```
 
-   Run again after the redeploy, it ends with `The variable already set matches.`
+   `SERVICE_NAME` is needed: `entrypoint manage` does not set it, the app then takes itself for
+   the api, and the check that keeps the key out of the api refuses to start (`mail.E002`). Seen
+   on 2026-12-08. Run again after the redeploy, it ends with `The variable already set matches.`
 4. **Verify** the api cannot open a password: this prints `0`, and then an error that the
    directory does not exist.
 
