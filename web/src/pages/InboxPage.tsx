@@ -11,11 +11,12 @@ import { Link } from "react-router";
 
 import { type Proposal, type ProposalStatus, useInboxCounts, useProposals } from "@/api/mail";
 import { SegmentedTabs } from "@/components/common/SegmentedTabs";
+import { Tag } from "@/components/common/Tag";
 import { AuthTag } from "@/components/mail/AuthTag";
 import { Page, PageHeader } from "@/components/layout/Page";
 import { EmptyState, ErrorAlert, Loading } from "@/components/layout/States";
 import { formatInstant } from "@/lib/dates";
-import { changeText, linkText, proposalTitle } from "@/lib/mail";
+import { changeText, linkText, proposalTitle, suggestedMove } from "@/lib/mail";
 
 const VIEWS: { status: ProposalStatus; label: string; empty: string; why?: string; icon: LucideIcon }[] = [
   {
@@ -31,6 +32,7 @@ const VIEWS: { status: ProposalStatus; label: string; empty: string; why?: strin
 
 function Row({ proposal }: { proposal: Proposal }) {
   const change = changeText(proposal.change);
+  const move = suggestedMove(proposal);
   return (
     <li>
       <Link
@@ -39,6 +41,15 @@ function Row({ proposal }: { proposal: Proposal }) {
       >
         <span className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {move && (
+              <Tag
+                tone={move.tone}
+                title={move.inert ? "Suggested, but the application is already there" : "Suggested move"}
+              >
+                <span className="sr-only">Suggested move: </span>
+                {move.label}
+              </Tag>
+            )}
             <span className="font-medium break-words">{proposalTitle(proposal)}</span>
             <AuthTag authentication={proposal.message.authentication} />
           </span>

@@ -1,5 +1,6 @@
 import type { Proposal } from "@/api/mail";
 import { isOutcome, isStage, OUTCOME_LABELS, STAGE_LABELS, STAGES } from "@/lib/stages";
+import { OUTCOME_TONES, STAGE_TONES, type Tone } from "@/lib/tones";
 
 type Authentication = Proposal["message"]["authentication"];
 
@@ -52,6 +53,21 @@ export function changeText(change: { stage?: string; outcome?: string }): string
   if (change.outcome && isOutcome(change.outcome)) return `Close it as ${OUTCOME_LABELS[change.outcome]}`;
   if (change.stage && isStage(change.stage)) return `Move it to ${STAGE_LABELS[change.stage]}`;
   return "";
+}
+
+/** The move the email suggests, for the inbox's chip. In tone only when approving would make
+ * it: a pending suggestion its application is already past (or closed to) reads as neutral. */
+export function suggestedMove(proposal: Proposal): { label: string; tone: Tone; inert: boolean } | null {
+  const { target_outcome: outcome, target_stage: stage } = proposal;
+  const inert =
+    proposal.status === "pending" && proposal.application !== null && Object.keys(proposal.change).length === 0;
+  if (outcome && isOutcome(outcome)) {
+    return { label: OUTCOME_LABELS[outcome], tone: inert ? "neutral" : OUTCOME_TONES[outcome], inert };
+  }
+  if (stage && isStage(stage)) {
+    return { label: STAGE_LABELS[stage], tone: inert ? "neutral" : STAGE_TONES[stage], inert };
+  }
+  return null;
 }
 
 /** The line under a message in the inbox: who it is from, by what the reading found. */

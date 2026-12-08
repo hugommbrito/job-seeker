@@ -67,6 +67,24 @@ describe("the inbox", () => {
     expect(screen.getByText("2 more emails are waiting to be read.")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Waiting for you (1)" })).toHaveAttribute("aria-selected", "true");
   });
+
+  it("names the suggested move in a chip, neutral when the application is already there", async () => {
+    serve({
+      "GET /api/mail/proposals": () =>
+        json(200, [
+          proposal({ id: 9, target_stage: "", target_outcome: "rejected", change: { outcome: "rejected" } }),
+          proposal({ id: 10, target_stage: "confirmed", change: {} }),
+        ]),
+      "GET /api/mail/counts": () => json(200, { pending: 2, unread: 0 }),
+    });
+    renderPage(<InboxPage />, { route: "/inbox", path: "/inbox" });
+    const moving = await screen.findByTitle("Suggested move");
+    expect(moving).toHaveTextContent("Suggested move: Rejected");
+    expect(moving).toHaveClass("text-destructive");
+    const inert = screen.getByTitle("Suggested, but the application is already there");
+    expect(inert).toHaveTextContent("Suggested move: Confirmed");
+    expect(inert).toHaveClass("text-secondary-foreground");
+  });
 });
 
 describe("one email", () => {
