@@ -1503,7 +1503,7 @@ its text.
    ```
 
    It ends with `10 of 10 as expected.` and `OK`, the same-subject pair linked to two
-   applications. With `--ask-model` added, the real model reads the nine messages it would let
+   applications. Seen on 2026-12-08: `10 of 10 as expected.` and `OK`. With `--ask-model` added, the real model reads the nine messages it would let
    in (nine paid calls), which is a quick check of the classifier on made-up text.
 2. **Verify** a real set: your own saved replies, kept in `private/mail/` on your machine and
    never committed. The set is sent over the SSH connection, so nothing is copied to the
