@@ -79,7 +79,9 @@
 {% if cv.languages %}
 <section>
 <h2>{{ headings.languages }}</h2>
-<p>{{ cv.languages|join:", " }}</p>
+<ul>
+{% for language in cv.languages %}<li>• {{ language }}</li>
+{% endfor %}</ul>
 </section>
 {% endif %}
 </body>

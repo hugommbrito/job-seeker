@@ -96,6 +96,16 @@ def test_the_headings_follow_the_language():
     assert '<html lang="fr-CA">' in html
 
 
+def test_each_language_is_a_bullet_of_its_own():
+    # A language often carries its own commas (a level, then a test and its scores), so one
+    # line joined by commas could not be read apart.
+    cv = _cv(bullets=0).model_copy(
+        update={"languages": ["Portuguese – Native", "French – B2, TCF"]}
+    )
+    text = normalised(pdf.visible_text(render_html(cv)))
+    assert text.endswith(normalised("Languages • Portuguese – Native • French – B2, TCF"))
+
+
 def test_text_from_the_person_is_escaped():
     cv = _cv()
     cv.sections[0].entries[0].bullets[0].text = '<img src="https://evil.example/x"> & more'
