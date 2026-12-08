@@ -1223,6 +1223,8 @@ sentences are flagged is in [ADR 0033](../adr/0033-cover-letters-are-flagged-not
 2. Edit the letter and **Save and check again**: the flags follow the new text.
 3. **Make the PDF** is enabled once nothing is flagged, or once you tick that you stand by each
    flagged sentence. The PDF is one page, and is listed under the application's documents.
+
+   Steps 1 to 3 seen by 2026-12-07, once the account had credit again (12.3).
 4. Without the gateway, the page says so and the letter is yours to write; it is checked the same
    way.
 
@@ -1235,6 +1237,9 @@ Without `--run` it prints what it would send and sends nothing:
 ```sh
 docker exec $(docker ps -qf name=worker-) entrypoint manage eval_rewriting --set evals/rewriting/synthetic-v1.json
 ```
+
+Its first line names the model and effort the calls will ask: the writer's, as set in **AI usage**
+(12.3), unless `--writer` names another alias to compare.
 
 **Verify** that it ends with `Nothing was sent.` With `--run` it makes twelve paid calls (four
 cases, three repeats) and prints the share of lines that may stand, the share that claim more

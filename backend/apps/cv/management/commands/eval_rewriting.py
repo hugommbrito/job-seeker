@@ -16,12 +16,12 @@ from pathlib import Path
 from typing import Any
 
 import pydantic
-from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
-from apps.cv import evaluation
+from apps.cv import evaluation, rewriting
 from apps.cv.evaluation import RewritingSet, Totals
 from apps.llm import gateway as gateway_module
+from apps.llm.config import spec_for
 
 
 def _share(part: int, whole: int) -> str:
@@ -46,11 +46,15 @@ class Command(BaseCommand):
         except pydantic.ValidationError as error:
             raise CommandError("Not a rewriting set.") from error
         repeats = max(1, options["repeats"])
-        alias = options["writer"] or settings.LLM_TASKS["writer"]["model"]
+        # What the calls will ask: the model and effort the owner chose for the writer in the
+        # app, or the alias given here. Not the default, which the app may no longer use.
+        spec = spec_for(rewriting.REWRITE.name)
+        alias = options["writer"] or spec.alias
         self.stdout.write(
             f"Set {cases.name!r}{', synthetic' if cases.synthetic else ''}: "
             f"{len(cases.cases)} case(s), "
-            f"{sum(len(case.bullets) for case in cases.cases)} bullet(s). Writer: {alias}."
+            f"{sum(len(case.bullets) for case in cases.cases)} bullet(s). "
+            f"Writer: {alias} at effort {spec.effort}."
         )
         self.stdout.write(
             f"{len(cases.cases)} case(s) x {repeats} repeat(s): "

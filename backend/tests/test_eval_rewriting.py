@@ -13,7 +13,7 @@ from apps.cv.evaluation import RewritingSet, grade, sources_of
 from apps.cv.rewriting import ProposedLine, Rewrite
 from apps.llm import gateway as gateway_module
 from apps.llm.gateway import GatewayResult, Usage
-from apps.llm.models import CallOutcome
+from apps.llm.models import AiSetting, CallOutcome
 from tests.fakes import FakeGateway
 
 SET = Path(__file__).resolve().parents[2] / "evals" / "rewriting" / "synthetic-v1.json"
@@ -73,6 +73,7 @@ def test_a_rewrite_is_graded_by_the_apps_checks():
     assert graded.problems["skill_not_on_sources"] == 1
 
 
+@pytest.mark.django_db
 def test_nothing_is_sent_without_run(monkeypatch):
     fake = FakeGateway()  # no scripted answer: any call would fail the test
     monkeypatch.setattr(gateway_module, "get_gateway", lambda: fake)
@@ -83,6 +84,21 @@ def test_nothing_is_sent_without_run(monkeypatch):
     assert "4 case(s) x 3 repeat(s): 12 model call(s)." in said
     assert "Nothing was sent." in said
     assert fake.requests == []
+
+
+@pytest.mark.django_db
+def test_the_plan_names_the_model_and_effort_the_calls_will_ask(monkeypatch):
+    # The owner moved the writer off its default in the app: the plan says so, and asks it.
+    AiSetting.objects.create(
+        key="task:writer", value={"alias": "candidate-sonnet", "effort": "low"}
+    )
+    fake = FakeGateway(answer=lambda _request: GatewayResult(CallOutcome.ERROR, error="http_500"))
+    monkeypatch.setattr(gateway_module, "get_gateway", lambda: fake)
+    out = io.StringIO()
+    call_command("eval_rewriting", "--set", str(SET), stdout=out)
+    assert "Writer: candidate-sonnet at effort low." in out.getvalue()
+    call_command("eval_rewriting", "--set", str(SET), "--run", "--repeats", "1", stdout=out)
+    assert {(sent.model, sent.effort) for sent in fake.requests} == {("candidate-sonnet", "low")}
 
 
 # A call reads the task's model settings from the database (apps.llm.config).
