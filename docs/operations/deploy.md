@@ -1465,7 +1465,8 @@ approving would change ([ADR 0041](../adr/0041-a-message-is-linked-and-proposed-
    approved", and the email is among its documents.
    Seen on 2026-12-08: plain text, the reading's quotes from the email, DKIM and DMARC as
    checked by the mail host. Two rejections from one sender with one subject went each to its
-   own application, told apart by the role in the text.
+   own application, told apart by the role in the text. An approved card shows the move or the
+   close as Rejected on the email's date, and the email among its documents.
 3. **Verify** nothing changed for the proposals you did not approve.
 
 ### 11.6 Other senders
@@ -1483,6 +1484,7 @@ again.
 
 1. **Verify**, if you turn it on: after the next run, suggestions appear with the subjects that
    matched, and nothing from them is in the inbox until you approve one.
+   Seen on 2026-12-08.
 2. **Verify** an approved sender's mail reaches the inbox within the next two runs.
 
 ### 11.7 The phase's acceptance
