@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { AiPage } from "@/pages/AiPage";
 import { AiTaskPage } from "@/pages/AiTaskPage";
@@ -29,6 +29,34 @@ const SETTINGS = {
           ran_at: "2026-12-01T12:00:00Z",
         },
       },
+      per_day: [
+        { origin: "automatic", limit: null, default: null },
+        { origin: "asked", limit: null, default: null },
+      ],
+    },
+    {
+      name: "email-classifier",
+      label: "Reading an email",
+      alias: "email-classifier",
+      effort: "low",
+      paused: false,
+      default_alias: "email-classifier",
+      default_effort: "low",
+      max_tokens: 16000,
+      evaluations: {},
+      per_day: [{ origin: "automatic", limit: 40, default: 40 }],
+    },
+    {
+      name: "writer",
+      label: "Writing CV lines and cover letters",
+      alias: "writer",
+      effort: "high",
+      paused: false,
+      default_alias: "writer",
+      default_effort: "high",
+      max_tokens: 16000,
+      evaluations: {},
+      per_day: [{ origin: "asked", limit: null, default: null }],
     },
   ],
   aliases: [
@@ -37,7 +65,7 @@ const SETTINGS = {
     { alias: "candidate-haiku", model: "claude-haiku-5-5", allowed: true },
   ],
   efforts: ["low", "medium", "high", "xhigh", "max"],
-  limits: { daily_calls: 100, mail_reads: 40, default_daily_calls: 100, default_mail_reads: 40 },
+  limits: { daily_calls: 100, default_daily_calls: 100 },
   changes: [],
 };
 
@@ -203,6 +231,37 @@ describe("the owner's model settings", () => {
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText("Reason: http_400_credit_balance_too_low")).toBeInTheDocument();
     expect(within(dialog).getByText(/no credit left.*Buy credit in the Anthropic Console/)).toBeInTheDocument();
+  });
+
+  it("sets each task's own limits, sending only the ones changed, and says what is kept", async () => {
+    document.cookie = "csrftoken=token";
+    const requests = owned({ "PUT /api/ai/settings/limits": () => json(200, SETTINGS) });
+    const user = userEvent.setup();
+    renderPage(<AiPage />, { path: "/operations/ai", route: "/operations/ai", user: OWNER });
+
+    await user.click(await screen.findByText("Change the daily limits"));
+    const judgeScheduled = await screen.findByLabelText("Judging a posting against your experience, on a schedule");
+    expect(screen.getByLabelText("Reading an email, on a schedule")).toHaveValue("40");
+    // The writer is only ever asked for: it has no scheduled limit to set.
+    expect(screen.queryByLabelText("Writing CV lines and cover letters, on a schedule")).not.toBeInTheDocument();
+    const form = within(judgeScheduled.closest("form")!);
+    expect(form.getByText(/Judging a posting against your experience has no limit of its own/)).toBeInTheDocument();
+
+    await user.type(judgeScheduled, "50");
+    expect(form.getByText(/add up to 90 of the 100 calls, so at least 10 are kept/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Writing CV lines and cover letters, when you ask"), "30");
+    await user.click(screen.getByRole("button", { name: "Save the limits" }));
+    await vi.waitFor(async () =>
+      expect(await bodies(requests, "PUT")).toEqual([
+        {
+          daily_calls: 100,
+          tasks: [
+            { task: "fit-judge", automatic_per_day: 50 },
+            { task: "writer", asked_per_day: 30 },
+          ],
+        },
+      ]),
+    );
   });
 
   it("shows a member the budget and no settings", async () => {

@@ -4,6 +4,7 @@
 with keys. Refines the implementation plan, section 3.4, and section 3.2 for `litellm`.
 The worker's key and `llm.E001` are superseded by [ADR 0013](0013-worker-secrets-are-coolify-variables.md).
 The spike's result, which settles the deployment part, is in [ADR 0014](0014-gateway-spike-passed.md).
+Each task's own daily limits, inside the per-user cap, are in [ADR 0058](0058-each-model-task-has-daily-limits-of-its-own-for-the-schedule-and-for-what-a-person-asks.md).
 
 ## Context
 

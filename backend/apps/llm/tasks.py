@@ -7,7 +7,7 @@ import logging
 from celery import shared_task
 
 from apps.llm import budget
-from apps.llm.models import LlmCall
+from apps.llm.models import LlmCall, Origin
 from apps.llm.rebuild import task_and_content, web_search_of
 from apps.llm.service import run_task
 from apps.operations.runs import recorded
@@ -42,6 +42,8 @@ def try_call(user_id: int, call_id: int, alias: str, effort: str | None = None) 
         task=task,
         entity=entity,
         content=content,
+        # The owner asked for it, whoever started the call it tries.
+        origin=Origin.ASKED,
         alias=alias,
         effort=effort,
         web_search=search,

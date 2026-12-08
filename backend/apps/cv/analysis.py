@@ -26,7 +26,7 @@ from typing import Any
 from apps.applications.models import Application
 from apps.cv.models import PostingAnalysis, RequirementsFrom
 from apps.experience.models import ExperienceBullet
-from apps.llm.models import CallOutcome
+from apps.llm.models import CallOutcome, Origin
 from apps.llm.service import ModelTask, TaskResult, run_task
 from apps.postings.models import JobPosting, SalaryOrigin
 from apps.profiles.models import Track
@@ -170,6 +170,7 @@ def read_requirements(
         user_id=user_id,
         task=extracting.POSTING_EXTRACTION,
         entity=("application", application_id),
+        origin=Origin.ASKED,
         content=extracting.model_input(posting),
     )
     if result.outcome != CallOutcome.OK or result.output is None:
@@ -215,6 +216,7 @@ def judge(
         user_id=user_id,
         task=task,
         entity=("posting_analysis", analysis_id),
+        origin=Origin.ASKED,
         content=judging.judge_input(posting, extraction),
     )
     if result.outcome != CallOutcome.OK or result.output is None:

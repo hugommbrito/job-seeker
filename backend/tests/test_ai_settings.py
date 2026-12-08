@@ -8,7 +8,7 @@ import httpx2
 import pytest
 
 from apps.accounts.models import Role
-from apps.llm import budget
+from apps.llm import budget, config
 from apps.llm.config import spec_for
 from apps.llm.models import AiSettingChange, GatewayBudget, LlmCall
 from apps.notifications.models import Notification
@@ -102,7 +102,6 @@ def test_the_next_call_asks_the_alias_chosen_and_a_paused_task_sends_nothing(
 
 
 def test_an_email_that_waited_while_paused_is_read_once_resumed(mailbox, imap, mail_model):
-    from apps.llm import config
     from apps.mail.models import MailReading, ReadingStatus
 
     user, _ = mailbox
@@ -124,15 +123,83 @@ def test_an_email_that_waited_while_paused_is_read_once_resumed(mailbox, imap, m
 
 def test_the_daily_limit_is_the_owners_to_set_and_empty_is_the_default(owner, client_for, settings):
     client = client_for(owner)
-    body = client.put(
-        "/api/ai/settings/limits", data={"daily_calls": 3, "mail_reads": 1}, content_type=JSON
-    ).json()
-    assert (body["limits"]["daily_calls"], body["limits"]["mail_reads"]) == (3, 1)
+    body = client.put("/api/ai/settings/limits", data={"daily_calls": 3}, content_type=JSON).json()
+    assert body["limits"]["daily_calls"] == 3
     assert client.get("/api/ai").json()["limits"]["daily_calls"] == 3
     body = client.put("/api/ai/settings/limits", data={}, content_type=JSON).json()
     assert body["limits"]["daily_calls"] == settings.LLM_DAILY_CALLS_PER_USER
     bad = client.put("/api/ai/settings/limits", data={"daily_calls": 0}, content_type=JSON)
     assert bad.status_code == 422
+
+
+def _per_day(body, task):
+    entry = next(entry for entry in body["tasks"] if entry["name"] == task)
+    return {limit["origin"]: (limit["limit"], limit["default"]) for limit in entry["per_day"]}
+
+
+def test_each_tasks_own_limits_are_set_apart_for_each_origin(owner, client_for):
+    client = client_for(owner)
+    body = client.get("/api/ai/settings").json()
+    assert _per_day(body, "fit-judge") == {"automatic": (None, None), "asked": (None, None)}
+    assert _per_day(body, "email-classifier") == {"automatic": (40, 40)}
+    assert _per_day(body, "writer") == {"asked": (None, None)}
+
+    body = client.put(
+        "/api/ai/settings/limits",
+        data={
+            "daily_calls": 250,
+            "tasks": [
+                {"task": "fit-judge", "automatic_per_day": 100, "asked_per_day": 30},
+                {"task": "email-classifier", "automatic_per_day": 0},
+            ],
+        },
+        content_type=JSON,
+    ).json()
+    assert body["limits"]["daily_calls"] == 250
+    assert _per_day(body, "fit-judge") == {"automatic": (100, None), "asked": (30, None)}
+    assert _per_day(body, "email-classifier") == {"automatic": (0, 40)}
+    fields = {(change["key"], change["field"]) for change in body["changes"]}
+    assert ("task:fit-judge", "automatic_per_day") in fields
+    # The task's model is not touched by its limits.
+    assert config.spec_for("fit-judge").alias == "fit-judge"
+
+    # Empty goes back to the default; a limit or a task left out keeps its own.
+    body = client.put(
+        "/api/ai/settings/limits",
+        data={"tasks": [{"task": "fit-judge", "automatic_per_day": None}]},
+        content_type=JSON,
+    ).json()
+    assert _per_day(body, "fit-judge") == {"automatic": (None, None), "asked": (30, None)}
+    assert _per_day(body, "email-classifier") == {"automatic": (0, 40)}
+
+
+def test_a_limit_for_calls_a_task_never_makes_is_refused_and_nothing_is_saved(owner, client_for):
+    client = client_for(owner)
+    refused = client.put(
+        "/api/ai/settings/limits",
+        data={"daily_calls": 9, "tasks": [{"task": "writer", "automatic_per_day": 5}]},
+        content_type=JSON,
+    )
+    assert refused.status_code == 422
+    out_of_range = client.put(
+        "/api/ai/settings/limits",
+        data={
+            "daily_calls": 9,
+            "tasks": [
+                {"task": "fit-judge", "automatic_per_day": 5},
+                {"task": "writer", "asked_per_day": -1},
+            ],
+        },
+        content_type=JSON,
+    )
+    assert out_of_range.status_code == 422
+    body = client.get("/api/ai/settings").json()
+    assert body["limits"]["daily_calls"] != 9
+    assert _per_day(body, "fit-judge")["automatic"] == (None, None)
+    unknown = client.put(
+        "/api/ai/settings/limits", data={"tasks": [{"task": "embedder"}]}, content_type=JSON
+    )
+    assert unknown.status_code == 404
 
 
 def test_judging_again_asks_the_new_model_only_after_confirming_the_count(

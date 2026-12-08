@@ -40,8 +40,59 @@ const ERROR_HINTS: Record<string, string> = {
 
 /** What a person can do about a call's error, when the error is one no retry fixes. */
 export function errorHint(error: string): string | null {
+  if (error === "over_task_limit") {
+    return "This task had used its own daily limit for calls of this kind, so this one was not sent. What it was for waits for the next day; the owner can change the limit on the AI usage page.";
+  }
   const cause = /^http_\d{3}_(\w+)$/.exec(error)?.[1];
   return (cause && ERROR_HINTS[cause]) || null;
+}
+
+/** Who starts the work a call is for. Each task has a daily limit of its own for each. */
+export const ORIGIN_LABELS = {
+  automatic: "On a schedule",
+  asked: "When you ask",
+} as const;
+
+export function originLabel(origin: string): string {
+  return ORIGIN_LABELS[origin as keyof typeof ORIGIN_LABELS] ?? origin;
+}
+
+/** A task's use of its own daily limit: "38 of 40", or "38, no limit of its own". */
+export function perDayText({ limit, used }: { limit: number | null; used: number }): string {
+  return limit === null ? `${used}, no limit of its own` : `${used} of ${limit}`;
+}
+
+export type Kept = { kept: number; scheduled: number } | { unlimited: string[] };
+
+/** How many of the account's daily calls the schedule can never use, from each task's own
+ * limit on scheduled calls. When a task that runs on a schedule has no such limit, the schedule
+ * can use every call: the labels of those tasks come back instead. */
+export function keptForAsked(
+  daily: number,
+  tasks: { label: string; per_day: { origin: string; limit: number | null }[] }[],
+): Kept {
+  const unlimited: string[] = [];
+  let scheduled = 0;
+  for (const task of tasks) {
+    for (const entry of task.per_day) {
+      if (entry.origin !== "automatic") continue;
+      if (entry.limit === null) unlimited.push(task.label);
+      else scheduled += entry.limit;
+    }
+  }
+  if (unlimited.length) return { unlimited };
+  return { kept: Math.max(0, daily - scheduled), scheduled };
+}
+
+/** The same, in a sentence. */
+export function keptText(daily: number, kept: Kept): string {
+  if ("unlimited" in kept) {
+    return `${kept.unlimited.join(", ")} ${kept.unlimited.length === 1 ? "has" : "have"} no limit of ${kept.unlimited.length === 1 ? "its" : "their"} own on a schedule, so the schedule can use all ${daily} calls and leave none for what you ask.`;
+  }
+  if (kept.kept === 0) {
+    return `The schedule's own limits add up to ${kept.scheduled}, the whole of the ${daily} calls: none is kept for what you ask.`;
+  }
+  return `The schedule's own limits add up to ${kept.scheduled} of the ${daily} calls, so at least ${kept.kept} are kept for what you ask: an application's analysis, a CV, a letter.`;
 }
 
 /** Dollars from a decimal the API sends as a string. Small amounts keep their cents' cents. */

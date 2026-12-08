@@ -53,6 +53,14 @@ class TotalsOut(Schema):
     last_call_at: datetime | None
 
 
+class PerDayOut(Schema):
+    # Who starts the work: "automatic" (the schedule) or "asked" (a person).
+    origin: str
+    # The task's own limit in any 24 hours for this origin; none when only the account's holds.
+    limit: int | None
+    used: int
+
+
 class TaskOut(Schema):
     name: str
     label: str
@@ -65,15 +73,17 @@ class TaskOut(Schema):
     model: str
     effort: str
     paused: bool
+    # The task's own daily limits, one for each origin its calls can have. Empty for the
+    # embedder, which has an allowance of texts instead and is not counted in the daily limit.
+    per_day: list[PerDayOut]
     last_day: TotalsOut
     last_month: TotalsOut
 
 
 class LimitsOut(Schema):
+    # Every task together; each task's own limits are on the task.
     daily_calls: int
     daily_calls_used: int
-    mail_reads: int
-    mail_reads_used: int
     # The person's own number of postings judged a day; none while their settings are invalid.
     judged_per_day: int | None
 
@@ -222,7 +232,7 @@ def _totals(totals: usage.Totals) -> TotalsOut:
     )
 
 
-def _task_out(name: str, now: datetime) -> TaskOut:
+def _task_out(name: str, now: datetime, limits: usage.Limits) -> TaskOut:
     task, spec = AI_TASKS[name], spec_for(name)
     return TaskOut(
         name=name,
@@ -234,6 +244,11 @@ def _task_out(name: str, now: datetime) -> TaskOut:
         model=spec.model,
         effort=spec.effort,
         paused=spec.paused,
+        per_day=[
+            PerDayOut(origin=entry.origin.value, limit=entry.limit, used=entry.used)
+            for entry in limits.tasks
+            if entry.task == name
+        ],
         last_day=_totals(usage.totals(name, now - timedelta(days=1))),
         last_month=_totals(usage.totals(name, now - timedelta(days=30))),
     )
@@ -291,11 +306,9 @@ def overview(request: HttpRequest) -> AiOut:
         limits=LimitsOut(
             daily_calls=limits.daily_calls,
             daily_calls_used=limits.daily_calls_used,
-            mail_reads=limits.mail_reads,
-            mail_reads_used=limits.mail_reads_used,
             judged_per_day=_judged_per_day(),
         ),
-        tasks=[_task_out(name, now) for name in AI_TASKS],
+        tasks=[_task_out(name, now, limits) for name in AI_TASKS],
         budget=_budget(),
         can_configure=is_owner(request),
     )

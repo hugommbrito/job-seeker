@@ -15,17 +15,16 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
-from datetime import date, timedelta
+from datetime import date
 from typing import Literal
 
 import pydantic
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.llm.config import mail_reads_per_day
 from apps.llm.gateway import Gateway
-from apps.llm.models import BILLED, CallOutcome, LlmCall
-from apps.llm.service import ModelTask, TaskResult, run_task
+from apps.llm.models import CallOutcome, Origin
+from apps.llm.service import ModelTask, TaskResult, calls_left, run_task
 from apps.mail.models import (
     Confidence,
     FetchOutcome,
@@ -235,6 +234,7 @@ def read(user_id: int, message_id: int, *, gateway: Gateway | None = None) -> st
         user_id=user_id,
         task=MAIL_CLASSIFICATION,
         entity=("mail_message", message_id),
+        origin=Origin.AUTOMATIC,
         content=content,
         gateway=gateway,
     )
@@ -257,18 +257,15 @@ def read(user_id: int, message_id: int, *, gateway: Gateway | None = None) -> st
         return str(reading.status)
 
 
-def left_today() -> int:
-    """In the tenant context: messages the model may still read in the last 24 hours.
+def left_today() -> int | None:
+    """In the tenant context: messages the model may still read in the last 24 hours; None when
+    reading email has no limit of its own.
 
-    Mail has an allowance of its own, inside the account's daily limit on model calls: without
-    it, the look back over a full mailbox would use the whole day's calls and leave the feed's
-    postings unjudged until the next day.
+    Reading email has a limit of its own, inside the account's daily limit on model calls:
+    without it, the look back over a full mailbox would use the whole day's calls and leave the
+    feed's postings unjudged until the next day (ADR 0058).
     """
-    since = timezone.now() - timedelta(days=1)
-    used = LlmCall.objects.filter(
-        task=MAIL_CLASSIFICATION.name, created_at__gte=since, outcome__in=BILLED
-    ).count()
-    return max(0, mail_reads_per_day() - used)
+    return calls_left(MAIL_CLASSIFICATION.name, Origin.AUTOMATIC)
 
 
 def read_waiting(user_id: int) -> dict[str, int]:
@@ -276,8 +273,8 @@ def read_waiting(user_id: int) -> dict[str, int]:
     with tenant_context(user_id):
         counts = {"skipped": skip_too_large()}
         allowed = left_today()
-        ids = waiting(user_id)[:allowed]
-        if not allowed:
+        ids = waiting(user_id)[:allowed] if allowed is not None else waiting(user_id)
+        if allowed == 0:
             # Not a failure: they wait for tomorrow's allowance, still unread, never dropped.
             counts["waiting_for_allowance"] = len(waiting(user_id))
     for message_id in ids:

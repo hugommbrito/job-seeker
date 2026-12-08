@@ -8,7 +8,7 @@ from celery import shared_task
 from django.utils import timezone
 
 from apps.accounts.models import Role, User
-from apps.llm.models import CallOutcome
+from apps.llm.models import CallOutcome, Origin
 from apps.llm.service import TaskResult, run_task
 from apps.operations.runs import recorded
 from apps.postings import url_capture
@@ -46,6 +46,7 @@ def extract_capture(user_id: int, capture_id: int) -> None:
         user_id=user_id,
         task=CAPTURE_EXTRACTION,
         entity=("user_posting", capture_id),
+        origin=Origin.ASKED,
         content=model_input(text, url),
     )
 

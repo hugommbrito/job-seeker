@@ -26,7 +26,14 @@ from apps.accounts.demo import demo_denied
 from apps.llm import config
 from apps.llm.api import ChangeOut, change_out, is_owner
 from apps.llm.config import LimitSetting, TaskSetting, spec_for
-from apps.llm.models import AiSettingChange, CallOutcome, EvalResult, GatewayBudget, LlmCall
+from apps.llm.models import (
+    AiSettingChange,
+    CallOutcome,
+    EvalResult,
+    GatewayBudget,
+    LlmCall,
+    Origin,
+)
 from apps.llm.pricing import estimate
 from apps.llm.rebuild import task_and_content
 from apps.llm.registry import AI_TASKS
@@ -59,6 +66,14 @@ class EvalOut(Schema):
     ran_at: datetime
 
 
+class PerDaySettingOut(Schema):
+    # "automatic" (the schedule) or "asked" (a person).
+    origin: str
+    # None: no limit of its own, only the account's.
+    limit: int | None
+    default: int | None
+
+
 class TaskSettingOut(Schema):
     name: str
     label: str
@@ -72,13 +87,13 @@ class TaskSettingOut(Schema):
     max_tokens: int
     # The last evaluation of each alias tried for this task, by alias.
     evaluations: dict[str, EvalOut]
+    # Its own daily limits, for each origin its calls can have.
+    per_day: list[PerDaySettingOut]
 
 
 class LimitSettingsOut(Schema):
     daily_calls: int
-    mail_reads: int
     default_daily_calls: int
-    default_mail_reads: int
 
 
 class SettingsOut(Schema):
@@ -97,10 +112,26 @@ class TaskSettingIn(Schema):
     paused: bool | None = None
 
 
+class TaskLimitsIn(Schema):
+    task: str
+    # Only the limits named change. None goes back to the default from the environment, which
+    # for most tasks is no limit of its own.
+    automatic_per_day: int | None = None
+    asked_per_day: int | None = None
+
+    def named(self) -> dict[str, int | None]:
+        return {
+            name: getattr(self, name)
+            for name in ("automatic_per_day", "asked_per_day")
+            if name in self.model_fields_set
+        }
+
+
 class LimitsIn(Schema):
     # None goes back to the default from the environment.
     daily_calls: int | None = None
-    mail_reads: int | None = None
+    # The tasks whose own limits are set; a task left out keeps its own.
+    tasks: list[TaskLimitsIn] = []
 
 
 class RejudgeOut(Schema):
@@ -163,6 +194,15 @@ def _settings() -> SettingsOut:
                 default_effort=spec.default_effort,
                 max_tokens=spec.max_tokens,
                 evaluations=_evaluations(name),
+                per_day=[
+                    PerDaySettingOut(
+                        origin=origin.value,
+                        limit=config.per_day(name, origin),
+                        default=config.default_per_day(name, origin),
+                    )
+                    for origin in Origin
+                    if origin in task.origins
+                ],
             )
         )
     return SettingsOut(
@@ -180,9 +220,7 @@ def _settings() -> SettingsOut:
         efforts=list(settings.LLM_EFFORTS),
         limits=LimitSettingsOut(
             daily_calls=config.daily_calls_per_user(),
-            mail_reads=config.mail_reads_per_day(),
             default_daily_calls=settings.LLM_DAILY_CALLS_PER_USER,
-            default_mail_reads=settings.MAIL_READS_PER_DAY,
         ),
         changes=[change_out(c) for c in AiSettingChange.objects.order_by("-changed_at")[:100]],
     )
@@ -220,14 +258,21 @@ def change_task(request: HttpRequest, payload: TaskSettingIn) -> SettingsOut:
 @router.put("/limits", response=SettingsOut)
 @demo_denied
 def change_limits(request: HttpRequest, payload: LimitsIn) -> SettingsOut:
-    """Set the daily limits for everyone; an empty value goes back to the default."""
+    """Set the daily limits for everyone, the account's and each task's own, all or none; an
+    empty value goes back to the default."""
     _owner(request)
+    for entry in payload.tasks:
+        task = AI_TASKS.get(entry.task)
+        if task is None or not task.configurable:
+            raise HttpError(404, "No such model task, or not one that can be changed.")
+        for name, value in entry.named().items():
+            if value is not None and Origin(name.removesuffix("_per_day")) not in task.origins:
+                raise HttpError(422, f"{task.label} has no calls of that kind to limit.")
     try:
-        config.change(
-            "limits",
-            LimitSetting,
-            {"daily_calls": payload.daily_calls, "mail_reads": payload.mail_reads},
-        )
+        with transaction.atomic():
+            config.change("limits", LimitSetting, {"daily_calls": payload.daily_calls})
+            for entry in payload.tasks:
+                config.change(f"task:{entry.task}", TaskSetting, entry.named())
     except pydantic.ValidationError as error:
         raise HttpError(422, "A limit is out of range.") from error
     return _settings()

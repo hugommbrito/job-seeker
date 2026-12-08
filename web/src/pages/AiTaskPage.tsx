@@ -26,7 +26,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { errorHint, OUTCOME_LABELS, percent, seconds, tokens, usd } from "@/lib/ai";
+import { errorHint, originLabel, OUTCOME_LABELS, perDayText, percent, seconds, tokens, usd } from "@/lib/ai";
 import { formatInstant } from "@/lib/dates";
 
 /** A trial the owner sent: the model it asked for and at what effort. */
@@ -508,6 +508,15 @@ export function AiTaskPage() {
                 ? `Called by ${task.operations.join(", ")}.`
                 : "Called only when you ask for it."}
             </p>
+            {task.per_day.length > 0 && (
+              <p>
+                In the last 24 hours, against its own daily limit:{" "}
+                {task.per_day
+                  .map((entry) => `${originLabel(entry.origin).toLowerCase()}, ${perDayText(entry)}`)
+                  .join("; ")}
+                .
+              </p>
+            )}
           </>
         }
       />

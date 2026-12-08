@@ -9,12 +9,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from apps.llm.models import Origin
+
+AUTOMATIC = frozenset({Origin.AUTOMATIC})
+ASKED = frozenset({Origin.ASKED})
+BOTH = AUTOMATIC | ASKED
+
 
 @dataclass(frozen=True)
 class AiTask:
     name: str
     label: str
     purpose: str
+    # Who starts the work its calls are for: each has a daily limit of its own (ADR 0058). A
+    # trial of another model is the owner's, whatever the task.
+    origins: frozenset[Origin]
     # Scheduled tasks that make these calls. Empty when only a person's action does.
     operations: tuple[str, ...] = ()
     # Whether its model and effort can be chosen. The embedder's vectors are only comparable
@@ -29,14 +38,18 @@ AI_TASKS: dict[str, AiTask] = {
             "extractor",
             "Reading a posting",
             "Reads a posting once, for everyone who sees it: its requirements, stack, level, "
-            "pay and office, each with the words it rests on. Also reads a posting you add.",
+            "pay and office, each with the words it rests on. Also reads a posting you add, "
+            "and one you prepare an application for when the feed has not read it.",
+            BOTH,
             ("ranking.rank", "postings.sweep_stalled_captures"),
         ),
         AiTask(
             "fit-judge",
             "Judging a posting against your experience",
             "Gives a verdict on each requirement against your experience bank, for the postings "
-            "closest to your tracks, a few a day. Code turns the verdicts into the score.",
+            "closest to your tracks, a few a day, and for an application you prepare. Code "
+            "turns the verdicts into the score.",
+            BOTH,
             ("ranking.rank",),
         ),
         AiTask(
@@ -44,23 +57,27 @@ AI_TASKS: dict[str, AiTask] = {
             "Reading an email",
             "Reads a message from a sender on your list into one kind (a rejection, an "
             "interview, …) with the words it rests on, to propose a change you approve.",
+            AUTOMATIC,
             ("mail.read_waiting", "mailbox.poll"),
         ),
         AiTask(
             "writer",
             "Writing CV lines and cover letters",
             "Rewrites CV lines from your own bullets and drafts cover letters, when you ask.",
+            ASKED,
         ),
         AiTask(
             "bank-import",
             "Reading a CV into the experience bank",
             "Proposes roles and bullets from a document you upload, for you to review.",
+            ASKED,
             ("experience.sweep_stalled_imports",),
         ),
         AiTask(
             "company-tagger",
             "Suggesting sector tags",
             "Suggests sector tags for companies you follow that have none, twenty to a call.",
+            AUTOMATIC,
             ("profiles.suggest_tags",),
         ),
         AiTask(
@@ -69,11 +86,13 @@ AI_TASKS: dict[str, AiTask] = {
             "Searches a company's own site for its office in a city, when you ask from a "
             "question about an office. An address is offered only if the page's own words, as "
             "the search returns them, show it. Each search is billed on top of the tokens.",
+            ASKED,
         ),
         AiTask(
             "embedder",
             "Ordering postings by closeness",
             "Turns postings and tracks into vectors, to judge the closest postings first.",
+            AUTOMATIC,
             ("ranking.rank",),
             configurable=False,
         ),

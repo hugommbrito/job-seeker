@@ -15,8 +15,9 @@ from django.conf import settings
 from django.db.models import Avg, Count, Max, Sum
 from django.db.models.functions import TruncDate
 
-from apps.llm.config import daily_calls_per_user, mail_reads_per_day
-from apps.llm.models import BILLED, CallOutcome, LlmCall
+from apps.llm.config import EMBEDDER, daily_calls_per_user, per_day
+from apps.llm.models import BILLED, CallOutcome, LlmCall, Origin
+from apps.llm.registry import AI_TASKS
 from apps.profiles.models import Profile
 
 # Reached the model and came back unusable, or never reached it.
@@ -165,22 +166,43 @@ def history(task: str | None, days: int, now: datetime) -> list[Day]:
 
 
 @dataclass(frozen=True)
+class TaskLimit:
+    task: str
+    origin: Origin
+    # None: the task has no limit of its own for this origin, only the account's.
+    limit: int | None
+    used: int
+
+
+@dataclass(frozen=True)
 class Limits:
     # Calls that reached the model in any 24 hours, every task together, and how many are used.
     daily_calls: int
     daily_calls_used: int
-    # Emails read in any 24 hours, inside the calls above.
-    mail_reads: int
-    mail_reads_used: int
+    # Each task's own limit and use, for each origin its calls can have.
+    tasks: list[TaskLimit]
 
 
 def limits(now: datetime) -> Limits:
     """In a tenant context: the person's daily limits and how much of each the last day used."""
     since = now - timedelta(days=1)
-    billed = LlmCall.objects.filter(created_at__gte=since, outcome__in=BILLED)
+    counted = LlmCall.objects.filter(created_at__gte=since, outcome__in=BILLED).exclude(
+        task=EMBEDDER
+    )
+    used = {
+        (row["task"], row["origin"]): row["n"]
+        for row in counted.values("task", "origin").annotate(n=Count("id"))
+    }
     return Limits(
         daily_calls=daily_calls_per_user(),
-        daily_calls_used=billed.count(),
-        mail_reads=mail_reads_per_day(),
-        mail_reads_used=billed.filter(task="email-classifier").count(),
+        daily_calls_used=sum(used.values()),
+        tasks=[
+            TaskLimit(
+                task.name, origin, per_day(task.name, origin), used.get((task.name, origin), 0)
+            )
+            for task in AI_TASKS.values()
+            if task.name != EMBEDDER
+            for origin in Origin
+            if origin in task.origins
+        ],
     )

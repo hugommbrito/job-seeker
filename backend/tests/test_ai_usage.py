@@ -87,13 +87,21 @@ def test_the_overview_counts_the_last_day_and_month_by_how_calls_ended(make_user
     assert body["limits"] == {
         "daily_calls": settings.LLM_DAILY_CALLS_PER_USER,
         "daily_calls_used": 4,
-        "mail_reads": settings.MAIL_READS_PER_DAY,
-        "mail_reads_used": 1,
         "judged_per_day": 25,
     }
+    # Each task's own limits, apart for the schedule's work and for what a person asks for.
+    assert judge["per_day"] == [
+        {"origin": "automatic", "limit": None, "used": 3},
+        {"origin": "asked", "limit": None, "used": 0},
+    ]
+    mail = next(task for task in body["tasks"] if task["name"] == "email-classifier")
+    assert mail["per_day"] == [{"origin": "automatic", "limit": 40, "used": 1}]
+    writer = next(task for task in body["tasks"] if task["name"] == "writer")
+    assert writer["per_day"] == [{"origin": "asked", "limit": None, "used": 0}]
     assert body["last_day"]["calls"] == 5
     embedder = next(task for task in body["tasks"] if task["name"] == "embedder")
     assert (embedder["configurable"], embedder["model"]) == (False, "text-embedding-3-large")
+    assert embedder["per_day"] == []
 
 
 def test_the_history_lists_every_day_in_the_persons_own_time_zone(make_user, client_for):

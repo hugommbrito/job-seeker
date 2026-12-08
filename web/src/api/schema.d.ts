@@ -132,7 +132,8 @@ export interface paths {
         get?: never;
         /**
          * Change Limits
-         * @description Set the daily limits for everyone; an empty value goes back to the default.
+         * @description Set the daily limits for everyone, the account's and each task's own, all or none; an
+         *     empty value goes back to the default.
          */
         put: operations["apps_llm_settings_api_change_limits"];
         post?: never;
@@ -3386,17 +3387,16 @@ export interface components {
             daily_calls: number;
             /** Default Daily Calls */
             default_daily_calls: number;
-            /** Default Mail Reads */
-            default_mail_reads: number;
-            /** Mail Reads */
-            mail_reads: number;
         };
         /** LimitsIn */
         LimitsIn: {
             /** Daily Calls */
             daily_calls?: number | null;
-            /** Mail Reads */
-            mail_reads?: number | null;
+            /**
+             * Tasks
+             * @default []
+             */
+            tasks: components["schemas"]["TaskLimitsIn"][];
         };
         /** LimitsOut */
         LimitsOut: {
@@ -3406,10 +3406,6 @@ export interface components {
             daily_calls_used: number;
             /** Judged Per Day */
             judged_per_day: number | null;
-            /** Mail Reads */
-            mail_reads: number;
-            /** Mail Reads Used */
-            mail_reads_used: number;
         };
         /** LinkOut */
         LinkOut: {
@@ -3645,6 +3641,24 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** PerDayOut */
+        PerDayOut: {
+            /** Limit */
+            limit: number | null;
+            /** Origin */
+            origin: string;
+            /** Used */
+            used: number;
+        };
+        /** PerDaySettingOut */
+        PerDaySettingOut: {
+            /** Default */
+            default: number | null;
+            /** Limit */
+            limit: number | null;
+            /** Origin */
+            origin: string;
         };
         /**
          * PlaceOut
@@ -4450,6 +4464,15 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /** TaskLimitsIn */
+        TaskLimitsIn: {
+            /** Asked Per Day */
+            asked_per_day?: number | null;
+            /** Automatic Per Day */
+            automatic_per_day?: number | null;
+            /** Task */
+            task: string;
+        };
         /** TaskOut */
         TaskOut: {
             /** Alias */
@@ -4470,6 +4493,8 @@ export interface components {
             operations: string[];
             /** Paused */
             paused: boolean;
+            /** Per Day */
+            per_day: components["schemas"]["PerDayOut"][];
             /** Purpose */
             purpose: string;
         };
@@ -4506,6 +4531,8 @@ export interface components {
             name: string;
             /** Paused */
             paused: boolean;
+            /** Per Day */
+            per_day: components["schemas"]["PerDaySettingOut"][];
         };
         /** TaskStatus */
         TaskStatus: {

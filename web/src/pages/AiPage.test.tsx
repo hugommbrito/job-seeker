@@ -38,25 +38,56 @@ describe("AiPage", () => {
           200,
           overview({
             last_day: totals({ calls: 12, cost_usd: "0.4" }),
-            limits: { daily_calls: 100, daily_calls_used: 12, mail_reads: 40, mail_reads_used: 2, judged_per_day: 20 },
+            limits: { daily_calls: 100, daily_calls_used: 12, judged_per_day: 20 },
             tasks: [
               aiTask({
+                per_day: [
+                  { origin: "automatic", limit: 60, used: 9 },
+                  { origin: "asked", limit: null, used: 1 },
+                ],
                 last_day: totals({ answered: 10, failed: 1, cost_usd: "0.3" }),
                 last_month: totals({ cost_per_answer: "0.03", cache_hit_rate: 0.42 }),
               }),
-              aiTask({ name: "embedder", label: "Ordering postings by closeness", model: "text-embedding-3-large", effort: "", configurable: false }),
+              aiTask({
+                name: "email-classifier",
+                label: "Reading an email",
+                per_day: [{ origin: "automatic", limit: 30, used: 2 }],
+              }),
+              aiTask({
+                name: "embedder",
+                label: "Ordering postings by closeness",
+                model: "text-embedding-3-large",
+                effort: "",
+                configurable: false,
+                per_day: [],
+              }),
             ],
           }),
         ),
     });
     renderPage(<AiPage />, { route: "/operations/ai", path: "/operations/ai" });
     expect(await screen.findByText("Last 24 hours: 12 calls, US$ 0.4000")).toBeInTheDocument();
-    expect(screen.getByRole("meter", { name: "Emails read" })).toHaveAttribute("aria-valuenow", "2");
+    // The schedule's own limits add up to 90, so 10 of the 100 stay for what the person asks.
+    expect(screen.getByText("Calls kept for what you ask")).toBeInTheDocument();
+    expect(screen.getByText(/add up to 90 of the 100 calls, so at least 10 are kept/)).toBeInTheDocument();
     const judge = screen.getByRole("link", { name: "Judging a posting against your experience" }).closest("li")!;
+    expect(within(judge).getByText("On a schedule, 24 h").nextSibling).toHaveTextContent("9 of 60");
+    expect(within(judge).getByText("When you ask, 24 h").nextSibling).toHaveTextContent("1, no limit of its own");
     expect(within(judge).getByText("10 answered, 1 failed")).toBeInTheDocument();
     expect(within(judge).getByText("42%")).toBeInTheDocument();
     expect(within(judge).getByText("claude-opus-5-5 · medium effort")).toBeInTheDocument();
     expect(screen.getByText("text-embedding-3-large")).toBeInTheDocument();
+  });
+});
+
+describe("the calls kept for what a person asks", () => {
+  it("says none are kept while a scheduled task has no limit of its own", async () => {
+    serve({ "GET /api/ai": () => json(200, overview()) });
+    renderPage(<AiPage />, { route: "/operations/ai", path: "/operations/ai" });
+    expect(
+      await screen.findByText(/Judging a posting against your experience has no limit of its own on a schedule/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("None")).toBeInTheDocument();
   });
 });
 

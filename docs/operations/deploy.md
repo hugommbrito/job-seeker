@@ -1398,9 +1398,10 @@ is not in the catalog, record the recruiter as a contact on the application.
 ### 11.4 Reading each message
 
 The worker reads each fetched message with the `email-classifier` alias, which the worker's key
-already may call (7.3): one call per message, newest first. Mail has an allowance of its own,
-40 messages per person in any 24 hours, inside `LLM_DAILY_CALLS_PER_USER`, so a full look back
-never uses the day's calls the feed needs; a long backfill is read over several days. The model
+already may call (7.3): one call per message, newest first. Reading email has a daily limit of
+its own, 40 messages per person in any 24 hours unless the owner changes it (12.5), inside
+`LLM_DAILY_CALLS_PER_USER`, so a full look back never uses the day's calls the feed needs; a
+long backfill is read over several days. The model
 names one of
 seven kinds (application received, rejection, interview invitation, take-home, availability
 request, offer, other) with the employer, the role and any dates, each with the message's own
@@ -1555,7 +1556,7 @@ is; a posting found only by Adzuna is never in line
 
    | Variable | Value |
    | --- | --- |
-   | `LLM_DAILY_CALLS_PER_USER` | Model calls per person in any 24 hours (100 when unset). Reading email takes up to 40 of them; a posting takes up to two. 300 leaves room for 100 postings a day |
+   | `LLM_DAILY_CALLS_PER_USER` | Model calls per person in any 24 hours, every task together (100 when unset). Reading email takes up to 40 of them; a posting takes up to two. 300 leaves room for 100 postings a day. The owner's setting on **AI usage** overrides it (12.3), and each task can have a limit of its own inside it (12.5) |
 
    Then raise **Settings → Ranking → Postings judged a day** to the number wanted.
 3. The gateway key's budget bounds everything (20 USD per 30 days, unless it was changed in
@@ -1693,3 +1694,33 @@ own model, effort and pause.
 
 Each lookup is listed on the company's page in the admin under "lookups on the company's site".
 Deleting one lets a person ask for it again.
+
+### 12.5 Keeping calls for what a person asks
+
+Each model task has two daily limits of its own, inside the account's: one for the calls the
+schedule makes (reading and judging the feed, reading email, sector tags) and one for those a
+person asks for (an application's analysis, a CV, a letter, a posting added by hand, an office
+lookup, a CV import, a trial). Giving the scheduled tasks limits that add up to less than the
+account's keeps the difference for the evening, when applications are prepared
+([ADR 0058](../adr/0058-each-model-task-has-daily-limits-of-its-own-for-the-schedule-and-for-what-a-person-asks.md)).
+No variable: only reading email has a default (40, as before); every other limit is empty until
+the owner sets it.
+
+1. The commit carries a migration: a column with a default on the model calls, an update that
+   marks the calls a person asked for from the kind of entity they were for (run once per
+   person, as row-level security requires), and the owner's email allowance, if it was changed,
+   moved onto the email reader. Take a manual backup before deploying it, as for any migration.
+2. **Verify** the existing calls were sorted: on **AI usage**, each task shows "On a schedule,
+   24 h" and, for those a person can ask for, "When you ask, 24 h". After a day of use,
+   **Writing CV lines and cover letters** counts only under "When you ask", and **Reading an
+   email** only under "On a schedule", with the email limit the owner had (40 unless changed).
+3. **Verify** the limits are set and kept: on **AI usage → Change the daily limits**, give
+   **Reading a posting**, **Judging a posting** and **Suggesting sector tags** a limit on a
+   schedule, so that with the email limit they add up to less than the account's limit. The
+   line under the table says how many calls are kept for what you ask, and the tile "Calls kept
+   for what you ask" says the same once saved. Each change is listed under the task's changes.
+4. **Verify** a scheduled task stops at its own limit and the evening's work still runs: once
+   **Judging a posting** reaches its limit on a schedule, its next calls are listed as "Daily
+   limit reached" with the reason `over_task_limit`, and the postings wait in line for the next
+   day. Preparing an application, a tailored CV and a cover letter that evening still reach the
+   model.

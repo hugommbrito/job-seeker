@@ -19,7 +19,7 @@ from apps.cv.models import AnalysisStatus, BuildStatus, CoverLetter, CvBuild, Po
 from apps.cv.pdf import RenderError
 from apps.cv.rewriting import Rewrite
 from apps.experience.models import ExperienceBullet
-from apps.llm.models import CallOutcome
+from apps.llm.models import CallOutcome, Origin
 from apps.llm.service import TaskResult, run_task
 from apps.ranking.evidence import evidence_for
 from apps.tenancy.context import tenant_context
@@ -176,7 +176,11 @@ def propose_rewrites(user_id: int, build_id: int) -> None:
 
     # The call happens outside any tenant context, which is an open transaction.
     result: TaskResult[Rewrite] = run_task(
-        user_id=user_id, task=rewriting.REWRITE, entity=("cv_build", build_id), content=content
+        user_id=user_id,
+        task=rewriting.REWRITE,
+        entity=("cv_build", build_id),
+        content=content,
+        origin=Origin.ASKED,
     )
 
     with tenant_context(user_id):
@@ -266,7 +270,11 @@ def draft_letter(user_id: int, letter_id: int) -> None:
         skills = bank_skills()
 
     result: TaskResult[Letter] = run_task(
-        user_id=user_id, task=letters.LETTER, entity=("cover_letter", letter_id), content=content
+        user_id=user_id,
+        task=letters.LETTER,
+        entity=("cover_letter", letter_id),
+        content=content,
+        origin=Origin.ASKED,
     )
 
     with tenant_context(user_id):

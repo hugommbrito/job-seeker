@@ -284,13 +284,20 @@ CELERY_BEAT_SCHEDULE = {
 # is read when a call is made, from LLM_GATEWAY_KEY or the file LLM_GATEWAY_KEY_FILE names.
 LLM_GATEWAY_URL = env("LLM_GATEWAY_URL", "")
 # The model each task asks the gateway for (an alias in infra/litellm/config.yaml), its effort
-# and its output limit. Thinking is adaptive everywhere and counts toward max_tokens.
+# and its output limit. Thinking is adaptive everywhere and counts toward max_tokens. A task may
+# also have a default daily limit of its own, for the calls the schedule makes
+# (`automatic_per_day`) and for those a person asks for (`asked_per_day`); without one, only
+# LLM_DAILY_CALLS_PER_USER holds it. The owner sets them in the app (ADR 0058).
 LLM_TASKS: dict[str, dict[str, Any]] = {
     "extractor": {"model": env("LLM_MODEL_EXTRACTOR", "extractor"), "effort": "low"},
     "fit-judge": {"model": env("LLM_MODEL_FIT_JUDGE", "fit-judge"), "effort": "medium"},
+    # Reads at most 40 emails per person in any 24 hours, inside LLM_DAILY_CALLS_PER_USER: the
+    # rest of the day's calls stay for the feed and the other tasks. A full look back takes a
+    # few days.
     "email-classifier": {
         "model": env("LLM_MODEL_EMAIL_CLASSIFIER", "email-classifier"),
         "effort": "low",
+        "automatic_per_day": 40,
     },
     "writer": {"model": env("LLM_MODEL_WRITER", "writer"), "effort": "high"},
     # Reading a CV into the experience bank. The same alias as the extractor, so the worker's
@@ -334,8 +341,9 @@ LLM_GATEWAY_ALIASES: dict[str, str] = {
 }
 LLM_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LLM_TIMEOUT_SECONDS = float(env("LLM_TIMEOUT_SECONDS", "120"))
-# Calls that reached the model, per user, in any 24 hours. A backstop under the gateway's own
-# budget; Phase 2 adds its daily cap of judged postings on top.
+# Calls that reached the model, per user, in any 24 hours, every task together. A backstop under
+# the gateway's own budget; each task's own limits and the daily cap of judged postings sit
+# inside it. Embedding batches have their own allowance of texts and are not counted here.
 LLM_DAILY_CALLS_PER_USER = int(env("LLM_DAILY_CALLS_PER_USER", "100"))
 # Server-side refusal fallbacks. Off until the gateway spike shows LiteLLM forwards them.
 LLM_REFUSAL_FALLBACKS = env_bool("LLM_REFUSAL_FALLBACKS")
@@ -449,10 +457,6 @@ DEMO_LOGINS_PER_ADDRESS = 10
 # (MAIL_SEAL_PRIVATE_KEY_FILE, read when a password is opened). Empty: no mailbox can be
 # connected, and nothing else changes.
 MAIL_SEAL_PUBLIC_KEY = env("MAIL_SEAL_PUBLIC_KEY", "").strip()
-# Emails the model reads per person in any 24 hours, inside LLM_DAILY_CALLS_PER_USER: the rest
-# of the day's calls stay for the feed and the other tasks. A full look back takes a few days.
-MAIL_READS_PER_DAY = 40
-
 # --- Documents
 # Where uploaded documents' bytes are kept (apps.documents.store), and the largest accepted.
 DOCUMENT_STORE = "apps.documents.store.DatabaseStore"

@@ -11,7 +11,7 @@ from apps.accounts.models import User
 from apps.experience.importing import BANK_IMPORT, BankProposal, model_input, review
 from apps.experience.models import ExperienceImport, ImportStatus
 from apps.experience.reading import Unreadable, document_text
-from apps.llm.models import CallOutcome
+from apps.llm.models import CallOutcome, Origin
 from apps.llm.service import TaskResult, run_task
 from apps.operations.runs import recorded
 from apps.tenancy.context import tenant_context
@@ -62,6 +62,7 @@ def read_import(user_id: int, import_id: int) -> None:
         user_id=user_id,
         task=BANK_IMPORT,
         entity=("experience_import", import_id),
+        origin=Origin.ASKED,
         content=model_input(text, kind),
     )
 

@@ -1,6 +1,6 @@
 """What each model task is asked of, and the daily limits, as they stand now.
 
-The defaults come from the environment (LLM_TASKS, LLM_DAILY_CALLS_PER_USER, MAIL_READS_PER_DAY).
+The defaults come from the environment (LLM_TASKS, LLM_DAILY_CALLS_PER_USER).
 The owner can change them in the app; each change is a row (`AiSetting`), validated by its
 Pydantic shape when read, so a row that does not fit is ignored with a log line and the default
 holds. Read at the moment of each call: a change takes effect at the next call, with no deploy.
@@ -16,11 +16,14 @@ import pydantic
 from django.conf import settings
 from django.db import transaction
 
-from apps.llm.models import AiSetting, AiSettingChange
+from apps.llm.models import AiSetting, AiSettingChange, Origin
 
 logger = logging.getLogger(__name__)
 
 EMBEDDER = "embedder"
+
+# A task's own daily limit, for one origin: none means only the account's limit holds it.
+PerDay = Annotated[int, pydantic.Field(ge=0, le=10_000)] | None
 
 
 class TaskSetting(pydantic.BaseModel):
@@ -31,6 +34,10 @@ class TaskSetting(pydantic.BaseModel):
     alias: str | None = None
     effort: str | None = None
     paused: bool = False
+    # Calls that reach the model in any 24 hours for this task, apart for the schedule's work
+    # and for what a person asks for (ADR 0058).
+    automatic_per_day: PerDay = None
+    asked_per_day: PerDay = None
 
     @pydantic.field_validator("alias")
     @classmethod
@@ -51,7 +58,6 @@ class LimitSetting(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(extra="forbid")
 
     daily_calls: Annotated[int, pydantic.Field(ge=1, le=10_000)] | None = None
-    mail_reads: Annotated[int, pydantic.Field(ge=0, le=1_000)] | None = None
 
 
 @dataclass(frozen=True)
@@ -119,10 +125,21 @@ def daily_calls_per_user() -> int:
     return _stored("limits", LimitSetting).daily_calls or settings.LLM_DAILY_CALLS_PER_USER
 
 
-def mail_reads_per_day() -> int:
-    """Emails the model reads per person in any 24 hours, inside the calls above."""
-    chosen = _stored("limits", LimitSetting).mail_reads
-    return settings.MAIL_READS_PER_DAY if chosen is None else chosen
+def default_per_day(task: str, origin: Origin) -> int | None:
+    """A task's own daily limit for one origin, from the environment; none when it has none."""
+    if task == EMBEDDER:
+        return None
+    value: int | None = settings.LLM_TASKS[task].get(f"{Origin(origin).value}_per_day")
+    return value
+
+
+def per_day(task: str, origin: Origin) -> int | None:
+    """A task's own daily limit for one origin now, inside the account's: the owner's, or the
+    default. None when the task has no limit of its own for it."""
+    if task == EMBEDDER:
+        return None
+    chosen: int | None = getattr(task_setting(task), f"{Origin(origin).value}_per_day")
+    return default_per_day(task, origin) if chosen is None else chosen
 
 
 def change(key: str, shape: type[pydantic.BaseModel], fields: dict[str, Any]) -> list[str]:

@@ -33,6 +33,10 @@ export function aiTask(overrides: Record<string, unknown> = {}) {
     model: "claude-opus-5-5",
     effort: "medium",
     paused: false,
+    per_day: [
+      { origin: "automatic", limit: null, used: 0 },
+      { origin: "asked", limit: null, used: 0 },
+    ],
     last_day: totals(),
     last_month: totals(),
     ...overrides,
@@ -43,7 +47,7 @@ export function overview(overrides: Record<string, unknown> = {}) {
   return {
     now: "2026-12-02T15:00:00Z",
     last_day: totals(),
-    limits: { daily_calls: 100, daily_calls_used: 0, mail_reads: 40, mail_reads_used: 0, judged_per_day: 20 },
+    limits: { daily_calls: 100, daily_calls_used: 0, judged_per_day: 20 },
     tasks: [aiTask()],
     budget: null,
     can_configure: false,

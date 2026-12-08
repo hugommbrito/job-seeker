@@ -3,8 +3,8 @@
 The order is what makes it safe and cheap:
 
 1. In the user's tenant context: return the stored answer if this exact input was answered
-   before (a retried task never pays twice), or stop if the account may not call the model or
-   has reached its daily limit.
+   before (a retried task never pays twice), or stop if the account may not call the model, has
+   reached its daily limit, or the task has reached its own for the call's origin.
 2. Outside any tenant context: the network call, because a tenant context is an open
    transaction.
 3. In the tenant context again: store the outcome and the validated answer, before the caller
@@ -25,14 +25,15 @@ from typing import cast
 
 import pydantic
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.accounts.models import Role, User
 from apps.llm import budget
 from apps.llm import gateway as gateway_module
-from apps.llm.config import Spec, daily_calls_per_user, spec_for
+from apps.llm.config import EMBEDDER, Spec, daily_calls_per_user, per_day, spec_for
 from apps.llm.gateway import Gateway, GatewayRequest, GatewayResult, WebSearch
-from apps.llm.models import BILLED, CallOutcome, LlmCall
+from apps.llm.models import BILLED, CallOutcome, LlmCall, Origin
 from apps.llm.pricing import estimate
 from apps.tenancy.context import tenant_context
 
@@ -72,16 +73,39 @@ def input_hash(task: ModelTask, content: str) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def _refusal(user_id: int) -> CallOutcome | None:
-    """Why this user may not call the model now, or None. Runs in the user's tenant context."""
+# The reason recorded when a task's own limit, not the account's, held a call back.
+TASK_LIMIT = "over_task_limit"
+
+
+def counted_today() -> QuerySet[LlmCall]:
+    """In a tenant context: the calls of the last 24 hours that the daily limits count. An
+    embedding batch is not one: it has its own allowance of texts and is never held back here."""
+    since = timezone.now() - timedelta(days=1)
+    return LlmCall.objects.filter(created_at__gte=since, outcome__in=BILLED).exclude(task=EMBEDDER)
+
+
+def calls_left(task: str, origin: Origin) -> int | None:
+    """In a tenant context: how many more calls the task's own limit allows for this origin in
+    the last 24 hours; None when it has no limit of its own. The account's limit is apart."""
+    limit = per_day(task, origin)
+    if limit is None:
+        return None
+    return max(0, limit - counted_today().filter(task=task, origin=origin).count())
+
+
+def _refusal(user_id: int, task: str, origin: Origin) -> tuple[CallOutcome, str] | None:
+    """Why this user may not call the model now, with the reason to record, or None. Runs in
+    the user's tenant context."""
     role = User.objects.filter(pk=user_id).values_list("role", flat=True).first()
     if role is None or role == Role.DEMO:
         # The guest's data is synthetic and its budget is nobody's.
-        return CallOutcome.DENIED
-    since = timezone.now() - timedelta(days=1)
-    recent = LlmCall.objects.filter(created_at__gte=since, outcome__in=BILLED).count()
-    if recent >= daily_calls_per_user():
-        return CallOutcome.OVER_BUDGET
+        return CallOutcome.DENIED, CallOutcome.DENIED.value
+    if counted_today().count() >= daily_calls_per_user():
+        return CallOutcome.OVER_BUDGET, CallOutcome.OVER_BUDGET.value
+    if calls_left(task, origin) == 0:
+        # The same outcome as the account's limit, so every caller already leaves the work
+        # waiting for the next day; the reason says which limit it was.
+        return CallOutcome.OVER_BUDGET, TASK_LIMIT
     return None
 
 
@@ -91,10 +115,12 @@ def _store(
     digest: str,
     result: GatewayResult,
     spec: Spec,
+    origin: Origin,
 ) -> LlmCall:
     usage = result.usage
     call = LlmCall(
         task=task.name,
+        origin=origin,
         entity_type=entity[0],
         entity_id=entity[1],
         prompt_version=task.prompt_version,
@@ -187,6 +213,7 @@ def run_task[OutputT: pydantic.BaseModel](
     task: ModelTask,
     entity: tuple[str, int],
     content: str,
+    origin: Origin,
     gateway: Gateway | None = None,
     alias: str | None = None,
     effort: str | None = None,
@@ -194,6 +221,9 @@ def run_task[OutputT: pydantic.BaseModel](
 ) -> TaskResult[OutputT]:
     """Run ``task`` over ``content`` for ``user_id``. Call it outside any tenant context.
 
+    ``origin`` says who started the work the call is for: the schedule, or a person (and a retry
+    of what a person asked for is still theirs). The task's own daily limit for that origin
+    holds the call back, inside the account's (ADR 0058).
     ``gateway`` replaces the configured one (``apps.mail.replay``); everything else, the daily
     limit and the record of the call included, is the same. ``alias`` asks another of the
     gateway's aliases than the task's, for the owner trying one call on a candidate model; it is
@@ -229,15 +259,20 @@ def run_task[OutputT: pydantic.BaseModel](
             return TaskResult(
                 CallOutcome.OK, output_type.model_validate(stored.response), stored.pk, reused=True
             )
-        refusal = CallOutcome.PAUSED if spec.paused else _refusal(user_id)
+        refusal = (
+            (CallOutcome.PAUSED, CallOutcome.PAUSED.value)
+            if spec.paused
+            else _refusal(user_id, task.name, origin)
+        )
         if refusal is not None:
-            call = _store(task, entity, digest, GatewayResult(refusal, error=refusal.value), spec)
-            return TaskResult(refusal, None, call.pk)
+            outcome, reason = refusal
+            call = _store(task, entity, digest, GatewayResult(outcome, error=reason), spec, origin)
+            return TaskResult(outcome, None, call.pk)
 
     result = ask(task, content, gateway=gateway, spec=spec, web_search=web_search)
 
     with tenant_context(user_id):
-        call = _store(task, entity, digest, result, spec)
+        call = _store(task, entity, digest, result, spec, origin)
     # The task, the outcome and the reason only: never the content or the answer.
     logger.info("llm call %s: %s %s %s", call.pk, task.name, call.outcome, call.error)
     if call.outcome == CallOutcome.ERROR:

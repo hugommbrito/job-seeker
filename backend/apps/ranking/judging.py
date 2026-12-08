@@ -25,7 +25,7 @@ from django.utils import timezone
 from apps.experience.models import ExperienceBullet
 from apps.geo.index import StopIndex, stop_index
 from apps.geo.offices import office_from_address
-from apps.llm.models import CallOutcome
+from apps.llm.models import CallOutcome, Origin
 from apps.llm.service import ModelTask, TaskResult, run_task
 from apps.notifications.service import notify
 from apps.postings.models import JobPosting, SalaryOrigin
@@ -332,6 +332,7 @@ def ensure_extraction(user_id: int, posting: JobPosting) -> Judged:
         user_id=user_id,
         task=extracting.POSTING_EXTRACTION,
         entity=("job_posting", posting.pk),
+        origin=Origin.AUTOMATIC,
         content=extracting.model_input(posting),
     )
     if result.outcome != CallOutcome.OK or result.output is None:
@@ -528,6 +529,7 @@ def judge(user_id: int, http: PoliteClient, default_currency: str = "CAD") -> di
             user_id=user_id,
             task=task,
             entity=("posting_score", score.pk),
+            origin=Origin.AUTOMATIC,
             content=judge_input(posting, read.data),
         )
         if result.outcome != CallOutcome.OK or result.output is None:

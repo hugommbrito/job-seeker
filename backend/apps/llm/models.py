@@ -31,6 +31,17 @@ class CallOutcome(models.TextChoices):
     PAUSED = "paused", "Paused by the owner"
 
 
+class Origin(models.TextChoices):
+    """Who started the work a call is for. A task's daily limit is set apart for each, so that
+    what runs on a schedule cannot use the calls kept for what a person asks for (ADR 0058)."""
+
+    # The schedule: the feed's readings and verdicts, email, sector tags, embeddings.
+    AUTOMATIC = "automatic", "On a schedule"
+    # A person's action, even when the worker or a sweep retries it later: an application's
+    # analysis, a CV, a letter, a posting they add, an office lookup, a CV import, a trial.
+    ASKED = "asked", "When you ask"
+
+
 # Outcomes that reached the model and were billed, which is what the daily limit counts.
 BILLED = (
     CallOutcome.OK,
@@ -55,6 +66,10 @@ class LlmCall(TenantModel):
     # The effort the call asked for. Empty on calls made before it was recorded, which count as
     # their task's default effort, as an empty alias counts as its default alias.
     effort = models.CharField(max_length=8, blank=True, default="", db_default="")
+    # Calls made before it was recorded were given one from the kind of entity they were for.
+    origin = models.CharField(
+        max_length=16, choices=Origin.choices, default=Origin.AUTOMATIC, db_default="automatic"
+    )
     outcome = models.CharField(max_length=16, choices=CallOutcome.choices)
     response = models.JSONField(null=True, blank=True)
     # A machine-readable reason for a failure (an HTTP status, a refusal category), never text
@@ -72,6 +87,9 @@ class LlmCall(TenantModel):
         constraints: ClassVar = [
             models.CheckConstraint(
                 condition=models.Q(outcome__in=CallOutcome.values), name="llm_call_outcome_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(origin__in=Origin.values), name="llm_call_origin_valid"
             ),
             # One stored answer per input, model and effort: what makes a retried task free,
             # while a trial of the same model at another effort is asked again.

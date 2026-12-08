@@ -18,6 +18,7 @@ from django.core.management.base import CommandError
 from django.utils import timezone
 
 from apps.accounts.models import Role
+from apps.llm import config
 from apps.llm import gateway as gateway_module
 from apps.llm.config import spec_for
 from apps.llm.gateway import (
@@ -33,7 +34,7 @@ from apps.llm.gateway import (
     gateway_key,
     get_gateway,
 )
-from apps.llm.models import CallOutcome, LlmCall
+from apps.llm.models import CallOutcome, LlmCall, Origin
 from apps.llm.pricing import estimate
 from apps.llm.service import ModelTask, run_task
 from apps.llm.spike import run_spike
@@ -433,8 +434,8 @@ def ok(city="Toronto") -> GatewayResult:
     )
 
 
-def _run(user, content="The office is in Toronto.", entity=("capture", 1)):
-    return run_task(user_id=user.pk, task=TASK, entity=entity, content=content)
+def _run(user, content="The office is in Toronto.", entity=("capture", 1), origin=Origin.ASKED):
+    return run_task(user_id=user.pk, task=TASK, entity=entity, content=content, origin=origin)
 
 
 @pytest.mark.django_db
@@ -556,6 +557,54 @@ def test_the_daily_limit(make_user, fake, settings):
     with tenant_context(user.pk):
         LlmCall.objects.update(created_at=timezone.now() - timedelta(days=2))
     assert _run(user, content="three").outcome == CallOutcome.OK
+
+
+@pytest.mark.django_db
+def test_a_tasks_own_limit_holds_its_calls_from_one_origin_and_not_the_other(make_user, fake):
+    config.change("task:extractor", config.TaskSetting, {"automatic_per_day": 1})
+    user = make_user()
+    fake.answer = lambda _request: ok()
+    assert _run(user, content="one", origin=Origin.AUTOMATIC).outcome == CallOutcome.OK
+    held = _run(user, content="two", origin=Origin.AUTOMATIC)
+    assert held.outcome == CallOutcome.OVER_BUDGET
+    # What a person asks for is not held back by what the schedule used.
+    assert _run(user, content="two", origin=Origin.ASKED).outcome == CallOutcome.OK
+    assert len(fake.requests) == 2
+    with tenant_context(user.pk):
+        refused = LlmCall.objects.get(pk=held.call_id)
+        assert (refused.origin, refused.error) == (Origin.AUTOMATIC, "over_task_limit")
+        assert LlmCall.objects.filter(origin=Origin.ASKED).count() == 1
+
+
+@pytest.mark.django_db
+def test_the_accounts_limit_still_holds_what_a_person_asks_for(make_user, fake, settings):
+    settings.LLM_DAILY_CALLS_PER_USER = 2
+    config.change("task:extractor", config.TaskSetting, {"asked_per_day": 10})
+    user = make_user()
+    fake.answer = lambda _request: ok()
+    _run(user, content="one", origin=Origin.AUTOMATIC)
+    _run(user, content="two", origin=Origin.AUTOMATIC)
+    result = _run(user, content="three", origin=Origin.ASKED)
+    assert result.outcome == CallOutcome.OVER_BUDGET
+    with tenant_context(user.pk):
+        assert LlmCall.objects.get(pk=result.call_id).error == "over_budget"
+
+
+@pytest.mark.django_db
+def test_an_embedding_batch_is_not_counted_in_the_daily_limit(make_user, fake, settings):
+    settings.LLM_DAILY_CALLS_PER_USER = 1
+    user = make_user()
+    with tenant_context(user.pk):
+        LlmCall.objects.create(
+            task="embedder",
+            entity_type="embedding_batch",
+            entity_id=64,
+            prompt_version="embedder:1536",
+            input_hash="batch",
+            outcome=CallOutcome.OK,
+        )
+    fake.answer = lambda _request: ok()
+    assert _run(user).outcome == CallOutcome.OK
 
 
 @pytest.mark.django_db

@@ -47,7 +47,7 @@ added and the old one gets a line pointing to it.
 | [0037](0037-a-company-shown-again-has-its-postings-back-at-once.md) | A company shown again has its postings back at once, with the scores they had | Accepted; changes part of 0023 |
 | [0038](0038-mailbox-passwords-are-sealed-for-the-mail-reader-alone.md) | Mailbox passwords are sealed for the mail reader alone | Accepted; adds to 0013 |
 | [0039](0039-what-mail-is-read.md) | What mail is read: the sender list and the fetch | Accepted |
-| [0040](0040-a-message-is-read-into-one-kind-with-its-own-words.md) | A message is read into one kind, with its own words | Accepted |
+| [0040](0040-a-message-is-read-into-one-kind-with-its-own-words.md) | A message is read into one kind, with its own words | Accepted; email allowance replaced by 0058 |
 | [0041](0041-a-message-is-linked-and-proposed-never-applied.md) | A message is linked and proposed, never applied | Accepted |
 | [0042](0042-other-senders-are-suggested-by-rules-and-read-once-approved.md) | Other senders are suggested by rules, and read once approved | Accepted |
 | [0043](0043-the-acceptance-replays-a-set-in-a-clean-account.md) | The acceptance replays a set in a clean account | Accepted |
@@ -65,6 +65,7 @@ added and the old one gets a line pointing to it.
 | [0055](0055-an-office-is-searched-for-by-name-and-offered-not-placed.md) | An office is searched for on the map by the company's name, and what is found is offered, not placed | Accepted; adds to 0020 and 0036 |
 | [0056](0056-an-office-looked-up-on-the-web-is-offered-like-one-found-on-the-map.md) | An office looked up on the web is offered like one found on the map | Proposed; taken up with changes by 0057 |
 | [0057](0057-an-office-is-looked-up-on-the-companys-site-in-one-call-checked-against-what-it-cites.md) | An office is looked up on the company's site in one call, checked against what it cites | Accepted; adds to 0008 |
+| [0058](0058-each-model-task-has-daily-limits-of-its-own-for-the-schedule-and-for-what-a-person-asks.md) | Each model task has daily limits of its own, apart for the schedule and for what a person asks | Accepted; adds to 0008 and 0050; replaces 0040's email allowance |
 
 ## Format
 

@@ -21,7 +21,7 @@ import pydantic
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.llm.models import CallOutcome
+from apps.llm.models import CallOutcome, Origin
 from apps.llm.service import ModelTask, TaskResult, run_task
 from apps.postings.models import JobPosting
 from apps.profiles.models import MAX_TAGS, TAG_PATTERN, Profile, Watch
@@ -205,6 +205,7 @@ def suggest_for(user_id: int, now: datetime | None = None) -> dict[str, int]:
             user_id=user_id,
             task=task,
             entity=("watch", entries[0].watch_id),
+            origin=Origin.AUTOMATIC,
             content=model_input(entries),
         )
         counts["calls"] += 1

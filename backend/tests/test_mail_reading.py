@@ -8,6 +8,7 @@ import pytest
 from django.utils import timezone
 
 from apps.companies.models import Company
+from apps.llm import config
 from apps.llm.gateway import GatewayResult
 from apps.llm.models import CallOutcome, LlmCall
 from apps.mail import fetching, reading
@@ -191,7 +192,7 @@ def test_the_days_allowance_leaves_the_rest_waiting(mailbox, imap, mail_model, s
 def test_mail_has_its_own_allowance_and_leaves_the_rest_of_the_day_to_the_feed(
     mailbox, imap, mail_model, settings
 ):
-    settings.MAIL_READS_PER_DAY = 2
+    config.change("task:email-classifier", config.TaskSetting, {"automatic_per_day": 2})
     user, _ = mailbox
     fetch(mailbox, imap, *SYNTHETIC[:4])
     counts = reading.read_waiting(user.pk)

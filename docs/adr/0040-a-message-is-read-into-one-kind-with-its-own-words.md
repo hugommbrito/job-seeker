@@ -1,6 +1,8 @@
 # 0040. A message is read into one kind, with its own words
 
-2026-12-01. Accepted. Refines the implementation plan, Phase 4, third item.
+2026-12-01. Accepted. Refines the implementation plan, Phase 4, third item. The email
+allowance (`MAIL_READS_PER_DAY`) is replaced by the email reader's own daily limit, at the same
+default, in [ADR 0058](0058-each-model-task-has-daily-limits-of-its-own-for-the-schedule-and-for-what-a-person-asks.md).
 
 ## Context
 

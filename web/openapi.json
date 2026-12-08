@@ -4482,21 +4482,11 @@
           "default_daily_calls": {
             "title": "Default Daily Calls",
             "type": "integer"
-          },
-          "default_mail_reads": {
-            "title": "Default Mail Reads",
-            "type": "integer"
-          },
-          "mail_reads": {
-            "title": "Mail Reads",
-            "type": "integer"
           }
         },
         "required": [
           "daily_calls",
-          "mail_reads",
-          "default_daily_calls",
-          "default_mail_reads"
+          "default_daily_calls"
         ],
         "title": "LimitSettingsOut",
         "type": "object"
@@ -4514,16 +4504,13 @@
             ],
             "title": "Daily Calls"
           },
-          "mail_reads": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mail Reads"
+          "tasks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TaskLimitsIn"
+            },
+            "title": "Tasks",
+            "type": "array"
           }
         },
         "title": "LimitsIn",
@@ -4549,21 +4536,11 @@
               }
             ],
             "title": "Judged Per Day"
-          },
-          "mail_reads": {
-            "title": "Mail Reads",
-            "type": "integer"
-          },
-          "mail_reads_used": {
-            "title": "Mail Reads Used",
-            "type": "integer"
           }
         },
         "required": [
           "daily_calls",
           "daily_calls_used",
-          "mail_reads",
-          "mail_reads_used",
           "judged_per_day"
         ],
         "title": "LimitsOut",
@@ -5221,6 +5198,73 @@
           "title"
         ],
         "title": "PageOut",
+        "type": "object"
+      },
+      "PerDayOut": {
+        "properties": {
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "origin",
+          "limit",
+          "used"
+        ],
+        "title": "PerDayOut",
+        "type": "object"
+      },
+      "PerDaySettingOut": {
+        "properties": {
+          "default": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "origin",
+          "limit",
+          "default"
+        ],
+        "title": "PerDaySettingOut",
         "type": "object"
       },
       "PlaceOut": {
@@ -7510,6 +7554,41 @@
         "title": "SwitchIn",
         "type": "object"
       },
+      "TaskLimitsIn": {
+        "properties": {
+          "asked_per_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked Per Day"
+          },
+          "automatic_per_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Automatic Per Day"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "title": "TaskLimitsIn",
+        "type": "object"
+      },
       "TaskOut": {
         "properties": {
           "alias": {
@@ -7553,6 +7632,13 @@
             "title": "Paused",
             "type": "boolean"
           },
+          "per_day": {
+            "items": {
+              "$ref": "#/components/schemas/PerDayOut"
+            },
+            "title": "Per Day",
+            "type": "array"
+          },
           "purpose": {
             "title": "Purpose",
             "type": "string"
@@ -7568,6 +7654,7 @@
           "model",
           "effort",
           "paused",
+          "per_day",
           "last_day",
           "last_month"
         ],
@@ -7660,6 +7747,13 @@
           "paused": {
             "title": "Paused",
             "type": "boolean"
+          },
+          "per_day": {
+            "items": {
+              "$ref": "#/components/schemas/PerDaySettingOut"
+            },
+            "title": "Per Day",
+            "type": "array"
           }
         },
         "required": [
@@ -7671,7 +7765,8 @@
           "default_alias",
           "default_effort",
           "max_tokens",
-          "evaluations"
+          "evaluations",
+          "per_day"
         ],
         "title": "TaskSettingOut",
         "type": "object"
@@ -8760,7 +8855,7 @@
     },
     "/api/ai/settings/limits": {
       "put": {
-        "description": "Set the daily limits for everyone; an empty value goes back to the default.",
+        "description": "Set the daily limits for everyone, the account's and each task's own, all or none; an\nempty value goes back to the default.",
         "operationId": "apps_llm_settings_api_change_limits",
         "parameters": [],
         "requestBody": {

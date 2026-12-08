@@ -15,6 +15,9 @@ export type TaskSetting = components["schemas"]["TaskSettingOut"];
 export type Change = components["schemas"]["ChangeOut"];
 export type Budget = components["schemas"]["BudgetOut"];
 export type Rejudge = components["schemas"]["RejudgeOut"];
+/** The account's daily limit, and the tasks' own limits that changed: a limit left out keeps
+ * its value, and null goes back to the default. */
+export type LimitsChange = components["schemas"]["LimitsIn"];
 
 export const AI_KEY = ["ai"] as const;
 
@@ -129,7 +132,7 @@ export function useChangeTask() {
 export function useChangeLimits() {
   const refresh = useRefreshAi();
   return useMutation({
-    mutationFn: async (limits: { daily_calls: number | null; mail_reads: number | null }) => {
+    mutationFn: async (limits: LimitsChange) => {
       const { data, error, response } = await api.PUT("/api/ai/settings/limits", { body: limits });
       if (!data) fail(response, error, "Could not save the limits.");
       return data;

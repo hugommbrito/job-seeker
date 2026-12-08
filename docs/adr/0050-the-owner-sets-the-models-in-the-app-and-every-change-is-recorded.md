@@ -4,6 +4,8 @@
 ("the baseline stays unless…") from a gate into advice, and adds to
 [ADR 0044](0044-candidate-models-for-judging.md) and
 [ADR 0048](0048-a-persons-model-calls-are-theirs-to-see-task-by-task.md).
+Each task's own daily limits are added to these settings by
+[ADR 0058](0058-each-model-task-has-daily-limits-of-its-own-for-the-schedule-and-for-what-a-person-asks.md).
 
 ## Context
 

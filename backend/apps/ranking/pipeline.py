@@ -33,7 +33,7 @@ from pgvector.django import CosineDistance
 from apps.geo.distance import Point
 from apps.geo.offices import office_in, point_of
 from apps.llm.embeddings import Embedded, Embedder, EmbeddingFailed
-from apps.llm.models import CallOutcome, LlmCall
+from apps.llm.models import CallOutcome, LlmCall, Origin
 from apps.llm.pricing import estimate_embedding
 from apps.postings.models import JobPosting, SalaryOrigin
 from apps.profiles.models import Focus, Profile, SavedSearch, SearchMatch, Track, Watch
@@ -244,6 +244,7 @@ def _record(user_id: int, texts: int, result: Embedded | None, error: str = "") 
     with tenant_context(user_id):
         LlmCall.objects.create(
             task=EMBEDDER_TASK,
+            origin=Origin.AUTOMATIC,
             entity_type="embedding_batch",
             # How many texts were sent: what the day's allowance counts.
             entity_id=texts,

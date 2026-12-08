@@ -13,7 +13,7 @@ from apps.geo import web_lookup
 from apps.geo.geocoding import get_geocoder
 from apps.geo.offices import locate_offices, names_city, search_offices
 from apps.llm.gateway import SearchAnswer
-from apps.llm.models import CallOutcome
+from apps.llm.models import CallOutcome, Origin
 from apps.llm.service import TaskResult, run_task
 from apps.operations.runs import recorded
 from apps.ranking.questions import office_questions
@@ -75,6 +75,7 @@ def look_up_office(user_id: int, lookup_id: int) -> None:
         user_id=user_id,
         task=web_lookup.OFFICE_FINDER,
         entity=("office_lookup", lookup.pk),
+        origin=Origin.ASKED,
         content=web_lookup.model_input(lookup.company.name, lookup.domain, lookup.city),
         web_search=web_lookup.web_search_for(lookup.domain),
     )

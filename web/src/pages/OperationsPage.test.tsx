@@ -92,7 +92,7 @@ describe("OperationsPage", () => {
           200,
           overview({
             last_day: totals({ calls: 42, cost_usd: "1.2345" }),
-            limits: { daily_calls: 100, daily_calls_used: 85, mail_reads: 40, mail_reads_used: 3, judged_per_day: 20 },
+            limits: { daily_calls: 100, daily_calls_used: 85, judged_per_day: 20 },
             tasks: [aiTask({ last_day: totals({ failed: 2 }) })],
           }),
         ),
