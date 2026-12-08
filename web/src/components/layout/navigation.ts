@@ -22,7 +22,12 @@ export interface NavItem {
   end?: boolean;
   /** Shown only to these roles; everyone when absent. */
   roles?: readonly User["role"][];
+  /** A count shown beside the label: things on that page waiting for the person. */
+  counter?: NavCounter;
 }
+
+/** The counts a navigation item can show; the shell knows how to fetch each. */
+export type NavCounter = "inbox";
 
 export interface NavGroup {
   label: string;
@@ -47,7 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/board", label: "Board", icon: SquareKanbanIcon },
       { to: "/applications", label: "Applications", icon: BriefcaseBusinessIcon },
-      { to: "/inbox", label: "Inbox", icon: InboxIcon },
+      { to: "/inbox", label: "Inbox", icon: InboxIcon, counter: "inbox" },
     ],
   },
   {

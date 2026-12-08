@@ -1,12 +1,13 @@
 import { BellIcon, LogOutIcon, MenuIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type ComponentType, type RefObject, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from "react-router";
 
+import { useInboxCounts } from "@/api/mail";
 import { useNotifications } from "@/api/notifications";
 import { useLogout } from "@/auth/session";
 import { useUser } from "@/auth/user";
 import { Tag } from "@/components/common/Tag";
-import { navigationFor } from "@/components/layout/navigation";
+import { type NavCounter, navigationFor } from "@/components/layout/navigation";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { type Theme, useTheme } from "@/lib/theme";
@@ -71,6 +72,32 @@ function Bell({ onNavigate }: { onNavigate?: () => void }) {
       )}
     </NavLink>
   );
+}
+
+/** Emails whose proposal waits for the person's approval or dismissal. */
+function InboxCounter() {
+  const pending = useInboxCounts().data?.pending ?? 0;
+  if (pending === 0) return null;
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="ml-auto min-w-5 rounded-full bg-primary/10 px-1.5 text-center text-xs leading-5 font-semibold text-primary tabular-nums dark:bg-primary/15"
+      >
+        {pending > 99 ? "99+" : pending}
+      </span>
+      <span className="sr-only">, {pending} to review</span>
+    </>
+  );
+}
+
+const COUNTERS: Record<NavCounter, ComponentType> = {
+  inbox: InboxCounter,
+};
+
+function NavCount({ counter }: { counter: NavCounter }) {
+  const Counter = COUNTERS[counter];
+  return <Counter />;
 }
 
 const THEMES: { value: Theme; label: string; icon: typeof SunIcon }[] = [
@@ -163,7 +190,7 @@ function SidebarContent({ onNavigate, bell = true }: { onNavigate?: () => void; 
                 {group.label}
               </span>
               <ul aria-labelledby={id} className="flex flex-col gap-0.5">
-                {group.items.map(({ to, label, icon: Icon, end }) => (
+                {group.items.map(({ to, label, icon: Icon, end, counter }) => (
                   <li key={to}>
                     <NavLink
                       to={to}
@@ -186,6 +213,7 @@ function SidebarContent({ onNavigate, bell = true }: { onNavigate?: () => void; 
                             )}
                           />
                           {label}
+                          {counter && <NavCount counter={counter} />}
                         </>
                       )}
                     </NavLink>

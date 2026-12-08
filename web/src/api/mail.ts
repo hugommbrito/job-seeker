@@ -151,6 +151,9 @@ export function useInboxCounts() {
       if (!data) throw new ApiError(response.status, errorMessage(error, "Could not load the inbox."));
       return data;
     },
+    // The sidebar shows the pending count, and mail is read in the background: a minute is
+    // soon enough to see a new email waiting.
+    refetchInterval: 60_000,
   });
 }
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -56,6 +56,7 @@ describe("App", () => {
     serve({
       "GET /api/auth/me": () => json(200, MEMBER),
       "GET /api/notifications": () => json(200, { unread: 0, items: [] }),
+      "GET /api/mail/counts": () => json(200, { pending: 0, unread: 0 }),
       "GET /api/profile": () => json(200, PROFILE),
       "GET /api/applications": () => json(200, []),
     });
@@ -65,12 +66,39 @@ describe("App", () => {
     expect(screen.getByText(MEMBER.email)).toBeInTheDocument();
   });
 
+  it("counts the emails waiting for a decision beside the inbox", async () => {
+    serve({
+      "GET /api/auth/me": () => json(200, MEMBER),
+      "GET /api/notifications": () => json(200, { unread: 0, items: [] }),
+      "GET /api/mail/counts": () => json(200, { pending: 3, unread: 1 }),
+      "GET /api/profile": () => json(200, PROFILE),
+      "GET /api/applications": () => json(200, []),
+    });
+    renderApp();
+    expect(await screen.findByRole("link", { name: "Inbox, 3 to review" })).toBeInTheDocument();
+  });
+
+  it("shows no count beside the inbox when nothing waits", async () => {
+    serve({
+      "GET /api/auth/me": () => json(200, MEMBER),
+      "GET /api/notifications": () => json(200, { unread: 0, items: [] }),
+      "GET /api/mail/counts": () => json(200, { pending: 0, unread: 2 }),
+      "GET /api/profile": () => json(200, PROFILE),
+      "GET /api/applications": () => json(200, []),
+    });
+    const { queryClient } = renderApp();
+    await waitFor(() => expect(queryClient.getQueryData(["mail", "counts"])).toBeDefined());
+    // Emails the model has not read yet are not the person's to review: no chip for them.
+    expect(screen.getByRole("link", { name: "Inbox" })).toBeInTheDocument();
+  });
+
   it("signs in, then out", async () => {
     document.cookie = "csrftoken=token";
     const requests = serve({
       "GET /api/auth/me": () => json(401, { detail: "Unauthorized" }),
       "GET /api/auth/options": () => json(200, { demo_login: false }),
       "GET /api/notifications": () => json(200, { unread: 0, items: [] }),
+      "GET /api/mail/counts": () => json(200, { pending: 0, unread: 0 }),
       "POST /api/auth/login": () => json(200, MEMBER),
       "GET /api/profile": () => json(200, PROFILE),
       "GET /api/applications": () => json(200, []),
@@ -93,6 +121,7 @@ describe("App", () => {
       "GET /api/auth/me": () => json(401, { detail: "Unauthorized" }),
       "GET /api/auth/options": () => json(200, { demo_login: false }),
       "GET /api/notifications": () => json(200, { unread: 0, items: [] }),
+      "GET /api/mail/counts": () => json(200, { pending: 0, unread: 0 }),
       "POST /api/auth/login": () => json(401, { detail: "Email or password is incorrect." }),
     });
     renderApp();
@@ -105,6 +134,7 @@ describe("App", () => {
     serve({
       "GET /api/auth/me": () => json(200, MEMBER),
       "GET /api/notifications": () => json(200, { unread: 0, items: [] }),
+      "GET /api/mail/counts": () => json(200, { pending: 0, unread: 0 }),
       "GET /api/profile": () => json(200, PROFILE),
       "GET /api/applications": () =>
         signedIn ? json(200, []) : json(401, { detail: "Unauthorized" }),
@@ -121,6 +151,7 @@ describe("App", () => {
     serve({
       "GET /api/auth/me": () => json(200, { email: "guest@example.test", role: "demo" }),
       "GET /api/notifications": () => json(200, { unread: 0, items: [] }),
+      "GET /api/mail/counts": () => json(200, { pending: 0, unread: 0 }),
       "GET /api/profile": () => json(200, { ...PROFILE, onboarded: false }),
       "GET /api/applications": () => json(403, { detail: "Not available to the demo account." }),
     });
@@ -142,6 +173,7 @@ describe("App", () => {
     serve({
       "GET /api/auth/me": () => json(200, MEMBER),
       "GET /api/notifications": () => json(200, { unread: 0, items: [] }),
+      "GET /api/mail/counts": () => json(200, { pending: 0, unread: 0 }),
       "GET /api/profile": () => json(200, { ...PROFILE, onboarded: false }),
     });
     renderApp();
@@ -155,6 +187,7 @@ describe("App", () => {
       "GET /api/auth/options": () => json(200, { demo_login: true }),
       "POST /api/auth/demo": () => json(200, { email: "guest@demo.invalid", role: "demo" }),
       "GET /api/notifications": () => json(200, { unread: 0, items: [] }),
+      "GET /api/mail/counts": () => json(200, { pending: 0, unread: 0 }),
       "GET /api/profile": () => json(200, { ...PROFILE, onboarded: true }),
       "GET /api/applications": () => json(200, []),
     });
