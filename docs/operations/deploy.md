@@ -1514,7 +1514,8 @@ its text.
    ```
 
    It must end with `OK`, including two messages with the same sender and subject that differ
-   only by the role in their text. A `MISMATCH` line says what came instead; the set is a
+   only by the role in their text. Seen on 2026-12-08: `3 of 3 as expected.` and `OK`, the
+   same-sender pair linked each to its own application by the real model. A `MISMATCH` line says what came instead; the set is a
    person's judgement and may be the thing to correct.
 
 
