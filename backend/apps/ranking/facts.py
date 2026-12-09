@@ -61,6 +61,8 @@ class PostingFacts:
     office: Point | None = None
     # Days a week on site, when the posting states them.
     days_on_site: float | None = None
+    # The most experience the posting accepts, in years, when its reading found it stated.
+    years_max: float | None = None
     is_snippet: bool = False
 
 

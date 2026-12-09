@@ -27,11 +27,10 @@ from pydantic import StringConstraints
 
 from apps.accounts.demo import demo_denied, demo_readable
 from apps.ranking.api import PostingBrief, _brief
-from apps.ranking.extraction import PROMPT_VERSION as EXTRACTION_VERSION
+from apps.ranking.extraction import shown_for
 from apps.ranking.models import (
     DismissReason,
     GoldenLabel,
-    PostingExtraction,
     PostingScore,
     ScoreStage,
     Stratum,
@@ -148,16 +147,13 @@ def _candidates(stratum: Stratum, limit: int) -> list[PostingScore]:
 
 
 def _must_haves(posting_ids: list[int]) -> dict[int, list[dict[str, str]]]:
-    found = PostingExtraction.objects.filter(
-        posting_id__in=posting_ids, prompt_version=EXTRACTION_VERSION
-    ).values_list("posting_id", "data")
     return {
         posting_id: [
             {"id": requirement["id"], "quote": requirement["quote"]}
             for requirement in data["requirements"]
             if requirement["importance"] == "must"
         ]
-        for posting_id, data in found
+        for posting_id, data in shown_for(posting_ids).items()
     }
 
 

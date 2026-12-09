@@ -38,6 +38,7 @@ def test_defaults_before_the_wizard_and_reading_creates_nothing(client, member):
         "seniority": [],
         "employment_types": [],
         "max_commute_km": None,
+        "experience_years": None,
     }
     assert profile["notify"]["quiet_hours"] == {"start": "22:00:00", "end": "08:00:00"}
     assert profile["notify"]["follow_up_after_days"] == 14

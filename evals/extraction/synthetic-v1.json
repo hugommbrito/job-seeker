@@ -124,6 +124,26 @@
    "title": "Warehouse Associate",
    "text": "Demo Grocers Ltd has openings at its distribution centre.\nJoin a friendly team. Shifts vary. Apply today.",
    "expected": {}
+  },
+  {
+   "id": "e9",
+   "title": "Junior Software Developer",
+   "text": "Example Logistics is hiring a Junior Software Developer.\nThis role is for early-career developers: you have at least one year and no more than three years of professional experience.\nYou have:\n- Experience with Python\n- Familiarity with SQL is an asset\nThe salary range is $70,000 - $80,000 CAD per year.",
+   "expected": {
+    "must": [
+     "Experience with Python"
+    ],
+    "nice": [
+     "Familiarity with SQL"
+    ],
+    "years_required": 1,
+    "years_max": 3,
+    "seniority": "junior",
+    "salary": [
+     70000,
+     80000
+    ]
+   }
   }
  ]
 }

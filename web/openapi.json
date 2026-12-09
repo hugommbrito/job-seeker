@@ -4788,6 +4788,19 @@
             "title": "Employment Types",
             "type": "array"
           },
+          "experience_years": {
+            "anyOf": [
+              {
+                "maximum": 60,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Years"
+          },
           "locations": {
             "items": {
               "maxLength": 100,

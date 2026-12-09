@@ -24,6 +24,7 @@ export function completeHardFilters(hard: HardFilters): CompleteHardFilters {
     seniority: hard.seniority ?? [],
     employment_types: hard.employment_types ?? [],
     max_commute_km: hard.max_commute_km ?? null,
+    experience_years: hard.experience_years ?? null,
   };
 }
 

@@ -169,6 +169,7 @@ def test_each_filter_rules_out_on_a_known_fact_and_says_which():
             hard(max_commute_km=20),
             "commute",
         ),
+        (facts(years_max=3), hard(experience_years=12), "experience_cap"),
     ]
     for given, wanted, reason in cases:
         result = filters.apply(given, wanted, UNION)
@@ -178,6 +179,19 @@ def test_each_filter_rules_out_on_a_known_fact_and_says_which():
     assert floor.rejections == [
         {"reason": "salary_floor", "posting_top": "70000", "floor": "80000", "origin": "structured"}
     ]
+
+
+def test_a_limit_on_experience_rules_out_only_when_stated_and_below_the_persons_years():
+    assert filters.apply(facts(years_max=3), hard(experience_years=12)).rejections == [
+        {"reason": "experience_cap", "cap": 3, "yours": 12}
+    ]
+    # At the limit is within it; no years given or no limit stated is no question at all.
+    for given, wanted in (
+        (facts(years_max=3), hard(experience_years=3)),
+        (facts(years_max=3), hard()),
+        (facts(), hard(experience_years=12)),
+    ):
+        assert filters.apply(given, wanted).decision == "pass"
 
 
 def test_a_fact_that_is_not_known_never_rules_a_posting_out():

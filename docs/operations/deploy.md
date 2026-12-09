@@ -1880,3 +1880,19 @@ their verdicts and scores until judged again, which the owner asks for.
    before, "from earlier instructions to the judge (N of them)", with the cost. Agreeing puts
    them back in line; each keeps its score until its turn, within the daily number. Optional:
    it spends a call per posting.
+
+### 12.10 A limit on experience
+
+A posting that states the most experience it accepts, below the years you give under
+**Settings → Filters → Your years of experience**, is ruled out with the limit and your years
+([ADR 0068](../adr/0068-a-stated-limit-on-experience-rules-a-posting-out.md)). No variable and
+no migration. The reading prompt becomes `posting-v2`; postings read before keep their reading
+and are not read again for this.
+
+1. **Verify** under **Settings → Filters**: give your years of experience and **Save**; reload,
+   and they are kept.
+2. **Verify** after the next `ranking.rank` that reads new postings: **AI usage → Reading a
+   posting** lists calls with the version `posting-v2`.
+3. **Verify** when a posting that states such a limit has been read: it is under **Ruled out**,
+   saying "It accepts no more than N years of experience, and you have M." Such postings are
+   rare; until one comes, there is nothing more to see.

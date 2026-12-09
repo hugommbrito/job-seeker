@@ -95,6 +95,23 @@ def test_what_the_posting_does_not_say_is_dropped_from_its_reading(company):
     assert data["conflicts"] == []
 
 
+def test_a_limit_on_experience_is_kept_only_on_the_postings_words_and_above_its_least(company):
+    posting = make_posting(
+        company, text=TEXT + "\nYou have no more than five years of professional experience."
+    )
+
+    def limit(**read):
+        data = extracting.verify(extracted(**read), posting)
+        return data["years_max"], data["years_max_quote"], "years_max" in data["issues"]
+
+    quote = "no more than five years of professional experience"
+    assert limit(years_max=5, years_max_quote=quote) == (5, quote, False)
+    # Words the posting does not hold, a limit below the least it asks (3), or past any career.
+    assert limit(years_max=5, years_max_quote="at most five years") == (None, "", True)
+    assert limit(years_max=2, years_max_quote=quote) == (None, "", True)
+    assert limit(years_max=99, years_max_quote=quote)[0] is None
+
+
 def test_a_disagreement_with_the_sources_own_fields_is_named(company):
     posting = make_posting(
         company, salary_min=Decimal("90000"), salary_max=Decimal("110000"),
@@ -612,6 +629,59 @@ def test_search_snippets_ahead_in_the_queue_do_not_use_up_the_run(company, perso
     assert score_of(person, whole).stage == "judged"
     assert {score_of(person, snippet).not_evaluated for snippet in snippets} == {"snippet"}
     assert judging.judge(person.pk, nowhere())["not_evaluated"] == 0, "and said once"
+
+
+def test_a_stated_limit_on_experience_below_the_persons_rules_the_posting_out_once_read(
+    company, person, gateway
+):
+    with tenant_context(person.pk):
+        Profile.objects.create(hard={"experience_years": 12})
+    words = "no more than two years of professional experience"
+    capped = make_posting(company, text=TEXT + f"\nYou have {words}.")
+    open_to_all = make_posting(company, text=TEXT + "\nAnother one.")
+    readings = {
+        capped.pk: extracted(years_required=None, years_max=2, years_max_quote=words),
+        open_to_all.pk: extracted(),
+    }
+
+    def answer(request):
+        if request.output is extracting.Extracted:
+            posting = next(
+                p for p in (capped, open_to_all) if p.description_text in request.content
+            )
+            output = readings[posting.pk]
+        else:
+            output = gateway.verdict
+        return GatewayResult(CallOutcome.OK, output=output, model="m", usage=Usage(900, 300))
+
+    gateway.answer = answer
+    counts = rank_and_judge(person)
+    assert (counts["eliminated"], counts["judged"]) == (1, 1)
+    assert score_of(person, capped).eliminations == [
+        {"reason": "experience_cap", "cap": 2, "yours": 12}
+    ]
+    assert score_of(person, open_to_all).stage == "judged"
+
+
+def test_a_reading_from_the_earlier_prompt_stands_and_is_not_made_again(company, person, gateway):
+    posting = make_posting(company)
+    earlier = extracting.verify(extracted(), posting)
+    for name in ("years_max", "years_max_quote"):
+        earlier.pop(name)
+    PostingExtraction.objects.create(
+        posting=posting,
+        prompt_version="posting-v1",
+        content_hash=posting.content_hash,
+        data=earlier,
+    )
+    with tenant_context(person.pk):
+        Profile.objects.create(hard={"experience_years": 12})
+
+    assert rank_and_judge(person)["judged"] == 1
+    # Judged on the reading there was: no new one, no limit read, and nothing ruled out.
+    assert [request.output.__name__ for request in gateway.requests] == ["FitVerdict"]
+    assert PostingExtraction.objects.get().prompt_version == "posting-v1"
+    assert score_of(person, posting).eliminated is False
 
 
 def test_the_filters_run_again_once_the_posting_has_been_read(company, person, gateway):

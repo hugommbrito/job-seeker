@@ -46,6 +46,9 @@ class HardFilters(Strict):
     seniority: list[Seniority] = Field(default_factory=list, max_length=8)
     employment_types: list[EmploymentType] = Field(default_factory=list, max_length=5)
     max_commute_km: Annotated[float, Field(gt=0, le=200)] | None = None
+    # The person's own years of experience. A posting that states a lower limit on experience
+    # is ruled out; one that states none never is.
+    experience_years: Annotated[float, Field(ge=0, le=60)] | None = None
 
 
 class QuietHours(Strict):

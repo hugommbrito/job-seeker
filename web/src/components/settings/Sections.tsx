@@ -272,6 +272,7 @@ export function FiltersSection({ profile, submitLabel = "Save", onSaved }: Secti
   const [seniority, setSeniority] = useState(hard.seniority);
   const [employment, setEmployment] = useState(hard.employment_types);
   const [commute, setCommute] = useState(hard.max_commute_km == null ? "" : String(hard.max_commute_km));
+  const [years, setYears] = useState(hard.experience_years == null ? "" : String(hard.experience_years));
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -284,6 +285,7 @@ export function FiltersSection({ profile, submitLabel = "Save", onSaved }: Secti
           seniority,
           employment_types: employment,
           max_commute_km: commute ? Number(commute) : null,
+          experience_years: years.trim() ? Number(years) : null,
         },
       },
       { onSuccess: onSaved },
@@ -330,6 +332,13 @@ export function FiltersSection({ profile, submitLabel = "Save", onSaved }: Secti
       </Row>
       <Row label="Longest commute (km, straight line)" htmlFor="filter-commute">
         <Input id="filter-commute" inputMode="decimal" className="sm:w-40" value={commute} onChange={(e) => setCommute(e.target.value)} />
+      </Row>
+      <Row
+        label="Your years of experience"
+        htmlFor="filter-years"
+        hint="A posting that accepts no more than fewer years, and says so, is ruled out."
+      >
+        <Input id="filter-years" inputMode="decimal" className="sm:w-40" value={years} onChange={(e) => setYears(e.target.value)} />
       </Row>
       <Saving error={update.error} pending={update.isPending} label={submitLabel} saved={update.isSuccess} />
     </form>

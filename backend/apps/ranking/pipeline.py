@@ -178,6 +178,8 @@ def facts_with(
     if facts.seniority is None and extraction["seniority"] != "unknown":
         facts.seniority = extraction["seniority"]
     facts.days_on_site = extraction["onsite_days_per_week"]
+    # A reading made before the limit was asked for has none: unknown, which rules nothing out.
+    facts.years_max = extraction.get("years_max")
     low, high = extraction["salary_min"], extraction["salary_max"]
     if posting.salary_origin != SalaryOrigin.STRUCTURED and (low is not None or high is not None):
         facts.salary = Salary(

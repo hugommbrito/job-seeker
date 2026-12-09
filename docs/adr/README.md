@@ -75,6 +75,7 @@ added and the old one gets a line pointing to it.
 | [0065](0065-words-a-slash-joins-are-read-as-if-written-apart.md) | Words a slash joins are read as if written apart by the checks of CV lines, letters and answers | Accepted; adds to 0032 |
 | [0066](0066-a-posting-is-set-aside-with-a-reason-and-what-a-person-answered-is-labelled-first.md) | A posting is set aside with a reason, and what a person answered is labelled first | Accepted; changes part of 0023, adds to 0024 |
 | [0067](0067-the-judge-says-whether-a-job-is-the-tracks-kind-of-work.md) | The judge says whether a job is the track's kind of work, and verdicts from earlier instructions stand | Accepted; adds to 0022 and 0050 |
+| [0068](0068-a-stated-limit-on-experience-rules-a-posting-out.md) | A stated limit on experience rules a posting out, and readings from the earlier prompt stand | Accepted; adds to 0022 |
 
 ## Format
 

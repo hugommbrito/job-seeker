@@ -758,6 +758,7 @@ class ExpectedFacts(Strict):
     must: list[str] = []
     nice: list[str] = []
     years_required: float | None = None
+    years_max: float | None = None
     seniority: str = "unknown"
     languages: list[str] = []
     onsite_days_per_week: float | None = None
@@ -833,6 +834,8 @@ def _facts_right(case: ReadingCase, data: dict[str, Any]) -> float:
     )
     right = [
         data["years_required"] == expected.years_required,
+        # A reading made before the limit was asked for has none.
+        data.get("years_max") == expected.years_max,
         data["seniority"] == expected.seniority,
         set(data["languages"]) == set(expected.languages),
         data["onsite_days_per_week"] == expected.onsite_days_per_week,
@@ -844,7 +847,7 @@ def _facts_right(case: ReadingCase, data: dict[str, Any]) -> float:
 
 
 def facts_right(rows: list[ReadingRow]) -> float | None:
-    """Of the seven stated facts, the share read as a careful reader would."""
+    """Of the eight stated facts, the share read as a careful reader would."""
     return _mean([_facts_right(case, run.data) for case, run in rows if run.data is not None])
 
 

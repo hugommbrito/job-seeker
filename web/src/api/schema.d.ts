@@ -3669,6 +3669,8 @@ export interface components {
         HardFilters: {
             /** Employment Types */
             employment_types?: ("full_time" | "part_time" | "contract" | "temporary" | "internship")[];
+            /** Experience Years */
+            experience_years?: number | null;
             /** Locations */
             locations?: string[];
             /** Max Commute Km */

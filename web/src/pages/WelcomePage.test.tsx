@@ -40,6 +40,7 @@ describe("WelcomePage", () => {
 
     await user.click(await screen.findByLabelText("Remote"));
     await user.type(screen.getByLabelText("Lowest salary"), "90000");
+    await user.type(screen.getByLabelText("Your years of experience"), "12");
     await user.click(screen.getByRole("button", { name: "Save and continue" }));
     await user.click(await screen.findByRole("button", { name: "Save and continue" })); // home, left empty
     await user.clear(await screen.findByLabelText("No news for how many days"));
@@ -66,6 +67,7 @@ describe("WelcomePage", () => {
             seniority: [],
             employment_types: [],
             max_commute_km: null,
+            experience_years: 12,
           },
         },
       ],

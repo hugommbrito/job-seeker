@@ -103,6 +103,8 @@ export function eliminationText(elimination: Record<string, unknown>): string {
       return `It is ${words(elimination.posting)} work, which your filters leave out.`;
     case "commute":
       return `Its office is ${words(elimination.km)} km from home, past your limit of ${words(elimination.cap)} km.`;
+    case "experience_cap":
+      return `It accepts no more than ${words(elimination.cap)} years of experience, and you have ${words(elimination.yours)}.`;
     case "hidden_company":
       return "You hid this company. It is listed above, where you can show it again.";
     case "dismissed":

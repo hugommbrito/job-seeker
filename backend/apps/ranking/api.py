@@ -37,7 +37,8 @@ from apps.geo.web_lookup import lookup_for, on_site, site_domain
 from apps.postings.models import JobPosting
 from apps.profiles.models import Profile
 from apps.profiles.settings import SoftSettings
-from apps.ranking.extraction import PROMPT_VERSION as EXTRACTION_VERSION
+from apps.ranking.extraction import STANDING_VERSIONS as STANDING_READINGS
+from apps.ranking.extraction import shown_for
 from apps.ranking.judging import OFFICE_UNKNOWN, back_in_play, in_queue_order, queue
 from apps.ranking.models import (
     DismissReason,
@@ -225,12 +226,7 @@ def _view(view: str) -> QuerySet[PostingScore]:
 
 
 def _extractions(scores: list[PostingScore]) -> dict[int, dict[str, Any]]:
-    return dict(
-        PostingExtraction.objects.filter(
-            posting_id__in=[score.posting_id for score in scores],
-            prompt_version=EXTRACTION_VERSION,
-        ).values_list("posting_id", "data")
-    )
+    return shown_for(score.posting_id for score in scores)
 
 
 @router.get("", response=FeedOut)
@@ -581,7 +577,7 @@ def _known_address(review: NeedsReview, city: str) -> tuple[str, bool]:
     if waiting is not None:
         return waiting.address, waiting.geocode_source == NOT_FOUND
     quoted = PostingExtraction.objects.filter(
-        posting__company=company, prompt_version=EXTRACTION_VERSION
+        posting__company=company, prompt_version__in=STANDING_READINGS
     ).values_list("data__office_address", flat=True)
     address = next((text for text in quoted if text and names_city([text], city)), "")
     return address, False

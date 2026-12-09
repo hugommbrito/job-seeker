@@ -109,6 +109,12 @@ def apply(facts: PostingFacts, hard: HardFilters, home: Point | None = None) -> 
     elif hard.employment_types:
         result.reviews.append({"field": "employment_type", "reason": "not stated"})
 
+    # --- a limit on experience, as the posting states it. Rare, so a posting that states none is
+    # no question for the person: nothing is asked, and nothing is ruled out.
+    cap, yours = facts.years_max, hard.experience_years
+    if cap is not None and yours is not None and yours > cap:
+        result.rejections.append({"reason": "experience_cap", "cap": cap, "yours": yours})
+
     # --- the commute's length. Needs a home and an office that is known for certain.
     if hard.max_commute_km is not None and facts.workplace_type != "remote":
         if home is None or facts.office is None:

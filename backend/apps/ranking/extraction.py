@@ -6,6 +6,9 @@ serves everybody who can see the posting.
 
 Structured fields from the source always win over what was read here. Where the two disagree
 the field is listed under "conflicts": flagged, not resolved.
+
+A reading made with an earlier prompt that is listed as standing is used as it is: what it was
+not asked for reads as unknown, and the posting is not read again for it (ADR 0068).
 """
 
 from __future__ import annotations
@@ -20,7 +23,9 @@ from apps.llm.service import ModelTask
 from apps.postings.models import JobPosting, SalaryOrigin
 from apps.ranking.models import PostingExtraction
 
-PROMPT_VERSION = "posting-v1"
+PROMPT_VERSION = "posting-v2"
+# Readings still used, newest first. posting-v1 did not read a limit on experience.
+STANDING_VERSIONS = (PROMPT_VERSION, "posting-v1")
 # A posting's requirements are a dozen or two. Past this the answer is a list of its sentences.
 MAX_REQUIREMENTS = 40
 
@@ -54,6 +59,10 @@ class Extracted(Strict):
     stack: list[str] = pydantic.Field(description="Tools and technologies the posting names.")
     years_required: float | None
     years_quote: str
+    years_max: float | None = pydantic.Field(
+        description="The most experience, in years, the posting accepts, when it states a limit."
+    )
+    years_max_quote: str
     seniority: Level
     seniority_quote: str
     languages: list[Literal["en", "fr", "other"]] = pydantic.Field(
@@ -96,6 +105,13 @@ system, analysing data), and leave it false when it asks for leading, managing o
 Duties of the role and descriptions of the company are not requirements.
 
 Stack. The tools, languages, frameworks and platforms the posting names, each once, as written.
+
+Years. years_required is the least experience the posting asks for, in years, when it states \
+one. years_max is the most it accepts, and only when the posting states that limit as a \
+condition, such as "no more than two years of professional experience" or "you graduated in \
+the last 18 months" (1.5); copy those words into years_max_quote. The top of a range such as \
+"3-5 years" is not a limit: leave years_max null unless the posting says more experience is \
+not accepted.
 
 Seniority. The level the posting itself names, in its title or text. Years of experience alone \
 are not a level: report them in years_required and leave the level "unknown".
@@ -173,6 +189,7 @@ def verify(answer: Extracted, posting: JobPosting) -> dict[str, Any]:
             data[quote] = ""
 
     drop("years_required", "years_quote", "years_required")
+    drop("years_max", "years_max_quote", "years_max")
     drop("seniority", "seniority_quote", "seniority", empty="unknown")
     drop("languages", "languages_quote", "languages")
     drop("onsite_days_per_week", "onsite_quote", "onsite_days_per_week")
@@ -184,12 +201,20 @@ def verify(answer: Extracted, posting: JobPosting) -> dict[str, Any]:
     if data["office_address"] and not quoted_in(data["office_address"], haystack):
         issues.append("office_address")
         data["office_address"] = None
-    for name in ("years_required", "onsite_days_per_week"):
+    for name in ("years_required", "years_max", "onsite_days_per_week"):
         if data[name] is not None and not 0 <= data[name] <= (
-            60 if name == "years_required" else 7
+            7 if name == "onsite_days_per_week" else 60
         ):
             data[name] = None
             issues.append(name)
+    if (
+        data["years_max"] is not None
+        and data["years_required"] is not None
+        and data["years_max"] < data["years_required"]
+    ):
+        # A limit below the least it asks for is a misreading, and a limit rules postings out.
+        data["years_max"], data["years_max_quote"] = None, ""
+        issues.append("years_max")
     currency = data["salary_currency"]
     data["salary_currency"] = (
         currency.upper() if currency and re.fullmatch(r"[A-Za-z]{3}", currency) else None
@@ -216,24 +241,44 @@ def verify(answer: Extracted, posting: JobPosting) -> dict[str, Any]:
     return data
 
 
+def _newest_first(readings: Iterable[PostingExtraction]) -> list[PostingExtraction]:
+    return sorted(readings, key=lambda reading: STANDING_VERSIONS.index(reading.prompt_version))
+
+
 def stored(posting: JobPosting) -> PostingExtraction | None:
-    """The reading of this posting's present text at the current prompt version, if any."""
-    return PostingExtraction.objects.filter(
-        posting=posting, prompt_version=PROMPT_VERSION, content_hash=posting.content_hash
-    ).first()
+    """The reading of this posting's present text at a standing version, newest first."""
+    readings = PostingExtraction.objects.filter(
+        posting=posting,
+        prompt_version__in=STANDING_VERSIONS,
+        content_hash=posting.content_hash,
+    )
+    newest = _newest_first(readings)
+    return newest[0] if newest else None
 
 
 def stored_for(postings: Iterable[JobPosting]) -> dict[int, dict[str, Any]]:
     """What has been read of each of these postings' present text, by posting, in one query."""
     hashes = {posting.pk: posting.content_hash for posting in postings}
     readings = PostingExtraction.objects.filter(
-        posting_id__in=list(hashes), prompt_version=PROMPT_VERSION
+        posting_id__in=list(hashes), prompt_version__in=STANDING_VERSIONS
     )
-    return {
-        reading.posting_id: reading.data
-        for reading in readings
-        if reading.content_hash == hashes[reading.posting_id]
-    }
+    found: dict[int, dict[str, Any]] = {}
+    for reading in _newest_first(readings):
+        if reading.content_hash == hashes[reading.posting_id]:
+            found.setdefault(reading.posting_id, reading.data)
+    return found
+
+
+def shown_for(posting_ids: Iterable[int]) -> dict[int, dict[str, Any]]:
+    """The reading each posting is shown with, of whatever text it was made from: the one its
+    verdicts were given on until it is read again. Newest standing version first."""
+    readings = PostingExtraction.objects.filter(
+        posting_id__in=list(posting_ids), prompt_version__in=STANDING_VERSIONS
+    )
+    found: dict[int, dict[str, Any]] = {}
+    for reading in _newest_first(readings):
+        found.setdefault(reading.posting_id, reading.data)
+    return found
 
 
 def store(posting: JobPosting, data: dict[str, Any]) -> PostingExtraction:

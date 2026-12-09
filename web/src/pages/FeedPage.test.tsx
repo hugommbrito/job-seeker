@@ -199,6 +199,7 @@ describe("FeedPage", () => {
       eliminations: [
         { reason: "workplace_type", posting: "onsite" },
         { reason: "salary_floor", posting_top: "60000", floor: "80000", origin: "structured" },
+        { reason: "experience_cap", cap: 3, yours: 12 },
         { reason: "something_new" },
       ],
       posting: posting({ id: 9, title: "Office Analyst" }),
@@ -225,6 +226,7 @@ describe("FeedPage", () => {
     expect(
       screen.getByText("Its pay tops out at 60000 a year, under your floor of 80000."),
     ).toBeInTheDocument();
+    expect(screen.getByText("It accepts no more than 3 years of experience, and you have 12.")).toBeInTheDocument();
     // A reason this client has no sentence for is still named.
     expect(screen.getByText("Ruled out by: something new.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Hide Example Corp" })).not.toBeInTheDocument();

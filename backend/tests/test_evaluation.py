@@ -536,8 +536,8 @@ def test_a_reading_is_held_to_the_facts_and_to_each_requirements_weight():
         _reading_row(evaluation.ExpectedFacts(), _read(seniority="senior", issues=["seniority"])),
     ]
     assert evaluation.requirements_found(rows) == 0.5
-    # All seven right on the first, six of seven on the second.
-    assert evaluation.facts_right(rows) == pytest.approx((1 + 6 / 7) / 2)
+    # All eight right on the first, seven of eight on the second.
+    assert evaluation.facts_right(rows) == pytest.approx((1 + 7 / 8) / 2)
     assert evaluation.not_in_the_posting(rows) == 0.5
 
 
@@ -564,7 +564,7 @@ def test_the_reading_evaluation_plans_first_and_then_prints_its_numbers(use):
     fake = use(FakeGateway(answer=answer))
     out = io.StringIO()
     call_command("eval_extraction", set=str(READING), stdout=out)
-    assert "8 case(s) x 3 repeat(s) x 1 variant(s): 24 model call(s)." in out.getvalue()
+    assert "9 case(s) x 3 repeat(s) x 1 variant(s): 27 model call(s)." in out.getvalue()
     assert "Nothing was sent." in out.getvalue()
     assert fake.requests == []
 

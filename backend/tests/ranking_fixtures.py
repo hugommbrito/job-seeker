@@ -77,6 +77,8 @@ def extracted(**changes) -> Extracted:
         "stack": ["SQL", "Power BI"],
         "years_required": 3,
         "years_quote": "3+ years of SQL",
+        "years_max": None,
+        "years_max_quote": "",
         "seniority": "unknown",
         "seniority_quote": "",
         "languages": ["en", "fr"],
