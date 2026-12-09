@@ -1,4 +1,4 @@
-import type { PostingBrief } from "@/api/feed";
+import type { DismissReason, PostingBrief } from "@/api/feed";
 
 /** What a requirement's verdict means, in a word. */
 export const VERDICT_LABELS: Record<string, string> = {
@@ -16,6 +16,29 @@ export const FLAG_LABELS: Record<string, string> = {
   unknown_bullet: "Rested on experience that is not in your bank: not counted.",
   quote_not_in_posting: "Rested on words the posting does not contain: not counted.",
   not_judged: "The model gave no answer on this one.",
+};
+
+/**
+ * Why a posting is not for the person, in the order the menu offers them. The empty reason is
+ * offered last, apart: a reason is asked for, never required.
+ */
+export const DISMISS_REASONS: [DismissReason, string][] = [
+  ["wrong_role", "Not the kind of work I do"],
+  ["seniority", "Wrong level"],
+  ["place", "Location or workplace"],
+  ["pay", "Pay"],
+  ["company", "Not this company or team"],
+  ["other", "Something else"],
+];
+
+/** A posting the person set aside, in a sentence, by the reason they gave. */
+const SET_ASIDE_TEXT: Record<string, string> = {
+  wrong_role: "You set it aside: not the kind of work you do.",
+  seniority: "You set it aside: the wrong level for you.",
+  place: "You set it aside for its location or workplace.",
+  pay: "You set it aside for its pay.",
+  company: "You set it aside for the company or team.",
+  other: "You set it aside for another reason.",
 };
 
 /** Why a posting has no verdict yet. An empty reason means it is waiting its turn. */
@@ -82,6 +105,8 @@ export function eliminationText(elimination: Record<string, unknown>): string {
       return `Its office is ${words(elimination.km)} km from home, past your limit of ${words(elimination.cap)} km.`;
     case "hidden_company":
       return "You hid this company. It is listed above, where you can show it again.";
+    case "dismissed":
+      return SET_ASIDE_TEXT[String(elimination.why ?? "")] ?? "You set it aside.";
     default:
       return `Ruled out by: ${words(elimination.reason)}.`;
   }

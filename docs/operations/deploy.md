@@ -899,7 +899,7 @@ with a default, and one new per-user table.
 
 The **Feed** page lists, for the person signed in, what was ranked, what is not judged yet and
 why, and what their filters ruled out and on which fact. A posting can be saved to the board,
-given a thumb, or its company hidden. The companies a person hid are listed at the top of
+set aside (since 12.8; a thumb before it), or its company hidden. The companies a person hid are listed at the top of
 **Ruled out**, each with **Show again**, which gives its postings back at once with the scores
 they had ([ADR 0037](../adr/0037-a-company-shown-again-has-its-postings-back-at-once.md)).
 **Waiting for you** asks for the office of a company whose office nobody could locate; an
@@ -1837,3 +1837,26 @@ No variable and no key change: a paste is read by the `extractor`, the answers a
    anything you wrote, as it was.
 8. Without the gateway, step 3 says the model is not set up and keeps the paste; step 5 still
    fills the facts and leaves the rest empty, saying why.
+
+### 12.8 Setting a posting aside
+
+**Not for me** on a posting of the feed sets it aside, with a reason picked from a short list or
+none; it moves to **Ruled out** at once and stays there until **Put back**. The thumbs are gone:
+saving to the board is the positive answer, and the label sample offers what was saved or set
+aside first ([ADR 0066](../adr/0066-a-posting-is-set-aside-with-a-reason-and-what-a-person-answered-is-labelled-first.md)).
+No variable and no model call.
+
+1. The commit carries a migration: two columns on the scores table, each with a default of the
+   database's own, a check that every existing row meets, and an update that turns each thumb
+   down on a posting still in play into a posting set aside with no reason (run once per person,
+   as row-level security requires). The thumb columns stay in the table. Take a manual backup
+   before deploying it, as for any migration.
+2. **Verify** the thumbs given before: the postings that had a thumb down are under **Ruled out**,
+   each saying "You set it aside." with **Put back**, and **Ranked** has that many fewer.
+3. **Verify** on a posting in **Ranked**: **Not for me → Not the kind of work I do**. It leaves
+   **Ranked** at once; under **Ruled out** it says "You set it aside: not the kind of work you
+   do." After the next `ranking.rank` it is still there.
+4. **Verify** **Put back** brings it back to **Ranked** with the score it had, without waiting for
+   a run and without a model call (**AI usage** lists no new call for it).
+5. **Verify** on **Label a sample**: a posting saved to the board or set aside for a reason other
+   than the company is among the first offered as judged or not judged yet.

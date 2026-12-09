@@ -7,6 +7,7 @@ import pytest
 from apps.accounts.models import Role
 from apps.postings.models import JobPosting
 from apps.profiles.models import Profile
+from apps.ranking import pipeline
 from apps.ranking.models import GoldenLabel
 from apps.tenancy.context import tenant_context
 from tests.ranking_fixtures import TEXT, make_posting, rank_and_judge
@@ -140,6 +141,36 @@ def test_a_snippet_and_a_hidden_company_are_not_offered(client, person, company,
     assert client.post(f"/api/feed/{judged['id']}/hide-company").status_code == 201
     # Hidden by choice: there is no filter to check. What a filter ruled out is still offered.
     assert [item["posting"]["id"] for item in _sample(client)["items"]] == [ranked["ruled_out"].pk]
+
+
+def test_what_the_person_saved_or_set_aside_is_offered_first_where_the_ranking_had_it(
+    client, person, company, gateway
+):
+    with tenant_context(person.pk):
+        Profile.objects.create(soft={"judged_per_day": 4})
+    postings = [make_posting(company, text=TEXT + f"\nNumber {number}.") for number in range(4)]
+    rank_and_judge(person)
+    rows = {
+        item["posting"]["id"]: item["id"]
+        for item in client.get("/api/feed?view=ranked").json()["items"]
+    }
+    assert len(rows) == 4
+    # Saved; set aside for the kind of work; set aside for the company, which says nothing of
+    # the posting; and one nobody answered.
+    assert client.post(f"/api/feed/{rows[postings[1].pk]}/save").status_code == 201
+    for posting, reason in ((postings[3], "wrong_role"), (postings[2], "company")):
+        aside = client.put(
+            f"/api/feed/{rows[posting.pk]}/dismissal", data={"reason": reason}, content_type=JSON
+        )
+        assert aside.status_code == 200
+    # A ranking run takes the score off what was set aside; it was judged all the same.
+    pipeline.rank(person.pk, None)
+
+    judged = [item for item in _sample(client)["items"] if item["stratum"] == "judged"]
+    assert {item["posting"]["id"] for item in judged} == {postings[1].pk, postings[3].pk}
+    assert _label(client, rows[postings[3].pk], fit=1).status_code == 200
+    with tenant_context(person.pk):
+        assert GoldenLabel.objects.get().stratum == "judged"
 
 
 def test_labels_are_nobody_elses_and_the_guest_gives_none(

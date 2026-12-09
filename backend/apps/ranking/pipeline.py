@@ -77,6 +77,8 @@ class Person:
     # Companies the person hid: by id, and by name for postings with no company in the catalog.
     hidden_company_ids: set[int] = field(default_factory=set)
     hidden_names: set[str] = field(default_factory=set)
+    # Postings the person set aside, with the reason they gave (empty when none).
+    dismissed: dict[int, str] = field(default_factory=dict)
 
 
 def _hash(text: str) -> str:
@@ -111,6 +113,11 @@ def load_person(user_id: int) -> Person:
         person.hidden_names.add(hidden_key)
         if company_id is not None:
             person.hidden_company_ids.add(company_id)
+    person.dismissed = dict(
+        PostingScore.objects.filter(dismissed_at__isnull=False).values_list(
+            "posting_id", "dismissed_reason"
+        )
+    )
     for track in Track.objects.filter(active=True).order_by("id"):
         text = track_text(track, evidence_for(track))
         current = (
@@ -193,12 +200,20 @@ def facts_now(
     return facts_with(posting, reading, default_currency)
 
 
+def dismissal(reason: str) -> dict[str, str]:
+    """The stored reason for a posting the person set aside, with theirs when they gave one."""
+    return {"reason": "dismissed", "why": reason} if reason else {"reason": "dismissed"}
+
+
 def filter_for(person: Person, facts: PostingFacts) -> tuple[filters.FilterResult, list[int]]:
     """Run the hard filters once per active track; return the outcome and the tracks it passed.
 
     A posting is ruled out only if every track rules it out. With no track, the profile's own
-    filters decide.
+    filters decide. The person's own choices come first: a posting they set aside, then a
+    company they hid.
     """
+    if facts.posting_id in person.dismissed:
+        return filters.FilterResult(rejections=[dismissal(person.dismissed[facts.posting_id])]), []
     if facts.company_id in person.hidden_company_ids or (
         facts.company_name and name_key(facts.company_name) in person.hidden_names
     ):

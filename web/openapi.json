@@ -3570,6 +3570,34 @@
         "title": "Details",
         "type": "object"
       },
+      "DismissReason": {
+        "description": "Why the person set a posting aside. Empty when they gave no reason.\n\nThe ones about the posting's fit are what the next set of labels asks about first; \"company\"\nis about the employer, not the ranking (ADR 0066).",
+        "enum": [
+          "",
+          "wrong_role",
+          "seniority",
+          "place",
+          "pay",
+          "company",
+          "other"
+        ],
+        "title": "DismissReason",
+        "type": "string"
+      },
+      "DismissalIn": {
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DismissReason"
+              }
+            ],
+            "default": ""
+          }
+        },
+        "title": "DismissalIn",
+        "type": "object"
+      },
       "DocumentKind": {
         "enum": [
           "cv",
@@ -4025,6 +4053,21 @@
             "title": "Description Text",
             "type": "string"
           },
+          "dismissed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissed At"
+          },
+          "dismissed_reason": {
+            "$ref": "#/components/schemas/DismissReason"
+          },
           "eliminated": {
             "title": "Eliminated",
             "type": "boolean"
@@ -4036,14 +4079,6 @@
             },
             "title": "Eliminations",
             "type": "array"
-          },
-          "feedback": {
-            "title": "Feedback",
-            "type": "string"
-          },
-          "feedback_note": {
-            "title": "Feedback Note",
-            "type": "string"
           },
           "id": {
             "title": "Id",
@@ -4160,8 +4195,8 @@
           "requirements",
           "seniority",
           "risks",
-          "feedback",
-          "feedback_note",
+          "dismissed_at",
+          "dismissed_reason",
           "application_id",
           "judged_at",
           "description_text"
@@ -4203,6 +4238,21 @@
             "title": "Components",
             "type": "object"
           },
+          "dismissed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissed At"
+          },
+          "dismissed_reason": {
+            "$ref": "#/components/schemas/DismissReason"
+          },
           "eliminated": {
             "title": "Eliminated",
             "type": "boolean"
@@ -4214,14 +4264,6 @@
             },
             "title": "Eliminations",
             "type": "array"
-          },
-          "feedback": {
-            "title": "Feedback",
-            "type": "string"
-          },
-          "feedback_note": {
-            "title": "Feedback Note",
-            "type": "string"
           },
           "id": {
             "title": "Id",
@@ -4338,8 +4380,8 @@
           "requirements",
           "seniority",
           "risks",
-          "feedback",
-          "feedback_note",
+          "dismissed_at",
+          "dismissed_reason",
           "application_id",
           "judged_at"
         ],
@@ -4397,30 +4439,6 @@
           "items"
         ],
         "title": "FeedOut",
-        "type": "object"
-      },
-      "FeedbackIn": {
-        "properties": {
-          "feedback": {
-            "enum": [
-              "up",
-              "down",
-              ""
-            ],
-            "title": "Feedback",
-            "type": "string"
-          },
-          "note": {
-            "default": "",
-            "maxLength": 500,
-            "title": "Note",
-            "type": "string"
-          }
-        },
-        "required": [
-          "feedback"
-        ],
-        "title": "FeedbackIn",
         "type": "object"
       },
       "FieldType": {
@@ -13751,9 +13769,46 @@
         ]
       }
     },
-    "/api/feed/{score_id}/feedback": {
+    "/api/feed/{score_id}/dismissal": {
+      "delete": {
+        "description": "The posting comes back at once, filtered like any other, with the score it had.",
+        "operationId": "apps_ranking_api_put_back",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "score_id",
+            "required": true,
+            "schema": {
+              "title": "Score Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedItem"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Put Back",
+        "tags": [
+          "feed"
+        ]
+      },
       "put": {
-        "operationId": "apps_ranking_api_give_feedback",
+        "description": "Set the posting aside: ruled out at once with the reason, until it is put back.\n\nAsked again of a posting already set aside, it changes the reason and nothing else.",
+        "operationId": "apps_ranking_api_dismiss",
         "parameters": [
           {
             "in": "path",
@@ -13769,7 +13824,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FeedbackIn"
+                "$ref": "#/components/schemas/DismissalIn"
               }
             }
           },
@@ -13792,7 +13847,7 @@
             "SessionAuth": []
           }
         ],
-        "summary": "Give Feedback",
+        "summary": "Dismiss",
         "tags": [
           "feed"
         ]

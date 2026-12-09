@@ -30,8 +30,8 @@ added and the old one gets a line pointing to it.
 | [0020](0020-geocoding-offices-only-and-the-transit-ladder.md) | Only offices are geocoded, and an office's transit is the best rung of the ladder | Accepted |
 | [0021](0021-ranking-stages-one-and-two.md) | Ranking's first two stages: reasons on record, and embeddings that only order a queue | Accepted |
 | [0022](0022-judging-and-the-score.md) | Judging and the score: what the model is asked, what code checks, and how the number is made | Accepted |
-| [0023](0023-the-feed-and-what-a-person-can-do-with-a-posting.md) | The feed: reached through a person's own rows, and shared rows are never deleted | Accepted |
-| [0024](0024-calibration-labels-frozen-sets-and-the-evaluation.md) | Calibration: blind labels, frozen sets, and an evaluation that sends nothing unasked | Accepted |
+| [0023](0023-the-feed-and-what-a-person-can-do-with-a-posting.md) | The feed: reached through a person's own rows, and shared rows are never deleted | Accepted; thumbs replaced by 0066 |
+| [0024](0024-calibration-labels-frozen-sets-and-the-evaluation.md) | Calibration: blind labels, frozen sets, and an evaluation that sends nothing unasked | Accepted; sample order refined by 0066 |
 | [0025](0025-email-and-browser-notifications.md) | Email and browser notifications: two more channels, and web push without a library | Accepted |
 | [0026](0026-the-daily-digest-and-the-instant-alert.md) | The daily digest and the instant alert: once a day by a row, at once by a threshold | Accepted |
 | [0027](0027-a-daily-task-runs-at-a-time-of-day.md) | A task that runs once a day runs at a time of day | Accepted; refined by 0064 |
@@ -73,6 +73,7 @@ added and the old one gets a line pointing to it.
 | [0063](0063-a-forms-other-answers-are-drafted-flagged-and-kept-only-when-saved.md) | A form's other answers are drafted in one call, flagged like a letter, and kept only when the person saves them | Accepted; changes 0033's first point |
 | [0064](0064-the-scheduler-keeps-when-each-task-last-ran-on-the-server.md) | The scheduler keeps when each task last ran on the server, so a deploy does not start every interval again | Accepted; refines 0027 |
 | [0065](0065-words-a-slash-joins-are-read-as-if-written-apart.md) | Words a slash joins are read as if written apart by the checks of CV lines, letters and answers | Accepted; adds to 0032 |
+| [0066](0066-a-posting-is-set-aside-with-a-reason-and-what-a-person-answered-is-labelled-first.md) | A posting is set aside with a reason, and what a person answered is labelled first | Accepted; changes part of 0023, adds to 0024 |
 
 ## Format
 

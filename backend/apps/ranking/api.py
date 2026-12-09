@@ -40,13 +40,14 @@ from apps.profiles.settings import SoftSettings
 from apps.ranking.extraction import PROMPT_VERSION as EXTRACTION_VERSION
 from apps.ranking.judging import OFFICE_UNKNOWN, back_in_play, in_queue_order, queue
 from apps.ranking.models import (
+    DismissReason,
     HiddenCompany,
     NeedsReview,
     PostingExtraction,
     PostingScore,
     ScoreStage,
 )
-from apps.ranking.pipeline import load_person, within_reach
+from apps.ranking.pipeline import dismissal, load_person, within_reach
 from apps.ranking.questions import city_of, is_settled, open_reviews, places_of
 from apps.sources.linking import name_key
 from apps.tenancy.context import current_user_id
@@ -107,8 +108,9 @@ class FeedItem(Schema):
     requirements: list[RequirementOut]
     seniority: str
     risks: list[str]
-    feedback: str
-    feedback_note: str
+    # Set aside by the person ("not for me"): when, and the reason they gave, empty when none.
+    dismissed_at: datetime | None
+    dismissed_reason: DismissReason
     application_id: int | None
     judged_at: datetime | None
     # Its place in the line for judging, from 1; none when it is not in the line.
@@ -188,8 +190,8 @@ def _item(score: PostingScore, extraction: dict[str, Any] | None) -> dict[str, A
         "requirements": _requirements(score, extraction),
         "seniority": (score.verdicts or {}).get("seniority", "unknown"),
         "risks": score.risks,
-        "feedback": score.feedback,
-        "feedback_note": score.feedback_note,
+        "dismissed_at": score.dismissed_at,
+        "dismissed_reason": DismissReason(score.dismissed_reason),
         "application_id": score.application_id,
         "judged_at": score.judged_at,
     }
@@ -338,19 +340,60 @@ def save_to_board(request: HttpRequest, score_id: int) -> Status[Application]:
     return Status(201, application)
 
 
-class FeedbackIn(Schema):
-    # "up", "down", or empty to take it back.
-    feedback: Literal["up", "down", ""]
-    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+# --- Setting a posting aside
 
 
-@router.put("/{int:score_id}/feedback", response=FeedItem)
+class DismissalIn(Schema):
+    # Why, when the person says; empty when they do not.
+    reason: DismissReason = DismissReason.NONE
+
+
+@router.put("/{int:score_id}/dismissal", response=FeedItem)
 @demo_denied
-def give_feedback(request: HttpRequest, score_id: int, payload: FeedbackIn) -> FeedItem:
+def dismiss(request: HttpRequest, score_id: int, payload: DismissalIn) -> FeedItem:
+    """Set the posting aside: ruled out at once with the reason, until it is put back.
+
+    Asked again of a posting already set aside, it changes the reason and nothing else.
+    """
     score = _score(score_id)
-    score.feedback = payload.feedback
-    score.feedback_note = payload.note if payload.feedback else ""
-    score.save(update_fields=["feedback", "feedback_note", "updated_at"])
+    if score.application_id is not None:
+        raise HttpError(409, "This posting is on your board: close it there instead.")
+    if score.eliminated and score.dismissed_at is None:
+        raise HttpError(409, "Your filters have already ruled this posting out.")
+    score.dismissed_at = score.dismissed_at or timezone.now()
+    score.dismissed_reason = payload.reason
+    # Not waiting for the next ranking run, as for a hidden company. The score and verdicts stay
+    # until that run, which treats it like any posting ruled out.
+    score.eliminated = True
+    score.eliminations = [dismissal(payload.reason)]
+    score.save(
+        update_fields=[
+            "dismissed_at",
+            "dismissed_reason",
+            "eliminated",
+            "eliminations",
+            "updated_at",
+        ]
+    )
+    return FeedItem(**_item(score, _extractions([score]).get(score.posting_id)))
+
+
+@router.delete("/{int:score_id}/dismissal", response=FeedItem)
+@demo_denied
+def put_back(request: HttpRequest, score_id: int) -> FeedItem:
+    """The posting comes back at once, filtered like any other, with the score it had."""
+    score = _score(score_id)
+    if score.dismissed_at is None:
+        raise HttpError(409, "This posting was not set aside.")
+    score.dismissed_at, score.dismissed_reason = None, DismissReason.NONE
+    score.save(update_fields=["dismissed_at", "dismissed_reason", "updated_at"])
+    try:
+        person = load_person(current_user_id())
+    except pydantic.ValidationError:
+        # Stored weights the scorer does not know: it waits, ruled out, for the next run that
+        # can read them, like everything else.
+        return FeedItem(**_item(score, _extractions([score]).get(score.posting_id)))
+    back_in_play(person, [score], settings.DEFAULT_CURRENCY)
     return FeedItem(**_item(score, _extractions([score]).get(score.posting_id)))
 
 

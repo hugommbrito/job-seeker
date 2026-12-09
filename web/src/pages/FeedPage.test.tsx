@@ -56,8 +56,8 @@ function item(overrides: Record<string, unknown> = {}) {
     ],
     seniority: "match",
     risks: ["Asks for French, which is not in the evidence."],
-    feedback: "",
-    feedback_note: "",
+    dismissed_at: null,
+    dismissed_reason: "",
     application_id: null,
     judged_at: "2026-11-29T12:00:00Z",
     ...overrides,
@@ -228,15 +228,15 @@ describe("FeedPage", () => {
     expect(screen.queryByRole("button", { name: "Hide Example Corp" })).not.toBeInTheDocument();
   });
 
-  it("saves to the board, keeps a thumb and hides a company", async () => {
+  it("saves to the board, sets a posting aside with a reason or none, and hides a company", async () => {
     document.cookie = "csrftoken=token";
     const requests = serve({
       ...QUIET,
       "GET /api/hidden-companies": () =>
         json(200, [{ id: 5, name: "Hidden Ltd", created_at: "2026-11-20T15:00:00Z" }]),
-      "GET /api/feed": () => json(200, feed([item({ feedback: "up" })])),
+      "GET /api/feed": () => json(200, feed([item()])),
       "POST /api/feed/41/save": () => json(201, {}),
-      "PUT /api/feed/41/feedback": () => json(200, item()),
+      "PUT /api/feed/41/dismissal": () => json(200, item()),
       "POST /api/feed/41/hide-company": () =>
         json(201, { id: 6, name: "Example Corp", created_at: "2026-11-29T15:00:00Z" }),
       "DELETE /api/hidden-companies/5": () => empty(),
@@ -247,16 +247,15 @@ describe("FeedPage", () => {
     await user.click(await screen.findByRole("button", { name: "Save to board" }));
     expect(requests.some((r) => r.method === "POST" && r.url.endsWith("/api/feed/41/save"))).toBe(true);
 
-    expect(screen.getByRole("button", { name: "Good match: Data Analyst" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await user.click(screen.getByRole("button", { name: "Poor match: Data Analyst" }));
-    await user.click(screen.getByRole("button", { name: "Good match: Data Analyst" }));
-    const thumbs = requests.filter((r) => r.method === "PUT");
-    expect(await thumbs[0]?.json()).toEqual({ feedback: "down", note: "" });
-    // Pressing the thumb already given takes it back.
-    expect(await thumbs[1]?.json()).toEqual({ feedback: "", note: "" });
+    // One tap opens the reasons, one more picks one; a reason is asked for, never required.
+    await user.click(screen.getByRole("button", { name: "Not for me: Data Analyst" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Not the kind of work I do" }));
+    await user.click(screen.getByRole("button", { name: "Not for me: Data Analyst" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Skip the reason" }));
+    const asides = requests.filter((r) => r.method === "PUT");
+    expect(asides.every((r) => r.url.endsWith("/api/feed/41/dismissal"))).toBe(true);
+    expect(await asides[0]?.json()).toEqual({ reason: "wrong_role" });
+    expect(await asides[1]?.json()).toEqual({ reason: "" });
 
     await user.click(screen.getByRole("button", { name: "Hide Example Corp" }));
     expect(requests.some((r) => r.url.endsWith("/api/feed/41/hide-company"))).toBe(true);
@@ -270,6 +269,43 @@ describe("FeedPage", () => {
     expect(hidden.compareDocumentPosition(posting) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("says why a posting was set aside and puts it back", async () => {
+    document.cookie = "csrftoken=token";
+    const aside = item({
+      score: null,
+      stage: "filtered",
+      eliminated: true,
+      eliminations: [{ reason: "dismissed", why: "wrong_role" }],
+      dismissed_at: "2026-12-09T12:00:00Z",
+      dismissed_reason: "wrong_role",
+    });
+    const unexplained = item({
+      id: 42,
+      posting: posting({ id: 8, title: "BI Analyst" }),
+      eliminated: true,
+      eliminations: [{ reason: "dismissed" }],
+      dismissed_at: "2026-12-09T12:00:00Z",
+    });
+    const requests = serve({
+      ...QUIET,
+      "GET /api/feed": () => json(200, feed([aside, unexplained])),
+      "DELETE /api/feed/41/dismissal": () => json(200, item()),
+    });
+    const user = userEvent.setup();
+    page();
+
+    expect(await screen.findByText("You set it aside: not the kind of work you do.")).toBeInTheDocument();
+    expect(screen.getByText("You set it aside.")).toBeInTheDocument();
+    // Neither is offered again: it is already set aside, and a company is hidden from a posting
+    // still in play.
+    expect(screen.queryByRole("button", { name: /Not for me/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hide Example Corp" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Put back: Data Analyst" }));
+    expect(requests.some((r) => r.method === "DELETE" && r.url.endsWith("/api/feed/41/dismissal"))).toBe(
+      true,
+    );
+  });
+
   it("links a saved posting to its place on the board", async () => {
     serve({ ...QUIET, "GET /api/feed": () => json(200, feed([item({ application_id: 12 })])) });
     page();
@@ -278,6 +314,8 @@ describe("FeedPage", () => {
       "/applications/12",
     );
     expect(screen.queryByRole("button", { name: "Save to board" })).not.toBeInTheDocument();
+    // On the board, the board decides: it is not set aside from here.
+    expect(screen.queryByRole("button", { name: /Not for me/ })).not.toBeInTheDocument();
   });
 
   it("asks once for a company's office in a city, with what is known filled in", async () => {

@@ -1393,7 +1393,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/feed/{score_id}/feedback": {
+    "/api/feed/{score_id}/dismissal": {
         parameters: {
             query?: never;
             header?: never;
@@ -1401,10 +1401,19 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Give Feedback */
-        put: operations["apps_ranking_api_give_feedback"];
+        /**
+         * Dismiss
+         * @description Set the posting aside: ruled out at once with the reason, until it is put back.
+         *
+         *     Asked again of a posting already set aside, it changes the reason and nothing else.
+         */
+        put: operations["apps_ranking_api_dismiss"];
         post?: never;
-        delete?: never;
+        /**
+         * Put Back
+         * @description The posting comes back at once, filtered like any other, with the score it had.
+         */
+        delete: operations["apps_ranking_api_put_back"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3235,6 +3244,20 @@ export interface components {
             summary: string;
         };
         /**
+         * DismissReason
+         * @description Why the person set a posting aside. Empty when they gave no reason.
+         *
+         *     The ones about the posting's fit are what the next set of labels asks about first; "company"
+         *     is about the employer, not the ranking (ADR 0066).
+         * @enum {string}
+         */
+        DismissReason: "" | "wrong_role" | "seniority" | "place" | "pay" | "company" | "other";
+        /** DismissalIn */
+        DismissalIn: {
+            /** @default  */
+            reason: components["schemas"]["DismissReason"];
+        };
+        /**
          * DocumentKind
          * @enum {string}
          */
@@ -3426,16 +3449,15 @@ export interface components {
             };
             /** Description Text */
             description_text: string;
+            /** Dismissed At */
+            dismissed_at: string | null;
+            dismissed_reason: components["schemas"]["DismissReason"];
             /** Eliminated */
             eliminated: boolean;
             /** Eliminations */
             eliminations: {
                 [key: string]: unknown;
             }[];
-            /** Feedback */
-            feedback: string;
-            /** Feedback Note */
-            feedback_note: string;
             /** Id */
             id: number;
             /** Judged At */
@@ -3475,16 +3497,15 @@ export interface components {
             components: {
                 [key: string]: number | null;
             };
+            /** Dismissed At */
+            dismissed_at: string | null;
+            dismissed_reason: components["schemas"]["DismissReason"];
             /** Eliminated */
             eliminated: boolean;
             /** Eliminations */
             eliminations: {
                 [key: string]: unknown;
             }[];
-            /** Feedback */
-            feedback: string;
-            /** Feedback Note */
-            feedback_note: string;
             /** Id */
             id: number;
             /** Judged At */
@@ -3528,19 +3549,6 @@ export interface components {
             snippets: number;
             /** Waiting */
             waiting: number;
-        };
-        /** FeedbackIn */
-        FeedbackIn: {
-            /**
-             * Feedback
-             * @enum {string}
-             */
-            feedback: "up" | "down" | "";
-            /**
-             * Note
-             * @default
-             */
-            note: string;
         };
         /**
          * FieldType
@@ -7736,7 +7744,7 @@ export interface operations {
             };
         };
     };
-    apps_ranking_api_give_feedback: {
+    apps_ranking_api_dismiss: {
         parameters: {
             query?: never;
             header?: never;
@@ -7747,9 +7755,31 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FeedbackIn"];
+                "application/json": components["schemas"]["DismissalIn"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedItem"];
+                };
+            };
+        };
+    };
+    apps_ranking_api_put_back: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                score_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

@@ -198,18 +198,18 @@ def test_unfollowing_takes_a_companys_postings_out_of_the_lists_and_keeps_what_w
     counts = _feed(client)
     assert (counts["ranked"], counts["ruled_out"]) == (1, 1)
     (item,) = counts["items"]
-    client.put(f"/api/feed/{item['id']}/feedback", data={"feedback": "up"}, content_type=JSON)
+    _set_aside(client, item, "pay")
 
     with tenant_context(person.pk):
         Watch.objects.all().delete()
     assert _feed(client) == EMPTY
     assert _feed(client, "ruled_out")["items"] == []
 
-    # Following again brings them back as they were, the thumb included.
+    # Following again brings them back as they were, what the person said included.
     with tenant_context(person.pk):
         Watch.objects.create(company=company)
-    (back,) = _feed(client)["items"]
-    assert (back["id"], back["feedback"], back["score"]) == (item["id"], "up", item["score"])
+    back = {entry["id"]: entry for entry in _feed(client, "ruled_out")["items"]}[item["id"]]
+    assert (back["dismissed_reason"], back["score"]) == ("pay", item["score"])
 
 
 def test_saving_to_the_board_makes_an_application_with_its_own_copy(
@@ -269,18 +269,87 @@ def test_deleting_the_application_puts_the_posting_back_in_the_list(
     assert client.post(f"/api/feed/{item['id']}/save").status_code == 201
 
 
-def test_thumbs_are_kept_and_change_no_score(client, person, company, gateway):
+def _set_aside(client, item, reason=None):
+    body = {} if reason is None else {"reason": reason}
+    return client.put(f"/api/feed/{item['id']}/dismissal", data=body, content_type=JSON)
+
+
+def test_a_posting_set_aside_is_ruled_out_at_once_with_the_reason_and_comes_back_with_its_score(
+    client, person, company, gateway
+):
     make_posting(company)
+    make_posting(company, text=TEXT + "\nA second one.")
+    rank_and_judge(person)
+    (item, other) = _feed(client)["items"]
+    with tenant_context(person.pk):
+        calls = LlmCall.objects.count()
+
+    aside = _set_aside(client, item, "wrong_role")
+    assert aside.status_code == 200
+    assert aside.json()["eliminations"] == [{"reason": "dismissed", "why": "wrong_role"}]
+    assert (aside.json()["dismissed_reason"], aside.json()["score"]) == (
+        "wrong_role",
+        item["score"],
+    )
+    counts = _feed(client, "ruled_out")
+    assert (counts["ranked"], counts["ruled_out"]) == (1, 1)
+    assert counts["items"][0]["id"] == item["id"]
+    # Asked again, only the reason changes: when it was set aside stays.
+    again = _set_aside(client, item).json()
+    assert again["eliminations"] == [{"reason": "dismissed"}]
+    assert (again["dismissed_reason"], again["dismissed_at"]) == ("", aside.json()["dismissed_at"])
+    assert _set_aside(client, item, "vibes").status_code == 422
+
+    # A ranking run keeps it out, and takes its score off like any posting ruled out.
+    pipeline.rank(person.pk, None)
+    (kept,) = _feed(client, "ruled_out")["items"]
+    assert (kept["eliminations"], kept["score"]) == ([{"reason": "dismissed"}], None)
+    assert judging.judge(person.pk, nowhere())["judged"] == 0, "not judged a second time"
+
+    # Put back: the score its stored verdicts make, at once, with no model call.
+    back = client.delete(f"/api/feed/{item['id']}/dismissal")
+    assert back.status_code == 200
+    assert (back.json()["eliminated"], back.json()["dismissed_at"]) == (False, None)
+    ranked = {entry["id"]: entry["score"] for entry in _feed(client)["items"]}
+    assert ranked == pytest.approx({item["id"]: item["score"], other["id"]: other["score"]})
+    with tenant_context(person.pk):
+        assert LlmCall.objects.count() == calls
+    assert client.delete(f"/api/feed/{item['id']}/dismissal").status_code == 409
+
+
+def test_a_posting_on_the_board_or_ruled_out_by_a_filter_is_not_set_aside(
+    client, person, company, gateway
+):
+    make_posting(company)
+    make_posting(company, text=TEXT + "\nTwo.", workplace_type="onsite")
+    with tenant_context(person.pk):
+        Profile.objects.create(hard={"workplace_types": ["remote"]})
     rank_and_judge(person)
     (item,) = _feed(client)["items"]
-    url = f"/api/feed/{item['id']}/feedback"
+    (ruled_out,) = _feed(client, "ruled_out")["items"]
 
-    down = client.put(url, data={"feedback": "down", "note": "Too junior"}, content_type=JSON)
-    assert (down.json()["feedback"], down.json()["feedback_note"]) == ("down", "Too junior")
-    assert down.json()["score"] == item["score"]
-    cleared = client.put(url, data={"feedback": ""}, content_type=JSON).json()
-    assert (cleared["feedback"], cleared["feedback_note"]) == ("", "")
-    assert client.put(url, data={"feedback": "meh"}, content_type=JSON).status_code == 422
+    assert _set_aside(client, ruled_out, "pay").status_code == 409
+    assert client.post(f"/api/feed/{item['id']}/save").status_code == 201
+    assert _set_aside(client, item, "pay").status_code == 409
+    with tenant_context(person.pk):
+        assert not PostingScore.objects.filter(dismissed_at__isnull=False).exists()
+
+
+def test_a_company_hidden_and_shown_again_leaves_a_posting_set_aside_where_it_was(
+    client, person, company, gateway
+):
+    make_posting(company)
+    make_posting(company, text=TEXT + "\nA second one.")
+    rank_and_judge(person)
+    (item, other) = _feed(client)["items"]
+    assert _set_aside(client, item, "seniority").status_code == 200
+
+    assert client.post(f"/api/feed/{other['id']}/hide-company").status_code == 201
+    (listed,) = client.get("/api/hidden-companies").json()
+    assert client.delete(f"/api/hidden-companies/{listed['id']}").status_code == 204
+    after = {entry["id"]: entry["eliminations"] for entry in _feed(client, "ruled_out")["items"]}
+    assert after == {item["id"]: [{"reason": "dismissed", "why": "seniority"}]}
+    assert [entry["id"] for entry in _feed(client)["items"]] == [other["id"]]
 
 
 def test_hiding_a_company_removes_its_postings_at_once_and_only_for_that_person(
@@ -685,17 +754,15 @@ def test_another_persons_feed_is_out_of_reach_and_the_guests_is_empty(
     assert other.get(f"/api/feed/{item['id']}").status_code == 404
     assert other.post(f"/api/feed/{item['id']}/save").status_code == 404
     assert other.post(f"/api/feed/{item['id']}/hide-company").status_code == 404
-    assert (
-        other.put(
-            f"/api/feed/{item['id']}/feedback", data={"feedback": "up"}, content_type=JSON
-        ).status_code
-        == 404
-    )
+    assert _set_aside(other, item, "pay").status_code == 404
+    assert other.delete(f"/api/feed/{item['id']}/dismissal").status_code == 404
 
     guest = client_for(make_user(role=Role.DEMO))
     assert _feed(guest)["items"] == []
     assert guest.get("/api/reviews").json() == []
     assert guest.get("/api/hidden-companies").json() == []
     assert guest.post(f"/api/feed/{item['id']}/save").status_code == 403
+    assert _set_aside(guest, item, "pay").status_code == 403
     with tenant_context(person.pk):
         assert PostingScore.objects.get().application_id is None
+        assert PostingScore.objects.get().dismissed_at is None

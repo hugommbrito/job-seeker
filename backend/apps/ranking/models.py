@@ -50,6 +50,22 @@ class ScoreStage(models.TextChoices):
     JUDGED = "judged", "Judged"
 
 
+class DismissReason(models.TextChoices):
+    """Why the person set a posting aside. Empty when they gave no reason.
+
+    The ones about the posting's fit are what the next set of labels asks about first; "company"
+    is about the employer, not the ranking (ADR 0066).
+    """
+
+    NONE = "", "No reason given"
+    WRONG_ROLE = "wrong_role", "Not the kind of work I do"
+    SENIORITY = "seniority", "Wrong level"
+    PLACE = "place", "Location or workplace"
+    PAY = "pay", "Pay"
+    COMPANY = "company", "Not this company or team"
+    OTHER = "other", "Something else"
+
+
 class PostingScore(TenantModel):
     posting = models.ForeignKey(JobPosting, on_delete=models.CASCADE, related_name="scores")
     stage = models.CharField(max_length=12, choices=ScoreStage.choices, default=ScoreStage.FILTERED)
@@ -86,10 +102,12 @@ class PostingScore(TenantModel):
         on_delete=models.SET_NULL,
         related_name="posting_scores",
     )
-    # What the person thought of seeing it: "up" or "down", and why in their own words. It
-    # feeds the next set of labels, never the score it is shown beside.
-    feedback = models.CharField(max_length=4, blank=True, default="", db_default="")
-    feedback_note = models.CharField(max_length=500, blank=True, default="", db_default="")
+    # Set aside by the person: "not for me", and why. Ruled out with the reason "dismissed" until
+    # they put it back. It never changes the score; it chooses what the next labels ask about.
+    dismissed_at = models.DateTimeField(null=True, blank=True)
+    dismissed_reason = models.CharField(
+        max_length=16, choices=DismissReason.choices, blank=True, default="", db_default=""
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -97,8 +115,8 @@ class PostingScore(TenantModel):
         constraints: ClassVar = [
             models.UniqueConstraint(fields=["user", "posting"], name="posting_score_once"),
             models.CheckConstraint(
-                condition=models.Q(feedback__in=["", "up", "down"]),
-                name="posting_score_feedback_valid",
+                condition=models.Q(dismissed_reason__in=DismissReason.values),
+                name="posting_score_dismissed_reason_valid",
             ),
             models.CheckConstraint(
                 condition=models.Q(stage__in=ScoreStage.values), name="posting_score_stage_valid"
@@ -199,7 +217,8 @@ class GoldenLabel(TenantModel):
 
     A fit from 1 to 5, and a verdict on each must-have requirement. Given without seeing what
     the ranking said, so that it measures the ranking instead of repeating it. Labels are frozen
-    into a versioned set before an evaluation; a thumb in the feed never changes one.
+    into a versioned set before an evaluation; setting a posting aside in the feed never changes
+    one, it only puts the posting first in line to be labelled.
     """
 
     posting = models.ForeignKey(JobPosting, on_delete=models.CASCADE, related_name="+")

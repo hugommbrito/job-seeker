@@ -6,15 +6,15 @@ import {
   ChevronDownIcon,
   CircleHelpIcon,
   EyeIcon,
+  EyeOffIcon,
   HourglassIcon,
   InfoIcon,
   ListFilterIcon,
   ListOrderedIcon,
   type LucideIcon,
   MapPinIcon,
-  ThumbsDownIcon,
-  ThumbsUpIcon,
   TriangleAlertIcon,
+  Undo2Icon,
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
@@ -32,10 +32,11 @@ import {
   useHiddenCompanies,
   useHideCompany,
   useLookUpOffice,
+  usePutBack,
   useReviews,
   useSaveToBoard,
+  useSetAside,
   useShowCompanyAgain,
-  useThumb,
 } from "@/api/feed";
 import { useCanWrite } from "@/auth/user";
 import { Evidence } from "@/components/common/Evidence";
@@ -44,11 +45,20 @@ import { SegmentedTabs } from "@/components/common/SegmentedTabs";
 import { Page, PageHeader, Section } from "@/components/layout/Page";
 import { Callout, EmptyState, ErrorAlert, FormError, Loading } from "@/components/layout/States";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatInstant } from "@/lib/dates";
 import { VERDICT_FILLS } from "@/lib/evidence";
 import {
+  DISMISS_REASONS,
   eliminationText,
   FLAG_LABELS,
   notEvaluatedText,
@@ -222,23 +232,61 @@ function Explanation({ item }: { item: FeedItem }) {
   );
 }
 
+/** "Not for me", with a reason picked in one more tap. The reason is asked for, not required. */
+function SetAside({ item, setAside }: { item: FeedItem; setAside: ReturnType<typeof useSetAside> }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={`Not for me: ${item.posting.title}`}
+          disabled={setAside.isPending}
+        >
+          <EyeOffIcon aria-hidden="true" />
+          Not for me
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-56">
+        <DropdownMenuLabel>Why not?</DropdownMenuLabel>
+        {DISMISS_REASONS.map(([reason, label]) => (
+          <DropdownMenuItem key={reason} onSelect={() => setAside.mutate({ id: item.id, reason })}>
+            {label}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => setAside.mutate({ id: item.id, reason: "" })}>
+          Skip the reason
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function Actions({ item }: { item: FeedItem }) {
   const save = useSaveToBoard();
-  const thumb = useThumb();
+  const setAside = useSetAside();
+  const putBack = usePutBack();
   const hide = useHideCompany();
   const { title, company_name: company } = item.posting;
-  const error = save.error ?? thumb.error ?? hide.error;
-
-  function give(feedback: "up" | "down") {
-    // Pressing the same thumb again takes it back.
-    thumb.mutate({ id: item.id, feedback: item.feedback === feedback ? "" : feedback });
-  }
+  const error = save.error ?? setAside.error ?? putBack.error ?? hide.error;
 
   // Its buttons join the row of the item's footer, so on a phone the toggle beside them can
   // share their last line instead of taking one of its own.
   return (
     <div className="contents">
-      {item.application_id === null ? (
+      {item.dismissed_at !== null ? (
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={`Put back: ${title}`}
+          disabled={putBack.isPending}
+          onClick={() => putBack.mutate(item.id)}
+        >
+          <Undo2Icon aria-hidden="true" />
+          Put back
+        </Button>
+      ) : item.application_id === null ? (
         <Button size="sm" disabled={save.isPending} onClick={() => save.mutate(item.id)}>
           <BookmarkPlusIcon aria-hidden="true" />
           Save to board
@@ -251,24 +299,7 @@ function Actions({ item }: { item: FeedItem }) {
           </Link>
         </Button>
       )}
-      <Button
-        size="icon-sm"
-        variant={item.feedback === "up" ? "default" : "outline"}
-        aria-label={`Good match: ${title}`}
-        aria-pressed={item.feedback === "up"}
-        onClick={() => give("up")}
-      >
-        <ThumbsUpIcon className="size-4" aria-hidden="true" />
-      </Button>
-      <Button
-        size="icon-sm"
-        variant={item.feedback === "down" ? "default" : "outline"}
-        aria-label={`Poor match: ${title}`}
-        aria-pressed={item.feedback === "down"}
-        onClick={() => give("down")}
-      >
-        <ThumbsDownIcon className="size-4" aria-hidden="true" />
-      </Button>
+      {!item.eliminated && item.application_id === null && <SetAside item={item} setAside={setAside} />}
       {company && !item.eliminated && (
         <Button
           size="sm"

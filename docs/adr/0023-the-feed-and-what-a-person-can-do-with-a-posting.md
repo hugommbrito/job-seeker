@@ -60,3 +60,5 @@ the first other person's row.
   together.
 - Since [ADR 0037](0037-a-company-shown-again-has-its-postings-back-at-once.md), showing a company again takes effect at
   once and gives a judged posting its score back.
+- Since [ADR 0066](0066-a-posting-is-set-aside-with-a-reason-and-what-a-person-answered-is-labelled-first.md), the thumbs
+  are replaced by setting a posting aside with a reason, which rules it out until it is put back.

@@ -14,7 +14,7 @@ export type Review = components["schemas"]["ReviewOut"];
 export type Lookup = components["schemas"]["LookupOut"];
 export type OfficeInput = components["schemas"]["OfficeIn"];
 export type FeedView = "ranked" | "waiting" | "ruled_out";
-export type Thumb = "up" | "down" | "";
+export type DismissReason = components["schemas"]["DismissReason"];
 
 const FEED_KEY = ["feed"] as const;
 const HIDDEN_KEY = ["hidden-companies"] as const;
@@ -78,15 +78,29 @@ export function useSaveToBoard() {
   });
 }
 
-export function useThumb() {
+/** "Not for me": the posting is set aside, with the reason the person gave, if any. */
+export function useSetAside() {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: async (input: { id: number; feedback: Thumb }): Promise<void> => {
-      const { error, response } = await api.PUT("/api/feed/{score_id}/feedback", {
+    mutationFn: async (input: { id: number; reason: DismissReason }): Promise<void> => {
+      const { error, response } = await api.PUT("/api/feed/{score_id}/dismissal", {
         params: { path: { score_id: input.id } },
-        body: { feedback: input.feedback, note: "" },
+        body: { reason: input.reason },
       });
-      if (!response.ok) fail(response, error, "Could not keep your answer.");
+      if (!response.ok) fail(response, error, "Could not set the posting aside.");
+    },
+    onSuccess: refresh,
+  });
+}
+
+export function usePutBack() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> => {
+      const { error, response } = await api.DELETE("/api/feed/{score_id}/dismissal", {
+        params: { path: { score_id: id } },
+      });
+      if (!response.ok) fail(response, error, "Could not put the posting back.");
     },
     onSuccess: refresh,
   });

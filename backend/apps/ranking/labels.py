@@ -4,6 +4,10 @@ The labelling screen shows a sample drawn evenly from three places a posting can
 out by a filter, passed and not judged, and judged. Sampling only the top of the feed would
 measure the judge and never the filters, which is where a good posting disappears quietly.
 
+Within each place, a posting the person already answered comes first: one they saved to their
+board, or set aside for a reason about the posting itself (ADR 0066). Those answers say which
+postings the ranking may have placed wrong; the label, given blind, says how wrong.
+
 Nothing here returns a score or a verdict. A label given while looking at the ranking's own
 answer would agree with it, and the evaluation would then measure nothing.
 """
@@ -14,7 +18,7 @@ import hashlib
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from django.db.models import F, QuerySet
+from django.db.models import Case, F, IntegerField, Q, QuerySet, Value, When
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from ninja import Field, Query, Router, Schema, Status
@@ -24,7 +28,14 @@ from pydantic import StringConstraints
 from apps.accounts.demo import demo_denied, demo_readable
 from apps.ranking.api import PostingBrief, _brief
 from apps.ranking.extraction import PROMPT_VERSION as EXTRACTION_VERSION
-from apps.ranking.models import GoldenLabel, PostingExtraction, PostingScore, ScoreStage, Stratum
+from apps.ranking.models import (
+    DismissReason,
+    GoldenLabel,
+    PostingExtraction,
+    PostingScore,
+    ScoreStage,
+    Stratum,
+)
 
 router = Router(tags=["labels"])
 
@@ -79,10 +90,26 @@ class LabelIn(Schema):
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
 
 
+def _was_judged(score: PostingScore) -> bool:
+    # A ranking run takes the stage and the score off a posting ruled out; the verdicts stay.
+    return score.verdicts is not None and score.judged_at is not None
+
+
 def stratum_of(score: PostingScore) -> Stratum:
+    if score.dismissed_at is not None:
+        # Set aside by the person, not ruled out by a filter: where the ranking had it.
+        return Stratum.JUDGED if _was_judged(score) else Stratum.NOT_JUDGED
     if score.eliminated:
         return Stratum.RULED_OUT
     return Stratum.JUDGED if score.stage == ScoreStage.JUDGED else Stratum.NOT_JUDGED
+
+
+# The person already answered: they saved it, or set it aside for something about the posting.
+ANSWERED = Q(application__isnull=False) | (
+    Q(dismissed_at__isnull=False) & ~Q(dismissed_reason=DismissReason.COMPANY)
+)
+SET_ASIDE_JUDGED = Q(dismissed_at__isnull=False, verdicts__isnull=False, judged_at__isnull=False)
+ANSWERED_FIRST = Case(When(ANSWERED, then=Value(0)), default=Value(1), output_field=IntegerField())
 
 
 def _scores() -> QuerySet[PostingScore]:
@@ -102,18 +129,22 @@ def _shuffled(scores: list[PostingScore]) -> list[PostingScore]:
 def _candidates(stratum: Stratum, limit: int) -> list[PostingScore]:
     scores = _scores().filter(posting__closed_at__isnull=True)
     if stratum == Stratum.JUDGED:
-        judged = scores.filter(eliminated=False, stage=ScoreStage.JUDGED)
-        return list(judged.order_by(F("score").desc(nulls_last=True), "id")[:limit])
+        judged = scores.filter(Q(eliminated=False, stage=ScoreStage.JUDGED) | SET_ASIDE_JUDGED)
+        return list(judged.order_by(ANSWERED_FIRST, F("score").desc(nulls_last=True), "id")[:limit])
     if stratum == Stratum.RULED_OUT:
         ruled_out = [
             score
-            for score in scores.filter(eliminated=True)
+            for score in scores.filter(eliminated=True, dismissed_at__isnull=True)
             # Hidden by the person's own choice: there is no filter to check there.
             if not any(entry.get("reason") == "hidden_company" for entry in score.eliminations)
         ]
         return _shuffled(ruled_out)[:limit]
-    waiting = scores.filter(eliminated=False).exclude(stage=ScoreStage.JUDGED)
-    return _shuffled(list(waiting))[:limit]
+    waiting = scores.filter(
+        (Q(eliminated=False) & ~Q(stage=ScoreStage.JUDGED))
+        | (Q(dismissed_at__isnull=False) & ~SET_ASIDE_JUDGED)
+    )
+    answered, others = waiting.filter(ANSWERED), waiting.exclude(ANSWERED)
+    return (_shuffled(list(answered)) + _shuffled(list(others)))[:limit]
 
 
 def _must_haves(posting_ids: list[int]) -> dict[int, list[dict[str, str]]]:
