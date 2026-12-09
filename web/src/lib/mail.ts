@@ -1,8 +1,24 @@
-import type { Proposal } from "@/api/mail";
+import type { Proposal, ProposalStatus } from "@/api/mail";
 import { isOutcome, isStage, OUTCOME_LABELS, STAGE_LABELS, STAGES } from "@/lib/stages";
 import { OUTCOME_TONES, STAGE_TONES, type Tone } from "@/lib/tones";
 
 type Authentication = Proposal["message"]["authentication"];
+
+const LISTS: readonly ProposalStatus[] = ["pending", "approved", "dismissed"];
+
+/**
+ * Which of the inbox's lists a page is showing or was opened from, kept in the address as
+ * `?status=`, so an email can step to its neighbours in that list and lead back to it. Without
+ * one (a link from the digest, a notification or a card) it is the list waiting for a decision.
+ */
+export function inboxList(value: string | null): ProposalStatus {
+  return LISTS.find((status) => status === value) ?? "pending";
+}
+
+/** The address's query for `list`: nothing for the default one. */
+export function inboxQuery(list: ProposalStatus): string {
+  return list === "pending" ? "" : `?status=${list}`;
+}
 
 /** What the person's own mail provider found when the message arrived. */
 export function authSummary(auth: Authentication): { text: string; trusted: boolean } {

@@ -1,19 +1,24 @@
 import {
   ArchiveIcon,
   CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CircleCheckIcon,
   EyeOffIcon,
+  type LucideIcon,
   ScanTextIcon,
 } from "lucide-react";
 import { Fragment, type FormEvent, type ReactNode, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { useApplications } from "@/api/applications";
 import {
+  type Proposal,
   type ProposalDetail,
   useApproveProposal,
   useDismissProposal,
   useProposal,
+  useProposals,
 } from "@/api/mail";
 import { useCanWrite } from "@/auth/user";
 import { Tag } from "@/components/common/Tag";
@@ -25,7 +30,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { formatDay, formatInstant } from "@/lib/dates";
-import { ADMITTED, changeFor, changeText, linkText, proposalTitle, WHY } from "@/lib/mail";
+import {
+  ADMITTED,
+  changeFor,
+  changeText,
+  inboxList,
+  inboxQuery,
+  linkText,
+  proposalTitle,
+  WHY,
+} from "@/lib/mail";
 import { isStage, STAGE_LABELS } from "@/lib/stages";
 import { cn } from "@/lib/utils";
 
@@ -153,7 +167,14 @@ function Reading({ proposal }: { proposal: ProposalDetail }) {
   );
 }
 
-function Decision({ proposal }: { proposal: ProposalDetail }) {
+function Decision({
+  proposal,
+  onDecided,
+}: {
+  proposal: ProposalDetail;
+  /** Called once the server has recorded the decision, with the email as it now stands. */
+  onDecided: (decided: Proposal) => void;
+}) {
   const approve = useApproveProposal(proposal.id);
   const dismiss = useDismissProposal(proposal.id);
   const applications = useApplications();
@@ -188,14 +209,17 @@ function Decision({ proposal }: { proposal: ProposalDetail }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    approve.mutate({
-      application_id: choice && choice !== NEW_CARD ? Number(choice) : null,
-      create: choice === NEW_CARD,
-      apply_change: applyChange,
-      interview_on: interviewOn || null,
-      company_name: choice === NEW_CARD ? company : "",
-      role_title: choice === NEW_CARD ? role : "",
-    });
+    approve.mutate(
+      {
+        application_id: choice && choice !== NEW_CARD ? Number(choice) : null,
+        create: choice === NEW_CARD,
+        apply_change: applyChange,
+        interview_on: interviewOn || null,
+        company_name: choice === NEW_CARD ? company : "",
+        role_title: choice === NEW_CARD ? role : "",
+      },
+      { onSuccess: onDecided },
+    );
   }
 
   return (
@@ -317,7 +341,7 @@ function Decision({ proposal }: { proposal: ProposalDetail }) {
           <CheckIcon aria-hidden="true" />
           Approve
         </Button>
-        <Button type="button" variant="ghost" size="lg" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>
+        <Button type="button" variant="ghost" size="lg" disabled={dismiss.isPending} onClick={() => dismiss.mutate(undefined, { onSuccess: onDecided })}>
           Dismiss
         </Button>
       </div>
@@ -351,10 +375,97 @@ function Outcome({ proposal }: { proposal: ProposalDetail }) {
   );
 }
 
+/** The decision just made on the email before this one, carried here in the history entry. */
+type Decided = { title: string; status: Proposal["status"]; applicationId: number | null };
+
+function DecidedNote({ decided }: { decided: Decided }) {
+  const approved = decided.status === "approved";
+  const Icon = approved ? CircleCheckIcon : ArchiveIcon;
+  return (
+    <p
+      role="status"
+      className={cn(
+        "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-2 text-sm",
+        approved ? "border-success/25 bg-success/5 dark:bg-success/10" : "bg-muted/40",
+      )}
+    >
+      <Icon className={cn("size-4 shrink-0", approved ? "text-success" : "text-muted-foreground")} aria-hidden="true" />
+      <span className="min-w-0 break-words">
+        {approved ? "Approved" : "Dismissed"}: {decided.title}.
+      </span>
+      {approved && decided.applicationId !== null && (
+        <Link className="link" to={`/applications/${decided.applicationId}`}>
+          Open the card
+        </Link>
+      )}
+    </p>
+  );
+}
+
+function Step({ to, label, icon: Icon }: { to: string | null; label: string; icon: LucideIcon }) {
+  const icon = <Icon aria-hidden="true" />;
+  if (to === null) {
+    return (
+      <Button variant="outline" size="icon-sm" disabled aria-label={label}>
+        {icon}
+      </Button>
+    );
+  }
+  return (
+    <Button asChild variant="outline" size="icon-sm">
+      <Link to={to} aria-label={label}>
+        {icon}
+      </Link>
+    </Button>
+  );
+}
+
+/** Steps to the email before or after this one in the list it was opened from. */
+function Pager({ ids, index, query }: { ids: number[]; index: number; query: string }) {
+  const at = (position: number) => (position >= 0 && position < ids.length ? `/inbox/${ids[position]}${query}` : null);
+  return (
+    <nav aria-label="Emails in this list" className="flex items-center gap-1">
+      <Step to={at(index - 1)} label="Previous email" icon={ChevronLeftIcon} />
+      <span className="px-1.5 text-xs text-muted-foreground tabular-nums">
+        {index + 1} of {ids.length}
+      </span>
+      <Step to={at(index + 1)} label="Next email" icon={ChevronRightIcon} />
+    </nav>
+  );
+}
+
 export function ProposalPage() {
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const list = inboxList(params.get("status"));
+  const query = inboxQuery(list);
   const proposal = useProposal(Number(id));
+  const queue = useProposals(list);
   const canWrite = useCanWrite();
+  const navigate = useNavigate();
+  const decided = (useLocation().state as { decided?: Decided } | null)?.decided;
+
+  const ids = queue.data?.map((entry) => entry.id) ?? [];
+  const index = ids.indexOf(Number(id));
+
+  // Straight on to the next email that waits, so a run of them is decided without going back
+  // to the list. `ids` is the list as it was when the button was pressed, still holding this
+  // one; at its end, the one before it is next. With none left, the page stays and shows the
+  // outcome.
+  function onDecided(result: Proposal) {
+    const after = index >= 0 ? (ids[index + 1] ?? ids[index - 1]) : undefined;
+    if (after === undefined) return;
+    const applicationId = result.result.application_id;
+    navigate(`/inbox/${after}${query}`, {
+      state: {
+        decided: {
+          title: proposalTitle(result),
+          status: result.status,
+          applicationId: typeof applicationId === "number" ? applicationId : null,
+        } satisfies Decided,
+      },
+    });
+  }
 
   if (proposal.isPending) return <PageLoading />;
   if (proposal.isError) {
@@ -367,14 +478,21 @@ export function ProposalPage() {
   const data = proposal.data;
   return (
     <Page width="narrow">
+      {decided && <DecidedNote decided={decided} />}
       <PageHeader
-        back={{ to: "/inbox", label: "Back to the inbox" }}
+        back={{ to: `/inbox${query}`, label: "Back to the inbox" }}
         title={proposalTitle(data)}
         description={<p className="text-foreground">{linkText(data)}</p>}
+        actions={index >= 0 && <Pager ids={ids} index={index} query={query} />}
       />
       <Envelope proposal={data} />
       <Reading proposal={data} />
-      {data.status === "pending" ? canWrite && <Decision proposal={data} /> : <Outcome proposal={data} />}
+      {data.status === "pending" ? (
+        // Keyed, so the next email starts its own choices rather than this one's.
+        canWrite && <Decision key={data.id} proposal={data} onDecided={onDecided} />
+      ) : (
+        <Outcome proposal={data} />
+      )}
       <Section title="The email" contentClassName="flex flex-col gap-2">
         {/* Untrusted text, rendered as text: nothing in it is a link or markup here. */}
         <div className="rounded-lg border bg-muted/40 p-4 text-sm leading-relaxed break-words whitespace-pre-wrap dark:bg-muted/20">

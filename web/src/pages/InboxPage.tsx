@@ -6,8 +6,7 @@ import {
   MailCheckIcon,
   MailIcon,
 } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { type Proposal, type ProposalStatus, useInboxCounts, useProposals } from "@/api/mail";
 import { SegmentedTabs } from "@/components/common/SegmentedTabs";
@@ -16,7 +15,7 @@ import { AuthTag } from "@/components/mail/AuthTag";
 import { Page, PageHeader } from "@/components/layout/Page";
 import { EmptyState, ErrorAlert, Loading } from "@/components/layout/States";
 import { formatInstant } from "@/lib/dates";
-import { changeText, linkText, proposalTitle, suggestedMove } from "@/lib/mail";
+import { changeText, inboxList, inboxQuery, linkText, proposalTitle, suggestedMove } from "@/lib/mail";
 
 const VIEWS: { status: ProposalStatus; label: string; empty: string; why?: string; icon: LucideIcon }[] = [
   {
@@ -30,13 +29,13 @@ const VIEWS: { status: ProposalStatus; label: string; empty: string; why?: strin
   { status: "dismissed", label: "Dismissed", empty: "Nothing dismissed", icon: ArchiveIcon },
 ];
 
-function Row({ proposal }: { proposal: Proposal }) {
+function Row({ proposal, list }: { proposal: Proposal; list: ProposalStatus }) {
   const change = changeText(proposal.change);
   const move = suggestedMove(proposal);
   return (
     <li>
       <Link
-        to={`/inbox/${proposal.id}`}
+        to={`/inbox/${proposal.id}${inboxQuery(list)}`}
         className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm shadow-xs transition-[box-shadow,border-color] outline-none hover:border-primary/30 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -78,7 +77,9 @@ function Row({ proposal }: { proposal: Proposal }) {
 }
 
 export function InboxPage() {
-  const [status, setStatus] = useState<ProposalStatus>("pending");
+  // The list is in the address, so an email opened from it can lead back to the same list.
+  const [params, setParams] = useSearchParams();
+  const status = inboxList(params.get("status"));
   const proposals = useProposals(status);
   const counts = useInboxCounts();
   const view = VIEWS.find((entry) => entry.status === status);
@@ -101,7 +102,9 @@ export function InboxPage() {
       />
       <SegmentedTabs
         value={status}
-        onChange={setStatus}
+        onChange={(next) =>
+          setParams(next === "pending" ? {} : { status: next }, { replace: true })
+        }
         options={VIEWS.map((entry) => ({
           value: entry.status,
           label: `${entry.label}${entry.status === "pending" && counts.data ? ` (${counts.data.pending})` : ""}`,
@@ -117,7 +120,7 @@ export function InboxPage() {
       {proposals.data && proposals.data.length > 0 && (
         <ul className="flex flex-col gap-3">
           {proposals.data.map((proposal) => (
-            <Row key={proposal.id} proposal={proposal} />
+            <Row key={proposal.id} proposal={proposal} list={status} />
           ))}
         </ul>
       )}

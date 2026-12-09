@@ -87,11 +87,111 @@ describe("the inbox", () => {
   });
 });
 
+describe("moving through the inbox", () => {
+  it("keeps the list in the address and opens an email within it", async () => {
+    serve({
+      "GET /api/mail/proposals": (request) =>
+        json(200, new URL(request.url).searchParams.get("status") === "approved"
+          ? [proposal({ id: 7, status: "approved" })]
+          : [proposal()]),
+      "GET /api/mail/counts": () => json(200, { pending: 1, unread: 0 }),
+    });
+    const user = userEvent.setup();
+    renderPage(<InboxPage />, { route: "/inbox", path: "/inbox" });
+    expect(await screen.findByRole("link", { name: /Interview invitation/ })).toHaveAttribute("href", "/inbox/9");
+    await user.click(screen.getByRole("tab", { name: "Approved" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/inbox?status=approved");
+    expect(await screen.findByRole("link", { name: /Interview invitation/ })).toHaveAttribute(
+      "href",
+      "/inbox/7?status=approved",
+    );
+  });
+
+  it("steps to the emails before and after in the list it came from", async () => {
+    const list = [proposal({ id: 8 }), proposal({ id: 9 }), proposal({ id: 10 })];
+    serve({
+      "GET /api/mail/proposals/9": () => json(200, DETAIL),
+      "GET /api/mail/proposals": () => json(200, list),
+      "GET /api/applications": () => json(200, []),
+    });
+    renderPage(<ProposalPage />, { route: "/inbox/:id", path: "/inbox/9" });
+    const pager = await screen.findByRole("navigation", { name: "Emails in this list" });
+    expect(pager).toHaveTextContent("2 of 3");
+    expect(screen.getByRole("link", { name: "Previous email" })).toHaveAttribute("href", "/inbox/8");
+    expect(screen.getByRole("link", { name: "Next email" })).toHaveAttribute("href", "/inbox/10");
+    expect(screen.getByRole("link", { name: "Back to the inbox" })).toHaveAttribute("href", "/inbox");
+  });
+
+  it("goes on to the next email once one is approved, saying what was done", async () => {
+    document.cookie = "csrftoken=token";
+    const next = { ...DETAIL, id: 10, reading: { ...DETAIL.reading, company: "Other Corp" } };
+    serve({
+      "GET /api/mail/proposals/9": () => json(200, DETAIL),
+      "GET /api/mail/proposals/10": () => json(200, next),
+      "GET /api/mail/proposals": () => json(200, [proposal({ id: 9 }), proposal({ id: 10 })]),
+      "GET /api/applications": () => json(200, [application({ id: 4, stage: "applied" })]),
+      "POST /api/mail/proposals/9/approve": () =>
+        json(200, { ...proposal(), status: "approved", result: { application_id: 4 } }),
+    });
+    const user = userEvent.setup();
+    renderPage(<ProposalPage />, { route: "/inbox/:id", path: "/inbox/9" });
+    await screen.findByRole("navigation", { name: "Emails in this list" });
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByText("Interview invitation: Other Corp")).toBeInTheDocument();
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/inbox\/10$/);
+    expect(screen.getByText("Approved: Interview invitation: Example Corp.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the card" })).toHaveAttribute("href", "/applications/4");
+  });
+
+  it("goes back one when the last email in the list is dismissed", async () => {
+    document.cookie = "csrftoken=token";
+    serve({
+      "GET /api/mail/proposals/9": () => json(200, DETAIL),
+      "GET /api/mail/proposals/8": () => json(200, { ...DETAIL, id: 8 }),
+      "GET /api/mail/proposals": () => json(200, [proposal({ id: 8 }), proposal({ id: 9 })]),
+      "GET /api/applications": () => json(200, []),
+      "POST /api/mail/proposals/9/dismiss": () => json(200, { ...proposal(), status: "dismissed" }),
+    });
+    const user = userEvent.setup();
+    renderPage(<ProposalPage />, { route: "/inbox/:id", path: "/inbox/9" });
+    await screen.findByRole("navigation", { name: "Emails in this list" });
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(await screen.findByText("Dismissed: Interview invitation: Example Corp.")).toBeInTheDocument();
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/inbox\/8$/);
+    expect(screen.queryByRole("link", { name: "Open the card" })).not.toBeInTheDocument();
+  });
+
+  it("stays on the email with its outcome when it was the last one waiting", async () => {
+    document.cookie = "csrftoken=token";
+    let detail: Record<string, unknown> = DETAIL;
+    serve({
+      "GET /api/mail/proposals/9": () => json(200, detail),
+      "GET /api/mail/proposals": () => json(200, detail.status === "pending" ? [proposal()] : []),
+      "GET /api/applications": () => json(200, [application({ id: 4, stage: "applied" })]),
+      "POST /api/mail/proposals/9/approve": () => {
+        detail = { ...DETAIL, status: "approved", result: { application_id: 4 } };
+        return json(200, detail);
+      },
+    });
+    const user = userEvent.setup();
+    renderPage(<ProposalPage />, { route: "/inbox/:id", path: "/inbox/9" });
+    expect(await screen.findByRole("navigation", { name: "Emails in this list" })).toHaveTextContent("1 of 1");
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByText(/^Approved\./)).toBeInTheDocument();
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/inbox\/9$/);
+    expect(screen.queryByRole("navigation", { name: "Emails in this list" })).not.toBeInTheDocument();
+  });
+});
+
 describe("one email", () => {
   it("shows the email as text and records an interview date only when you give one", async () => {
     document.cookie = "csrftoken=token";
     const requests = serve({
       "GET /api/mail/proposals/9": () => json(200, DETAIL),
+      "GET /api/mail/proposals": () => json(200, [proposal()]),
       "GET /api/applications": () => json(200, [application({ id: 4, stage: "applied" })]),
       "POST /api/mail/proposals/9/approve": () =>
         json(200, { ...proposal(), status: "approved", result: { application_id: 4 } }),
