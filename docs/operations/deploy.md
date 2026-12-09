@@ -1356,6 +1356,8 @@ read-only and logs out.
    does not exist in this mailbox." **Change folders** takes the corrected list, and the account
    shows **Connected** again within a minute. The inbox is `INBOX` on every IMAP server, whatever
    name a mail app shows for it in another language.
+   Seen on 2026-12-08: a Zoho mailbox Failed on the inbox's name in another language, and was
+   Connected again with the corrected list.
 
 ### 11.3 Fetching
 
