@@ -1734,6 +1734,8 @@ the owner sets it.
    schedule, so that with the email limit they add up to less than the account's limit. The
    line under the table says how many calls are kept for what you ask, and the tile "Calls kept
    for what you ask" says the same once saved. Each change is listed under the task's changes.
+   Seen on 2026-12-08: limits on a schedule of 60, 40, 40 and 80 kept 30 of 250 calls for what
+   a person asks, and the tile said so. A limit left empty showed "None" kept, naming the task.
 4. **Verify** a scheduled task stops at its own limit and the evening's work still runs: once
    **Judging a posting** reaches its limit on a schedule, its next calls are listed as "Daily
    limit reached" with the reason `over_task_limit`, and the postings wait in line for the next
