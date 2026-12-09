@@ -9,7 +9,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { CalendarClockIcon, SquareKanbanIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { type Application, useApplications, useTransition } from "@/api/applications";
@@ -41,6 +41,32 @@ import { OUTCOME_TONES, STAGE_TONES, type Tone, TONE_DOTS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
 const CLOSED = "closed";
+
+/**
+ * A dragged card follows the pointer, so the button comes up over the link it went down on and
+ * the browser clicks it. dnd-kit stops that click's propagation for a moment after the drop,
+ * which keeps the router out, but not its default: the browser itself would follow the link and
+ * open the card. This cancels the default for the same moment, and only after a drag.
+ */
+function useNoClickAfterDrag() {
+  const release = useRef<(() => void) | null>(null);
+  useEffect(() => () => release.current?.(), []);
+
+  function onDragStart() {
+    release.current?.();
+    const cancel = (event: MouseEvent) => event.preventDefault();
+    document.addEventListener("click", cancel, { capture: true });
+    release.current = () => document.removeEventListener("click", cancel, { capture: true });
+  }
+  function onDragDone() {
+    const done = release.current;
+    release.current = null;
+    // The click follows the drop in the same task; dnd-kit waits 50 ms before letting clicks
+    // through again, and so does this.
+    setTimeout(() => done?.(), 50);
+  }
+  return { onDragStart, onDragDone };
+}
 
 function DueBadge({ application }: { application: Application }) {
   if (application.outcome !== null) return null;
@@ -183,6 +209,7 @@ export function BoardPage() {
   const move = useTransition();
   const canWrite = useCanWrite();
   const [closing, setClosing] = useState<Application | null>(null);
+  const noClick = useNoClickAfterDrag();
   const sensors = useSensors(
     // A short travel before a drag starts, so a tap on a card still opens it.
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -194,6 +221,7 @@ export function BoardPage() {
   const closed = rows.filter((row) => row.outcome !== null);
 
   async function onDragEnd(event: DragEndEvent) {
+    noClick.onDragDone();
     const target = event.over ? String(event.over.id) : null;
     const application = rows.find((row) => row.id === event.active.id);
     if (!target || !application) return;
@@ -231,7 +259,12 @@ export function BoardPage() {
         </EmptyState>
       )}
       {rows.length > 0 && (
-        <DndContext sensors={sensors} onDragEnd={(event) => void onDragEnd(event)}>
+        <DndContext
+          sensors={sensors}
+          onDragStart={noClick.onDragStart}
+          onDragEnd={(event) => void onDragEnd(event)}
+          onDragCancel={noClick.onDragDone}
+        >
           <div className="-mx-4 flex flex-1 gap-3 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
             {STAGES.map((stage) => (
               <Column

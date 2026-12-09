@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -102,6 +102,24 @@ describe("BoardPage", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Ghosted" }));
     const close = requests.find((request) => request.url.endsWith("/api/applications/2/close"));
     expect(await close?.json()).toEqual({ outcome: "ghosted" });
+  });
+
+  it("stays on the board when a dragged card is dropped, and opens it on a click", async () => {
+    serve({ "GET /api/applications": () => json(200, ROWS) });
+    renderPage(<BoardPage />);
+    const card = await screen.findByRole("link", { name: /Alpha/ });
+    const at = (clientX: number) => ({ isPrimary: true, button: 0, clientX, clientY: 0 });
+    // Past the sensor's six pixels, so this is a drag; the browser then clicks where it ends.
+    fireEvent.pointerDown(card, at(0));
+    fireEvent.pointerMove(document, at(40));
+    fireEvent.pointerUp(document, at(40));
+    // False when the click's default is cancelled: the browser would not follow the link.
+    expect(fireEvent.click(card)).toBe(false);
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/);
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    await userEvent.setup().click(card);
+    expect(screen.getByTestId("location")).toHaveTextContent("/applications/1");
   });
 
   it("offers the guest nothing to change", async () => {
