@@ -885,7 +885,7 @@ point at it.
 2. **Ruled out** names a filter and a fact on every row. If one filter accounts for nearly all of
    them, it is set too tight in **Settings**.
 3. **Save to board** puts the posting on the board as *Saved*; the application's page shows the
-   posting's text.
+   posting's text. Seen on 2026-12-04, on the applications analysed in 10.3.
 4. As the demo account the feed is empty and offers nothing to press.
 5. **Hide this company** on a ranked posting moves the company's postings to **Ruled out** at
    once, and the company is listed at the top of that view. **Show again** puts them back
