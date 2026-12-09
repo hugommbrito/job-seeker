@@ -257,6 +257,29 @@ def test_a_refused_password_is_shown_in_words_and_a_new_one_is_tried(
     assert client.get("/api/mail/accounts").json()[0]["status"] == "connected"
 
 
+def test_a_folder_the_server_lacks_is_shown_and_a_corrected_list_is_tried(
+    member, mail_keys, imap, django_capture_on_commit_callbacks
+):
+    _, client = member
+    # A mail app's translated name for the inbox, which is not a folder on the server.
+    with django_capture_on_commit_callbacks(execute=True):
+        account_id = connect(client, folders=["INBOX", "Inbox translated"]).json()["id"]
+    listed = client.get("/api/mail/accounts").json()[0]
+    assert listed["status"] == "failed"
+    assert listed["last_error"] == "folder_missing"
+    assert listed["error_text"]
+    with django_capture_on_commit_callbacks(execute=True):
+        changed = client.patch(
+            f"/api/mail/accounts/{account_id}",
+            {"folders": ["INBOX"]},
+            content_type="application/json",
+        )
+    assert changed.status_code == 200
+    listed = client.get("/api/mail/accounts").json()[0]
+    assert listed["folders"] == ["INBOX"]
+    assert listed["status"] == "connected"
+
+
 def test_a_mailbox_is_connected_once_and_can_be_disconnected(member, mail_keys, imap):
     _, client = member
     account_id = connect(client).json()["id"]

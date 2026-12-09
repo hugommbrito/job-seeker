@@ -34,6 +34,10 @@ const STATUS_TONES: Record<MailAccount["status"], Tone> = {
   failed: "danger",
 };
 
+// IMAP names the inbox INBOX on every server; a mail app may show it translated, and that name
+// is not a folder the server knows.
+const FOLDER_HELP = "Separate folders with commas. The inbox is INBOX, whatever your mail app calls it.";
+
 function folderList(text: string): string[] {
   return text
     .split(",")
@@ -129,7 +133,7 @@ function ConnectForm({ providers }: { providers: MailProvider[] }) {
       </div>
       {chosen && (
         <p className="-mt-1 text-xs break-words text-muted-foreground">
-          {chosen.help} Server: {chosen.host}. Separate folders with commas.
+          {chosen.help} Server: {chosen.host}. {FOLDER_HELP}
         </p>
       )}
       <div>
@@ -145,19 +149,33 @@ function ConnectForm({ providers }: { providers: MailProvider[] }) {
 function Account({ account, providers }: { account: MailAccount; providers: MailProvider[] }) {
   const change = useChangeMailbox();
   const disconnect = useDisconnectMailbox();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<"password" | "folders" | null>(null);
   const [password, setPassword] = useState("");
+  const [folders, setFolders] = useState("");
   const label = providers.find((item) => item.key === account.provider)?.label ?? account.provider;
   const error = change.error ?? disconnect.error;
 
-  function submit(event: FormEvent) {
+  function editFolders() {
+    setFolders(account.folders.join(", "));
+    setEditing("folders");
+  }
+
+  function savePassword(event: FormEvent) {
     event.preventDefault();
     change.mutate(
       { id: account.id, body: { password } },
       {
         onSettled: () => setPassword(""),
-        onSuccess: () => setEditing(false),
+        onSuccess: () => setEditing(null),
       },
+    );
+  }
+
+  function saveFolders(event: FormEvent) {
+    event.preventDefault();
+    change.mutate(
+      { id: account.id, body: { folders: folderList(folders) } },
+      { onSuccess: () => setEditing(null) },
     );
   }
 
@@ -197,8 +215,8 @@ function Account({ account, providers }: { account: MailAccount; providers: Mail
           a model, and keeps only the senders that match, for you to approve.
         </span>
       </label>
-      {editing ? (
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+      {editing === "password" && (
+        <form onSubmit={savePassword} className="flex flex-wrap items-end gap-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`mailbox-${account.id}-password`}>New app password</Label>
             <Input
@@ -213,14 +231,39 @@ function Account({ account, providers }: { account: MailAccount; providers: Mail
           <Button type="submit" disabled={change.isPending}>
             Save the password
           </Button>
-          <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+          <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
             Cancel
           </Button>
         </form>
-      ) : (
+      )}
+      {editing === "folders" && (
+        <form onSubmit={saveFolders} className="flex flex-col gap-1.5">
+          <Label htmlFor={`mailbox-${account.id}-folders`}>Folders to read</Label>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              id={`mailbox-${account.id}-folders`}
+              className="min-w-0 flex-1 basis-64"
+              required
+              value={folders}
+              onChange={(event) => setFolders(event.target.value)}
+            />
+            <Button type="submit" disabled={change.isPending}>
+              Save the folders
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">{FOLDER_HELP}</p>
+        </form>
+      )}
+      {editing === null && (
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setEditing(true)}>
+          <Button variant="outline" onClick={() => setEditing("password")}>
             Change password
+          </Button>
+          <Button variant="outline" onClick={editFolders}>
+            Change folders
           </Button>
           <Button
             variant="ghost"

@@ -1352,6 +1352,10 @@ read-only and logs out.
 2. **Verify** nothing was marked as read: a message unread in the mailbox before connecting is
    still unread after.
    Seen on 2026-12-08.
+3. **Verify**: a folder name the server does not have shows **Failed** with "A folder to read
+   does not exist in this mailbox." **Change folders** takes the corrected list, and the account
+   shows **Connected** again within a minute. The inbox is `INBOX` on every IMAP server, whatever
+   name a mail app shows for it in another language.
 
 ### 11.3 Fetching
 

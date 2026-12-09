@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -71,6 +71,35 @@ describe("email reading", () => {
     await user.click(screen.getByRole("button", { name: "Save the password" }));
     const sent = requests.find((request) => request.method === "PATCH");
     expect(await sent?.json()).toEqual({ password: "new-password" });
+  });
+
+  it("changes the folders of a mailbox that names one the server lacks", async () => {
+    document.cookie = "csrftoken=token";
+    const missing = {
+      ...FAILED,
+      folders: ["INBOX", "Inbox translated"],
+      last_error: "folder_missing",
+      error_text: "A folder to read does not exist in this mailbox.",
+    };
+    const requests = serve({
+      "GET /api/mail/setup": () => json(200, { available: true, providers: PROVIDERS }),
+      "GET /api/mail/accounts": () => json(200, [missing]),
+      "GET /api/mail/senders": () => json(200, []),
+      "PATCH /api/mail/accounts/7": () => json(200, { ...missing, folders: ["INBOX"], status: "connecting" }),
+    });
+    const user = userEvent.setup();
+    renderPage(<MailboxSection />, { route: "/settings", path: "/settings" });
+    const account = (await screen.findByText("A folder to read does not exist in this mailbox.")).closest("li");
+    if (!account) throw new Error("the mailbox is not listed");
+    await user.click(within(account).getByRole("button", { name: "Change folders" }));
+    const field = within(account).getByLabelText("Folders to read");
+    // Starts from what is read now, so one name can be fixed without retyping the rest.
+    expect(field).toHaveValue("INBOX, Inbox translated");
+    await user.clear(field);
+    await user.type(field, "INBOX");
+    await user.click(within(account).getByRole("button", { name: "Save the folders" }));
+    const sent = requests.find((request) => request.method === "PATCH");
+    expect(await sent?.json()).toEqual({ folders: ["INBOX"] });
   });
 
   it("says when the server cannot store a mailbox password", async () => {
