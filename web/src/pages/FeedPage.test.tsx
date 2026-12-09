@@ -55,6 +55,8 @@ function item(overrides: Record<string, unknown> = {}) {
       { id: "r3", quote: "French is an asset", importance: "nice", verdict: "missing", bullet_ids: [], flags: [] },
     ],
     seniority: "match",
+    role: "same",
+    role_quote: "Data Analyst",
     risks: ["Asks for French, which is not in the evidence."],
     dismissed_at: null,
     dismissed_reason: "",
@@ -267,6 +269,37 @@ describe("FeedPage", () => {
     const hidden = screen.getByText("Companies you hid");
     const posting = screen.getByText("Data Analyst");
     expect(hidden.compareDocumentPosition(posting) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows what another kind of work took off the score, on the posting's own words", async () => {
+    serve({
+      ...QUIET,
+      "GET /api/feed": () =>
+        json(
+          200,
+          feed([
+            item({
+              score: 30,
+              role: "different",
+              role_quote: "Strategic Finance Manager",
+              breakdown: { mustHaveCoverage: 45, ghostRisk: 15, differentRole: -30 },
+              components: { mustHaveCoverage: 0.75, ghostRisk: 1, seniorityFit: null },
+            }),
+          ]),
+        ),
+      "GET /api/feed/41": () => json(200, { ...item(), description_text: "" }),
+    });
+    const user = userEvent.setup();
+    page();
+
+    await user.click(await screen.findByRole("button", { name: /Why it is here/ }));
+    const row = screen.getByRole("row", { name: /Another kind of work than your track/ });
+    expect(row).toHaveTextContent("50% kept");
+    expect(row).toHaveTextContent("-30.0 pts");
+    expect(screen.getByRole("row", { name: /Seniority/ })).toHaveTextContent("not counted");
+    expect(
+      screen.getByText("Judged another kind of work than your track, on its words: “Strategic Finance Manager”."),
+    ).toBeInTheDocument();
   });
 
   it("says why a posting was set aside and puts it back", async () => {

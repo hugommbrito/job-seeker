@@ -189,7 +189,7 @@ def reusable_verdicts(
         score is not None
         and requirements.source == RequirementsFrom.CATALOG
         and score.stage == ScoreStage.JUDGED
-        and score.prompt_version == judging.PROMPT_VERSION
+        and score.prompt_version in judging.STANDING_VERSIONS
         and score.track_id == track_id
         and score.verdicts is not None
     ):

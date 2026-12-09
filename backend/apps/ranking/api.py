@@ -107,6 +107,10 @@ class FeedItem(Schema):
     not_evaluated: str
     requirements: list[RequirementOut]
     seniority: str
+    # The kind of work, against the track's: same, adjacent, different or unknown, and the
+    # posting's words it rests on. Untrusted text: rendered as text.
+    role: str
+    role_quote: str
     risks: list[str]
     # Set aside by the person ("not for me"): when, and the reason they gave, empty when none.
     dismissed_at: datetime | None
@@ -189,6 +193,8 @@ def _item(score: PostingScore, extraction: dict[str, Any] | None) -> dict[str, A
         "not_evaluated": score.not_evaluated,
         "requirements": _requirements(score, extraction),
         "seniority": (score.verdicts or {}).get("seniority", "unknown"),
+        "role": (score.verdicts or {}).get("role", "unknown"),
+        "role_quote": (score.verdicts or {}).get("role_quote", ""),
         "risks": score.risks,
         "dismissed_at": score.dismissed_at,
         "dismissed_reason": DismissReason(score.dismissed_reason),

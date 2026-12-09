@@ -175,6 +175,8 @@ def gateway(monkeypatch, person):
         ],
         seniority="match",
         seniority_quote="Example Corp is hiring a Data Analyst",
+        role="same",
+        role_quote="Data Analyst",
         risks=["Asks for French, which is not in the evidence."],
     )
 

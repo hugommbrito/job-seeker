@@ -4138,6 +4138,14 @@
             "title": "Risks",
             "type": "array"
           },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "role_quote": {
+            "title": "Role Quote",
+            "type": "string"
+          },
           "score": {
             "anyOf": [
               {
@@ -4194,6 +4202,8 @@
           "not_evaluated",
           "requirements",
           "seniority",
+          "role",
+          "role_quote",
           "risks",
           "dismissed_at",
           "dismissed_reason",
@@ -4323,6 +4333,14 @@
             "title": "Risks",
             "type": "array"
           },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "role_quote": {
+            "title": "Role Quote",
+            "type": "string"
+          },
           "score": {
             "anyOf": [
               {
@@ -4379,6 +4397,8 @@
           "not_evaluated",
           "requirements",
           "seniority",
+          "role",
+          "role_quote",
           "risks",
           "dismissed_at",
           "dismissed_reason",
@@ -7239,6 +7259,10 @@
             "title": "Model",
             "type": "string"
           },
+          "older_instructions": {
+            "title": "Older Instructions",
+            "type": "integer"
+          },
           "postings": {
             "title": "Postings",
             "type": "integer"
@@ -7246,6 +7270,7 @@
         },
         "required": [
           "postings",
+          "older_instructions",
           "alias",
           "model",
           "estimated_cost_usd",
@@ -8344,6 +8369,13 @@
                 "$ref": "#/components/schemas/CommuteSettings"
               }
             ]
+          },
+          "different_role_factor": {
+            "default": 0.5,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Different Role Factor",
+            "type": "number"
           },
           "extra_skills": {
             "items": {
@@ -10031,7 +10063,7 @@
     },
     "/api/ai/settings/rejudge": {
       "get": {
-        "description": "How many of the person's judged postings another model judged, and what judging them\nagain would cost. Asks nothing.",
+        "description": "How many of the person's judged postings another model, or earlier instructions, judged,\nand what judging them again would cost. Asks nothing.",
         "operationId": "apps_llm_settings_api_rejudge_preview",
         "parameters": [],
         "responses": {

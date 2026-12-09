@@ -20,6 +20,7 @@ export function RankingSection({ profile }: { profile: Profile }) {
   const [languages, setLanguages] = useState((soft.languages ?? []).join(", "));
   const [skills, setSkills] = useState((soft.extra_skills ?? []).join(", "));
   const [perDay, setPerDay] = useState(String(soft.judged_per_day ?? 20));
+  const [kept, setKept] = useState(String(Math.round((soft.different_role_factor ?? 0.5) * 100)));
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -36,6 +37,8 @@ export function RankingSection({ profile }: { profile: Profile }) {
         languages: splitList(languages),
         extra_skills: splitList(skills),
         judged_per_day: Number(perDay) || 0,
+        // A percentage on the page, a share in the profile; left empty, the default half.
+        different_role_factor: kept.trim() === "" ? 0.5 : Math.min(100, Math.max(0, Number(kept) || 0)) / 100,
       },
     });
   }
@@ -71,6 +74,13 @@ export function RankingSection({ profile }: { profile: Profile }) {
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="soft-per-day">Postings judged a day</Label>
           <Input id="soft-per-day" inputMode="numeric" value={perDay} onChange={(e) => setPerDay(e.target.value)} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="soft-kept">Score kept for another kind of work (%)</Label>
+          <Input id="soft-kept" inputMode="numeric" value={kept} onChange={(e) => setKept(e.target.value)} />
+          <span className="text-xs text-muted-foreground">
+            When the judge finds a posting is not the kind of work your track is about, on its own words.
+          </span>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="soft-domains">Fields you prefer</Label>

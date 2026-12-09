@@ -15,7 +15,7 @@ from typing import Any
 import pydantic
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Avg, OuterRef, Subquery
+from django.db.models import Avg, OuterRef, Q, Subquery
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -40,7 +40,7 @@ from apps.llm.registry import AI_TASKS
 from apps.llm.tasks import try_call
 from apps.profiles.models import Profile
 from apps.profiles.settings import SoftSettings
-from apps.ranking.judging import PROMPT_VERSION
+from apps.ranking.judging import PROMPT_VERSION, STANDING_VERSIONS
 from apps.ranking.models import PostingScore, ScoreStage
 from apps.ranking.pipeline import within_reach
 from apps.tenancy.context import current_user_id
@@ -135,8 +135,11 @@ class LimitsIn(Schema):
 
 
 class RejudgeOut(Schema):
-    # The judged postings whose verdicts came from another model than the one set now.
+    # The judged postings whose verdicts came from another model than the one set now, or from
+    # earlier instructions to the judge that still stand.
     postings: int
+    # Of those, the ones judged under earlier instructions.
+    older_instructions: int
     alias: str
     model: str
     estimated_cost_usd: Decimal | None
@@ -278,9 +281,10 @@ def change_limits(request: HttpRequest, payload: LimitsIn) -> SettingsOut:
     return _settings()
 
 
-def _stale() -> list[int]:
+def _stale() -> list[tuple[int, str]]:
     """In a tenant context: the person's judged open postings whose verdict came from a model
-    other than the one set for judging now."""
+    other than the one set for judging now, or from earlier instructions that still stand
+    (ADR 0067), with the version each was judged at. One already back in line is not counted."""
     spec = spec_for(JUDGE)
     asked = LlmCall.objects.filter(
         task=JUDGE,
@@ -289,11 +293,15 @@ def _stale() -> list[int]:
         outcome=CallOutcome.OK,
     ).order_by("-id")
     return list(
-        PostingScore.objects.filter(stage=ScoreStage.JUDGED, posting__closed_at__isnull=True)
+        PostingScore.objects.filter(
+            stage=ScoreStage.JUDGED,
+            posting__closed_at__isnull=True,
+            prompt_version__in=STANDING_VERSIONS,
+        )
         .filter(within_reach())
         .annotate(asked_alias=Subquery(asked.values("alias")[:1]))
-        .exclude(asked_alias__in=spec.aliases_of_record)
-        .values_list("pk", flat=True)
+        .filter(~Q(asked_alias__in=spec.aliases_of_record) | ~Q(prompt_version=PROMPT_VERSION))
+        .values_list("pk", "prompt_version")
     )
 
 
@@ -357,15 +365,17 @@ def try_on(request: HttpRequest, call_id: int, payload: TrialIn) -> Status[Trial
 @router.get("/rejudge", response=RejudgeOut)
 @demo_denied
 def rejudge_preview(request: HttpRequest) -> RejudgeOut:
-    """How many of the person's judged postings another model judged, and what judging them
-    again would cost. Asks nothing."""
+    """How many of the person's judged postings another model, or earlier instructions, judged,
+    and what judging them again would cost. Asks nothing."""
     _owner(request)
     spec = spec_for(JUDGE)
-    count = len(_stale())
+    stale = _stale()
+    count = len(stale)
     one = _cost_of_one()
     per_day = _judged_per_day()
     return RejudgeOut(
         postings=count,
+        older_instructions=sum(version != PROMPT_VERSION for _pk, version in stale),
         alias=spec.alias,
         model=spec.model,
         estimated_cost_usd=(one * count).quantize(Decimal("0.01")) if one is not None else None,
@@ -379,10 +389,10 @@ def rejudge(request: HttpRequest, payload: RejudgeIn) -> QueuedOut:
     """Put those postings back in line to be judged by the model set now. They keep their
     score until then, and go through the daily number like any other."""
     _owner(request)
-    stale = _stale()
+    stale = [pk for pk, _version in _stale()]
     if payload.postings != len(stale):
         raise HttpError(409, "The number of postings changed since you looked. Look again.")
-    queued = PostingScore.objects.filter(pk__in=stale, prompt_version=PROMPT_VERSION).update(
+    queued = PostingScore.objects.filter(pk__in=stale, prompt_version__in=STANDING_VERSIONS).update(
         prompt_version="", updated_at=timezone.now()
     )
     return QueuedOut(queued=queued)

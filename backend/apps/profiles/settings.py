@@ -193,6 +193,9 @@ class SoftSettings(Strict):
     extra_skills: Annotated[list[Tag], Field(max_length=50)] = Field(default_factory=list)
     # How many postings a day are sent to be judged. Each is a model call or two.
     judged_per_day: Annotated[int, Field(ge=0, le=100)] = 20
+    # The share of its score a posting keeps when the judge finds it another kind of work than
+    # the track's, on words the posting holds. 1 keeps it whole; 0 sends it to the bottom.
+    different_role_factor: Annotated[float, Field(ge=0, le=1)] = 0.5
 
     @pydantic.field_validator("weights")
     @classmethod

@@ -29,7 +29,7 @@ added and the old one gets a line pointing to it.
 | [0019](0019-capture-from-an-address.md) | Capture from an address: three kinds of address, and a fetch that cannot be turned inward | Accepted |
 | [0020](0020-geocoding-offices-only-and-the-transit-ladder.md) | Only offices are geocoded, and an office's transit is the best rung of the ladder | Accepted |
 | [0021](0021-ranking-stages-one-and-two.md) | Ranking's first two stages: reasons on record, and embeddings that only order a queue | Accepted |
-| [0022](0022-judging-and-the-score.md) | Judging and the score: what the model is asked, what code checks, and how the number is made | Accepted |
+| [0022](0022-judging-and-the-score.md) | Judging and the score: what the model is asked, what code checks, and how the number is made | Accepted; kind of work and standing versions added by 0067 |
 | [0023](0023-the-feed-and-what-a-person-can-do-with-a-posting.md) | The feed: reached through a person's own rows, and shared rows are never deleted | Accepted; thumbs replaced by 0066 |
 | [0024](0024-calibration-labels-frozen-sets-and-the-evaluation.md) | Calibration: blind labels, frozen sets, and an evaluation that sends nothing unasked | Accepted; sample order refined by 0066 |
 | [0025](0025-email-and-browser-notifications.md) | Email and browser notifications: two more channels, and web push without a library | Accepted |
@@ -57,7 +57,7 @@ added and the old one gets a line pointing to it.
 | [0047](0047-the-companies-a-search-names-are-followed-once-their-board-is-found.md) | The companies a saved search names are followed once their own board is found | Accepted |
 | [0048](0048-a-persons-model-calls-are-theirs-to-see-task-by-task.md) | A person's model calls are theirs to see, task by task | Accepted; dashboard added by 0059 |
 | [0049](0049-what-a-call-sent-is-rebuilt-and-proven-by-its-hash.md) | What a call sent is built again from its source and proven by its hash, never stored | Accepted |
-| [0050](0050-the-owner-sets-the-models-in-the-app-and-every-change-is-recorded.md) | The owner sets the models in the app, every change is recorded, and a new model is not held back by the evaluation | Accepted |
+| [0050](0050-the-owner-sets-the-models-in-the-app-and-every-change-is-recorded.md) | The owner sets the models in the app, every change is recorded, and a new model is not held back by the evaluation | Accepted; judging again widened by 0067 |
 | [0051](0051-a-remote-job-has-no-commute-to-score.md) | A remote job has no commute to score | Accepted |
 | [0052](0052-the-web-client-has-a-design-system-and-a-sidebar-shell.md) | The web client has a design system and a sidebar shell | Accepted |
 | [0053](0053-a-trial-names-its-effort-and-a-call-records-the-effort-it-asked-for.md) | A trial names its effort, and a call records the effort it asked for | Accepted |
@@ -74,6 +74,7 @@ added and the old one gets a line pointing to it.
 | [0064](0064-the-scheduler-keeps-when-each-task-last-ran-on-the-server.md) | The scheduler keeps when each task last ran on the server, so a deploy does not start every interval again | Accepted; refines 0027 |
 | [0065](0065-words-a-slash-joins-are-read-as-if-written-apart.md) | Words a slash joins are read as if written apart by the checks of CV lines, letters and answers | Accepted; adds to 0032 |
 | [0066](0066-a-posting-is-set-aside-with-a-reason-and-what-a-person-answered-is-labelled-first.md) | A posting is set aside with a reason, and what a person answered is labelled first | Accepted; changes part of 0023, adds to 0024 |
+| [0067](0067-the-judge-says-whether-a-job-is-the-tracks-kind-of-work.md) | The judge says whether a job is the track's kind of work, and verdicts from earlier instructions stand | Accepted; adds to 0022 and 0050 |
 
 ## Format
 

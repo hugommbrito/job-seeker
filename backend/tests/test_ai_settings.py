@@ -13,6 +13,7 @@ from apps.llm.config import spec_for
 from apps.llm.models import AiSettingChange, GatewayBudget, LlmCall
 from apps.notifications.models import Notification
 from apps.profiles.models import Profile
+from apps.ranking import judging
 from apps.ranking.models import PostingScore
 from apps.tenancy.context import tenant_context
 from tests import test_mail_reading as mail_tests
@@ -237,6 +238,44 @@ def test_judging_again_asks_the_new_model_only_after_confirming_the_count(
     rank_and_judge(owner)
     assert asked(gateway, "FitVerdict") == ["fit-judge", "candidate-haiku"]
     assert client.get("/api/ai/settings/rejudge").json()["postings"] == 0
+
+
+def test_verdicts_from_earlier_instructions_stand_until_the_owner_asks_to_judge_them_again(
+    owner, company, gateway, client_for
+):
+    client = client_for(owner)
+    with tenant_context(owner.pk):
+        Profile.objects.create(soft={"judged_per_day": 5})
+    make_posting(company)
+    rank_and_judge(owner)
+    # As it was judged before the judge was asked about the kind of work: other instructions,
+    # so another input, whose answer is not one to reuse.
+    with tenant_context(owner.pk):
+        score = PostingScore.objects.get()
+        earlier = {k: v for k, v in score.verdicts.items() if k not in ("role", "role_quote")}
+        PostingScore.objects.update(prompt_version="fit-v1", verdicts=earlier)
+        LlmCall.objects.filter(task="fit-judge").update(
+            prompt_version="fit-v1", input_hash="0" * 64
+        )
+    before = client.get("/api/feed").json()["items"][0]
+    assert before["role"] == "unknown"
+
+    # It stands: not judged again by a run, and shown with the score it had.
+    rank_and_judge(owner)
+    assert asked(gateway, "FitVerdict") == ["fit-judge"]
+    assert client.get("/api/feed").json()["items"][0]["score"] == before["score"]
+
+    preview = client.get("/api/ai/settings/rejudge").json()
+    assert (preview["postings"], preview["older_instructions"]) == (1, 1)
+    done = client.post("/api/ai/settings/rejudge", data={"postings": 1}, content_type=JSON)
+    assert done.json() == {"queued": 1}
+    assert client.get("/api/ai/settings/rejudge").json()["postings"] == 0, "already in line"
+    rank_and_judge(owner)
+    assert asked(gateway, "FitVerdict") == ["fit-judge", "fit-judge"]
+    after = client.get("/api/feed").json()["items"][0]
+    assert (after["role"], after["role_quote"]) == ("same", "Data Analyst")
+    with tenant_context(owner.pk):
+        assert PostingScore.objects.get().prompt_version == judging.PROMPT_VERSION
 
 
 def test_the_owner_tries_a_call_on_another_model_and_sees_both_answers(

@@ -10,6 +10,11 @@ A component with nothing to go on returns nothing and leaves both sums, so a pos
 on what is known and not punished for a gap. The exception is a gap that would otherwise be a
 reward: an office nobody could locate gets the profile's neutral credit, not a free pass.
 
+One verdict is not a component: the kind of work. A job the judge found to be another kind of
+work than the track's keeps only the profile's share of its score, and its seniority is left
+out, since a level in another line of work says nothing of fit (ADR 0067). What that takes off
+is in the breakdown as a negative line, so the breakdown still adds up to the score.
+
 Everything here is deterministic and makes no call anywhere: the same stored verdicts and the
 same weights give the same score to the last digit, which is what lets `manage.py rank_stored`
 recompute every score when a weight changes.
@@ -45,6 +50,9 @@ FRESH_FOR_DAYS, STALE_AT_DAYS = 30, 120
 
 VERDICT_CREDIT = {"met": 1.0, "partial": 0.5, "missing": 0.0}
 SENIORITY_CREDIT = {"match": 1.0, "below": 0.5, "above": 0.25}
+# The breakdown's line for what a different kind of work took off the score. Not a component:
+# it has no weight, and a profile cannot name it.
+DIFFERENT_ROLE = "differentRole"
 
 
 class UnknownComponent(ValueError):
@@ -102,8 +110,13 @@ def nice_to_have_coverage(context: Context) -> float | None:
     return _coverage(context, "nice")
 
 
+def different_role(context: Context) -> bool:
+    """The judge found the job to be another kind of work, on words the posting holds."""
+    return (context.verdicts or {}).get("role") == "different"
+
+
 def seniority_fit(context: Context) -> float | None:
-    if context.verdicts is None:
+    if context.verdicts is None or different_role(context):
         return None
     return SENIORITY_CREDIT.get(context.verdicts.get("seniority", "unknown"))
 
@@ -282,4 +295,8 @@ def score(context: Context) -> Scored:
         if value is not None and effective > 0
     }
     total = round(weighted / effective * 100, 2) if effective > 0 else 0.0
+    if different_role(context) and total > 0:
+        kept = round(total * context.soft.different_role_factor, 2)
+        breakdown[DIFFERENT_ROLE] = round(kept - total, 2)
+        total = kept
     return Scored(score=total, components=components, breakdown=breakdown)

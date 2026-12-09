@@ -125,6 +125,8 @@ def test_a_verdict_is_held_to_the_posting_and_to_the_evidence(company, person):
         ],
         seniority="above",
         seniority_quote="We need a principal",
+        role="unknown",
+        role_quote="",
         risks=[],
     )
     checked = judging.check(answer, posting, data, evidence)
@@ -146,6 +148,8 @@ def test_a_verdict_is_held_to_the_posting_and_to_the_evidence(company, person):
         ],
         seniority="match",
         seniority_quote="Data Analyst",
+        role="same",
+        role_quote="Data Analyst",
         risks=[],
     )
     by_id = {
@@ -157,6 +161,31 @@ def test_a_verdict_is_held_to_the_posting_and_to_the_evidence(company, person):
     assert by_id["r2"]["verdict"] in ("unknown", "partial")
     # Leading is what this one asks for, so evidence of supervising may count toward it.
     assert (by_id["r3"]["verdict"], by_id["r3"]["flags"]) == ("partial", [])
+
+
+def test_the_kind_of_work_is_held_to_the_postings_words(company, person):
+    posting = make_posting(company)
+    data = extracting.verify(extracted(), posting)
+    with tenant_context(person.pk):
+        evidence = judging.evidence_for(Track.objects.get())
+
+    def role(kind, quote):
+        answer = FitVerdict(
+            requirements=[],
+            seniority="unknown",
+            seniority_quote="",
+            role=kind,
+            role_quote=quote,
+            risks=[],
+        )
+        checked = judging.check(answer, posting, data, evidence)
+        return checked["role"], checked["role_quote"]
+
+    # The title is the posting's own words; spacing is the model's and is tidied.
+    assert role("different", "Data  Analyst") == ("different", "Data Analyst")
+    # Words the posting does not hold: unknown, which never lowers a score.
+    assert role("different", "Senior Account Executive") == ("unknown", "")
+    assert role("unknown", "Data Analyst") == ("unknown", "")
 
 
 # --- The score
@@ -382,6 +411,38 @@ def test_more_focus_on_a_company_lifts_its_score_and_less_lowers_it():
     assert scored("less").breakdown == {"mustHaveCoverage": 40.0, "companyFocus": 0.0}
 
 
+def test_another_kind_of_work_keeps_the_profiles_share_and_its_level_is_not_counted():
+    def scored(role=None, factor=0.5):
+        judged = verdicts("met", "missing", seniority="match")
+        return scoring.score(
+            context(
+                soft=SoftSettings(
+                    weights={"mustHaveCoverage": 60, "seniorityFit": 40},
+                    different_role_factor=factor,
+                ),
+                extraction=requirements("must", "must"),
+                verdicts=judged if role is None else {**judged, "role": role},
+            )
+        )
+
+    same = scored("same")
+    assert same.score == pytest.approx((0.5 * 60 + 1.0 * 40) / 100 * 100)
+    # Adjacent and unknown change nothing, nor does a verdict from before the judge was asked.
+    assert scored("adjacent") == same
+    assert scored("unknown") == same
+    assert scored() == same
+
+    different = scored("different")
+    # Its level says nothing of fit in another line of work: coverage alone is 50, and the
+    # profile keeps half of it. What that took off is a line of the breakdown, which adds up.
+    assert different.components["seniorityFit"] is None
+    assert different.score == 25.0
+    assert different.breakdown == {"mustHaveCoverage": 50.0, scoring.DIFFERENT_ROLE: -25.0}
+    assert sum(different.breakdown.values()) == pytest.approx(different.score)
+    assert scored("different", factor=0).score == 0
+    assert scored("different", factor=1).score == 50.0
+
+
 def test_a_stored_set_of_weights_from_before_the_focus_reads_it_at_its_default():
     from apps.profiles.settings import ADDED_LATER
 
@@ -424,7 +485,7 @@ def test_a_posting_is_read_once_for_everyone_and_judged_for_each(
     assert "[r3] (nice) Experience leading a small team" in judged.content
 
     score = score_of(person, posting)
-    assert (score.stage, score.not_evaluated, score.prompt_version) == ("judged", "", "fit-v1")
+    assert (score.stage, score.not_evaluated, score.prompt_version) == ("judged", "", "fit-v2")
     by_id = {v["requirement_id"]: v for v in score.verdicts["requirements"]}
     assert by_id["r1"]["verdict"] == "met"
     # Supervised evidence for a hands-on requirement: the model said met, code said partial.

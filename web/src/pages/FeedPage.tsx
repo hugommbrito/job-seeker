@@ -68,7 +68,7 @@ import {
   webAddress,
   whereText,
 } from "@/lib/feed";
-import { COMMUTE, COMPONENT_LABELS, LEANS } from "@/lib/ranking";
+import { COMMUTE, COMPONENT_LABELS, DIFFERENT_ROLE, LEANS } from "@/lib/ranking";
 import { cn } from "@/lib/utils";
 
 // The empty text is split into a title and what follows it, so the empty state reads as a
@@ -100,11 +100,24 @@ function Source({ item }: { item: FeedItem }) {
   );
 }
 
+/** What a component's value column says when it had none. */
+function noValueText(item: FeedItem, name: string): string {
+  // Left out on purpose: a level in another kind of work says nothing of fit (ADR 0067).
+  if (name === "seniorityFit" && item.role === "different") return "not counted";
+  return "nothing to go on";
+}
+
 /** The points each component gave the score, laid out like a sum: they add up to it. */
 function Breakdown({ item }: { item: FeedItem }) {
   // A focus left at normal, or a commute for a remote job, is no part of the score: "nothing
   // to go on" would read as missing data.
   const remote = item.posting.workplace_type === "remote";
+  // What the kind of work took off: a line of its own, not a component, so the sum still holds.
+  const roleCut = item.breakdown[DIFFERENT_ROLE];
+  const kept =
+    roleCut !== undefined && item.score !== null && item.score - roleCut > 0
+      ? Math.round((item.score / (item.score - roleCut)) * 100)
+      : null;
   const parts = Object.entries(item.components)
     .filter(([name, value]) => value !== null || !(LEANS.has(name) || (remote && COMMUTE.has(name))))
     .sort(
@@ -133,13 +146,27 @@ function Breakdown({ item }: { item: FeedItem }) {
                 )}
               </td>
               <td className="py-2 pr-3 text-right whitespace-nowrap text-muted-foreground tabular-nums">
-                {value === null ? "nothing to go on" : `${Math.round(value * 100)}%`}
+                {value === null ? noValueText(item, name) : `${Math.round(value * 100)}%`}
               </td>
               <td className="w-20 py-2 text-right font-medium whitespace-nowrap tabular-nums">
                 {value === null ? "—" : `${(item.breakdown[name] ?? 0).toFixed(1)} pts`}
               </td>
             </tr>
           ))}
+          {roleCut !== undefined && (
+            <tr className="border-t">
+              <th scope="row" className="w-full py-2 pr-3 font-normal">
+                Another kind of work than your track
+              </th>
+              <td aria-hidden="true" className="hidden py-2 pr-3 sm:table-cell" />
+              <td className="py-2 pr-3 text-right whitespace-nowrap text-muted-foreground tabular-nums">
+                {kept === null ? "" : `${kept}% kept`}
+              </td>
+              <td className="w-20 py-2 text-right font-medium whitespace-nowrap tabular-nums">
+                {`${roleCut.toFixed(1)} pts`}
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
       {/* The sum, under a rule, the way a column of figures is added up on paper. */}
@@ -147,6 +174,12 @@ function Breakdown({ item }: { item: FeedItem }) {
         <p className="flex items-baseline justify-between border-t border-foreground/25 pt-2 font-medium">
           <span>Score</span>
           <span className="text-primary tabular-nums">{item.score.toFixed(1)} pts</span>
+        </p>
+      )}
+      {item.role === "different" && item.role_quote && (
+        // The posting's own words: text, never markup.
+        <p className="pt-3 text-muted-foreground">
+          Judged another kind of work than your track, on its words: “{item.role_quote}”.
         </p>
       )}
     </div>

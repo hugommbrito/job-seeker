@@ -82,7 +82,14 @@ function owned(extra: Record<string, (request: Request) => Response | Promise<Re
     "GET /api/ai/calls": () => json(200, { items: [], next_before: null }),
     "GET /api/ai/settings": () => json(200, SETTINGS),
     "GET /api/ai/settings/rejudge": () =>
-      json(200, { postings: 12, alias: "fit-judge", model: "claude-opus-5-5", estimated_cost_usd: "1.80", days: 1 }),
+      json(200, {
+        postings: 12,
+        older_instructions: 5,
+        alias: "fit-judge",
+        model: "claude-opus-5-5",
+        estimated_cost_usd: "1.80",
+        days: 1,
+      }),
     ...extra,
   });
 }
@@ -142,7 +149,11 @@ describe("the owner's model settings", () => {
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Pause" }));
     expect(await bodies(requests, "PATCH")).toEqual([{ task: "fit-judge", paused: true }]);
 
-    expect(await screen.findByText(/12 judged posting\(s\) got their verdicts from another model/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        /12 judged posting\(s\) got their verdicts from another model than claude-opus-5-5, or from earlier instructions to the judge \(5 of them\)\./,
+      ),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Judge them again…" }));
     const dialog = await screen.findByRole("dialog");
     const confirm = within(dialog).getByRole("button", { name: "Judge 12 again" });

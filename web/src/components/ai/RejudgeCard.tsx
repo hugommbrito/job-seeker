@@ -16,8 +16,9 @@ import {
 import { Label } from "@/components/ui/label";
 import { usd } from "@/lib/ai";
 
-/** Judging again, with the model set now, the postings another model judged. Never by accident:
- * the count and the cost are shown and must be agreed to, and a count that moved is refused. */
+/** Judging again, with the model set now and the present instructions, the postings another model
+ * or earlier instructions judged (ADR 0067). Never by accident: the count and the cost are shown
+ * and must be agreed to, and a count that moved is refused. */
 export function RejudgeCard() {
   const preview = useRejudgePreview(true);
   const rejudge = useRejudge();
@@ -37,15 +38,20 @@ export function RejudgeCard() {
     );
   }
   if (data.postings === 0) {
-    return <p className="text-sm text-muted-foreground">Every judged posting was judged by {data.model}.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        Every judged posting was judged by {data.model} with the present instructions.
+      </p>
+    );
   }
   const cost = data.estimated_cost_usd === null ? "an amount not yet known" : `about ${usd(data.estimated_cost_usd)}`;
 
   return (
     <div className="flex flex-col gap-3 text-sm">
       <p className="leading-relaxed">
-        {data.postings} judged posting(s) got their verdicts from another model than {data.model}. Judging them again
-        would cost {cost}
+        {data.postings} judged posting(s) got their verdicts from another model than {data.model}
+        {data.older_instructions > 0 && `, or from earlier instructions to the judge (${data.older_instructions} of them)`}.
+        Judging them again would cost {cost}
         {data.days !== null && `, over about ${data.days} day(s) at your daily number`}.
       </p>
       <Button variant="outline" className="w-fit" onClick={() => setOpen(true)}>
@@ -62,8 +68,8 @@ export function RejudgeCard() {
           <DialogHeader>
             <DialogTitle>Judge {data.postings} posting(s) again?</DialogTitle>
             <DialogDescription>
-              With {data.model}. Each keeps its present score until its turn comes, in the usual line and within
-              your daily number.
+              With {data.model} and the present instructions. Each keeps its present score until its turn comes,
+              in the usual line and within your daily number.
             </DialogDescription>
           </DialogHeader>
           <div className="flex items-start gap-2.5 rounded-lg border bg-muted/40 p-3 text-sm">

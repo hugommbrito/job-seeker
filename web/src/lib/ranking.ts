@@ -19,3 +19,6 @@ export const LEANS = new Set(["companyFocus"]);
 
 /** Components a remote job has no part in: there is no commute to score (ADR 0051). */
 export const COMMUTE = new Set(["commuteDistance", "officeTransit"]);
+
+/** The breakdown's line for what another kind of work took off the score: not a component. */
+export const DIFFERENT_ROLE = "differentRole";

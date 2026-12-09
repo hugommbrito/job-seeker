@@ -173,8 +173,8 @@ export interface paths {
         };
         /**
          * Rejudge Preview
-         * @description How many of the person's judged postings another model judged, and what judging them
-         *     again would cost. Asks nothing.
+         * @description How many of the person's judged postings another model, or earlier instructions, judged,
+         *     and what judging them again would cost. Asks nothing.
          */
         get: operations["apps_llm_settings_api_rejudge_preview"];
         put?: never;
@@ -3475,6 +3475,10 @@ export interface components {
             }[];
             /** Risks */
             risks: string[];
+            /** Role */
+            role: string;
+            /** Role Quote */
+            role_quote: string;
             /** Score */
             score: number | null;
             /** Seniority */
@@ -3523,6 +3527,10 @@ export interface components {
             }[];
             /** Risks */
             risks: string[];
+            /** Role */
+            role: string;
+            /** Role Quote */
+            role_quote: string;
             /** Score */
             score: number | null;
             /** Seniority */
@@ -4517,6 +4525,8 @@ export interface components {
             estimated_cost_usd: string | null;
             /** Model */
             model: string;
+            /** Older Instructions */
+            older_instructions: number;
             /** Postings */
             postings: number;
         };
@@ -4917,6 +4927,11 @@ export interface components {
          */
         SoftSettings: {
             commute?: components["schemas"]["CommuteSettings"];
+            /**
+             * Different Role Factor
+             * @default 0.5
+             */
+            different_role_factor: number;
             /** Extra Skills */
             extra_skills?: string[];
             /**

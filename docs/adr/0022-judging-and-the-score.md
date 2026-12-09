@@ -68,6 +68,7 @@ depends on a posting's age.
   requirements out of ten can score as high as one judged on all ten. The feed shows the
   verdicts, not only the number.
 - A new prompt version makes every posting eligible to be judged again, within the daily
-  allowance.
+  allowance. Since [ADR 0067](0067-the-judge-says-whether-a-job-is-the-tracks-kind-of-work.md),
+  verdicts of a version listed as standing are not: the owner asks for them to be judged again.
 - The components' constants (0.5 for below, 30 and 120 days, the four quarters) are choices,
   not measurements. The labelling screen and the eval are what will test them.

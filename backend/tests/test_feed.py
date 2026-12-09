@@ -93,6 +93,20 @@ def test_the_feed_shows_each_posting_with_what_explains_its_place(
     assert detail["score"] == item["score"]
 
 
+def test_a_posting_judged_another_kind_of_work_shows_its_words_and_what_that_took_off(
+    client, person, company, gateway
+):
+    gateway.verdict = gateway.verdict.model_copy(update={"role": "different"})
+    make_posting(company)
+    rank_and_judge(person)
+    (item,) = _feed(client)["items"]
+    assert (item["role"], item["role_quote"]) == ("different", "Data Analyst")
+    assert item["components"]["seniorityFit"] is None
+    # Half is kept by default, so what was taken off is as much as what is left.
+    assert item["breakdown"]["differentRole"] == pytest.approx(-item["score"], abs=0.02)
+    assert sum(item["breakdown"].values()) == pytest.approx(item["score"], abs=0.05)
+
+
 def test_the_waiting_list_numbers_each_posting_in_line_and_counts_the_snippets_apart(
     client, person, company, gateway
 ):

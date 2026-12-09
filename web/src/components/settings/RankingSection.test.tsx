@@ -21,6 +21,7 @@ const SOFT = {
   languages: ["en"],
   extra_skills: [],
   judged_per_day: 20,
+  different_role_factor: 0.5,
 };
 
 const PROFILE = {
@@ -47,6 +48,11 @@ describe("RankingSection", () => {
     await user.type(salary, "25");
     await user.type(screen.getByLabelText("Salary you are aiming for (a year)"), "110000");
     await user.type(screen.getByLabelText("Languages you work in"), ", fr");
+    // A share in the profile, a percentage here.
+    const kept = screen.getByLabelText("Score kept for another kind of work (%)");
+    expect(kept).toHaveValue("50");
+    await user.clear(kept);
+    await user.type(kept, "30");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     const sent = (await requests[0]!.json()) as {
@@ -61,6 +67,7 @@ describe("RankingSection", () => {
     expect(sent.soft.salary_target).toEqual({ amount: "110000", currency: "CAD", period: "year" });
     expect(sent.soft.languages).toEqual(["en", "fr"]);
     expect(sent.soft.preferred_domains).toEqual(["fintech"]);
+    expect(sent.soft.different_role_factor).toBe(0.3);
     // The commute's settings are not on this form and are sent back as they were.
     expect(sent.soft.commute).toEqual(SOFT.commute);
   });

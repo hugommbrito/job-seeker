@@ -72,6 +72,8 @@ def oracle(frozen: FrozenSet, judge=lambda label: label.verdict, fail_on=()) -> 
                 ],
                 seniority="unknown",
                 seniority_quote="",
+                role="unknown",
+                role_quote="",
                 risks=[],
             )
         return GatewayResult(

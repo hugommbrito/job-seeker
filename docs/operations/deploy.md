@@ -1860,3 +1860,23 @@ No variable and no model call.
    a run and without a model call (**AI usage** lists no new call for it).
 5. **Verify** on **Label a sample**: a posting saved to the board or set aside for a reason other
    than the company is among the first offered as judged or not judged yet.
+
+### 12.9 The kind of work
+
+The judge also says whether a job is the kind of work the track is about, on the posting's own
+words. A job of another kind keeps half its score, or the share set under **Settings →
+Ranking**, and its seniority is not counted
+([ADR 0067](../adr/0067-the-judge-says-whether-a-job-is-the-tracks-kind-of-work.md)). No
+variable and no migration. The judging prompt becomes `fit-v2`; postings judged before keep
+their verdicts and scores until judged again, which the owner asks for.
+
+1. **Verify** after the first `ranking.rank` that judges something: **AI usage → Judging a
+   posting** lists the new calls with the version `fit-v2`, and their **What was sent** includes
+   the paragraph "Kind of work".
+2. **Verify** a posting for another line of work judged since then: **Why it is here** shows the
+   line "Another kind of work than your track" with "50% kept" and negative points, the seniority
+   row says "not counted", and the posting's words follow the score.
+3. **Verify** **AI usage → Judging a posting → Judge them again** counts the postings judged
+   before, "from earlier instructions to the judge (N of them)", with the cost. Agreeing puts
+   them back in line; each keeps its score until its turn, within the daily number. Optional:
+   it spends a call per posting.

@@ -5,8 +5,8 @@ now that more is known, then ask the model for a verdict on each requirement aga
 person's evidence for the track. The model proposes; code checks every quote and every bullet
 it cites, and computes the score (project rule 4).
 
-The pool is the open postings that passed the filters and have no verdict at the current
-prompt version, closest to a track first. A daily allowance bounds how many are judged; the
+The pool is the open postings that passed the filters and have no verdict that still stands,
+closest to a track first. A daily allowance bounds how many are judged; the
 rest wait their turn and lose nothing. A model failure leaves the posting marked as not
 evaluated, with the reason, and never drops it (rule 8).
 """
@@ -53,7 +53,11 @@ from apps.tenancy.context import tenant_context
 
 logger = logging.getLogger(__name__)
 
-PROMPT_VERSION = "fit-v1"
+PROMPT_VERSION = "fit-v2"
+# Verdicts made at these versions still stand: shown, scored, and judged again only when the
+# person asks for it (ADR 0067). fit-v1 gave no verdict on the kind of work, which reads as
+# unknown and so never lowers a score.
+STANDING_VERSIONS = frozenset({PROMPT_VERSION, "fit-v1"})
 # Reasons that will not change by asking again: such a posting is not retried at this version.
 FINAL = frozenset({CallOutcome.REFUSED, CallOutcome.INVALID, CallOutcome.TRUNCATED, "snippet"})
 OFFICE_UNKNOWN = "office_unknown"
@@ -73,11 +77,16 @@ class RequirementVerdict(Strict):
 
 
 class FitVerdict(Strict):
-    """What the model returns: a verdict per requirement, one on seniority, and risks."""
+    """What the model returns: a verdict per requirement, one on seniority, one on the kind of
+    work, and risks."""
 
     requirements: list[RequirementVerdict]
     seniority: Literal["below", "match", "above", "unknown"]
     seniority_quote: str
+    role: Literal["same", "adjacent", "different", "unknown"]
+    role_quote: str = pydantic.Field(
+        description="The posting's words the verdict on the kind of work rests on, copied."
+    )
     risks: list[str] = pydantic.Field(
         description="Up to five short things the candidate should know before applying."
     )
@@ -111,6 +120,19 @@ Seniority, of the role against the candidate's level as the evidence shows it:
 - above: the role asks for more seniority than the evidence shows.
 - unknown: the posting does not say enough.
 Copy the words of the posting that the seniority verdict rests on into seniority_quote.
+
+Kind of work, of the job against the kind of work the evidence is about:
+- same: the job does the kind of work the evidence shows, at whatever level.
+- adjacent: a neighbouring kind of work that rests on the same skills, such as leading the \
+people who do that work, or a specialty of it.
+- different: another kind of work, which the evidence does not prepare the candidate for, \
+such as sales, finance, recruiting or visual design for a candidate whose evidence is in \
+engineering.
+- unknown: the posting does not say enough.
+Judge by what the job does from day to day, not by words it shares with the evidence: a \
+posting for another kind of work can name the same tools or the same industry. Copy the words \
+of the posting that the verdict rests on, usually its title or a sentence of its duties, into \
+role_quote.
 
 Risks: up to five short, concrete things the candidate should know before applying, such as a \
 must-have they lack or a condition of the job. They are shown to the candidate and not scored.
@@ -189,12 +211,19 @@ def check(
     seniority = answer.seniority
     if seniority != "unknown" and not quoted_in(answer.seniority_quote, haystack):
         seniority = "unknown"
+    # The kind of work is held to the posting's words like the rest: without them it is unknown,
+    # and unknown never lowers a score.
+    role = answer.role
+    if role != "unknown" and not quoted_in(answer.role_quote, haystack):
+        role = "unknown"
     return {
         "requirements": checked,
         "seniority": seniority,
         "seniority_quote": " ".join(answer.seniority_quote.split())
         if seniority != "unknown"
         else "",
+        "role": role,
+        "role_quote": " ".join(answer.role_quote.split()) if role != "unknown" else "",
     }
 
 
@@ -375,7 +404,7 @@ def queue() -> QuerySet[PostingScore]:
     return in_queue_order(
         PostingScore.objects.filter(eliminated=False, posting__closed_at__isnull=True)
         .filter(within_reach())
-        .exclude(stage=ScoreStage.JUDGED, prompt_version=PROMPT_VERSION)
+        .exclude(stage=ScoreStage.JUDGED, prompt_version__in=STANDING_VERSIONS)
         .exclude(not_evaluated__in=FINAL, prompt_version=PROMPT_VERSION)
         .exclude(posting__description_is_snippet=True)
     )
@@ -448,7 +477,7 @@ def judge(user_id: int, http: PoliteClient, default_currency: str = "CAD") -> di
         counts["waiting"] = (
             PostingScore.objects.filter(eliminated=False, posting__closed_at__isnull=True)
             .filter(within_reach())
-            .exclude(stage=ScoreStage.JUDGED, prompt_version=PROMPT_VERSION)
+            .exclude(stage=ScoreStage.JUDGED, prompt_version__in=STANDING_VERSIONS)
             .count()
         )
         evidence: dict[int, tuple[str, list[RoleEvidence]]] = {
@@ -582,12 +611,12 @@ def back_in_play(person: Person, scores: list[PostingScore], default_currency: s
         score.eliminated = bool(outcome.rejections)
         score.eliminations = outcome.rejections
         score.reviews = outcome.reviews
-        # Verdicts made at this prompt version, on a posting whose present text has a reading.
+        # Verdicts that still stand, on a posting whose present text has a reading.
         stands = (
             reading is not None
             and score.verdicts is not None
             and score.judged_at is not None
-            and score.prompt_version == PROMPT_VERSION
+            and score.prompt_version in STANDING_VERSIONS
             and score.not_evaluated == ""
         )
         if score.eliminated:
