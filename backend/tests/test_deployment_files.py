@@ -8,9 +8,12 @@ ran one side at a time. These read the files as text and compare the names in th
 from __future__ import annotations
 
 import ast
+import os
 import re
+import subprocess
 from pathlib import Path
 
+import pytest
 from django.conf import settings
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -126,6 +129,62 @@ def test_only_the_mail_worker_holds_the_key_that_opens_mailbox_passwords():
             opening.append(name)
             assert name.startswith("mailbox."), name
     assert opening, "no task that opens a mailbox was found"
+
+
+def _beat_branch() -> str:
+    entrypoint = ENTRYPOINT.read_text()
+    return entrypoint[entrypoint.index("  beat)") : entrypoint.index("  migrate)")]
+
+
+def test_the_scheduler_keeps_its_schedule_in_the_directory_the_server_mounts():
+    # ADR 0064: in /tmp, the schedule was forgotten at every deploy. The directory is mounted
+    # where the entrypoint writes, into beat alone, and the runbook makes it before the deploy,
+    # owned by the user the image runs as.
+    assert "- /data/job-seeker/beat:/var/lib/beat\n" in _service("beat")
+    for other in ("migrate", "api", "worker", "mail-reader", "jobseeker-redis"):
+        assert "/data/job-seeker/beat" not in _service(other), other
+    assert "schedule_dir=/var/lib/beat\n" in _beat_branch()
+    assert '--schedule "$schedule_dir/celerybeat-schedule"' in _beat_branch()
+    assert "install -d -m 700 -o 999 -g 999 /data/job-seeker/beat" in RUNBOOK.read_text()
+
+
+@pytest.mark.parametrize("directory", ["writable", "missing", "read-only"])
+def test_beat_schedules_whether_or_not_it_can_write_its_directory(tmp_path, directory):
+    # The directory is made by hand on the server. A deploy without it gets one Docker made,
+    # which belongs to root: beat must still schedule, in /tmp as before, and say so.
+    if directory == "read-only" and os.geteuid() == 0:
+        pytest.skip("root can write anywhere")
+    schedule_dir = tmp_path / "beat"
+    if directory != "missing":
+        schedule_dir.mkdir(mode=0o700 if directory == "writable" else 0o500)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    # Stands in for Celery: prints the arguments it was started with, one to a line.
+    (bin_dir / "celery").write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+    (bin_dir / "celery").chmod(0o755)
+    script = tmp_path / "entrypoint.sh"
+    script.write_text(
+        ENTRYPOINT.read_text().replace(
+            "schedule_dir=/var/lib/beat\n", f"schedule_dir={schedule_dir}\n", 1
+        )
+    )
+
+    started = subprocess.run(
+        ["sh", str(script), "beat"],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin"},
+    )
+
+    arguments = started.stdout.splitlines()
+    schedule = arguments[arguments.index("--schedule") + 1]
+    if directory == "writable":
+        assert schedule == f"{schedule_dir}/celerybeat-schedule"
+        assert started.stderr == ""
+    else:
+        assert schedule == "/tmp/celerybeat-schedule"
+        assert f"cannot write to {schedule_dir}" in started.stderr
 
 
 def test_every_container_the_runbook_looks_up_is_found_alone():

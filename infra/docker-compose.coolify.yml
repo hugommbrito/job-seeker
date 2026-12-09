@@ -153,6 +153,10 @@ services:
     healthcheck:
       disable: true
 
+  # Keeps when each task last ran in a directory of the server, so that a deploy does not put
+  # every interval back to its start (ADR 0064). The directory is made before the deploy, owned
+  # by the image's user (runbook 7.5). One that Docker makes instead belongs to root: beat then
+  # keeps its schedule in /tmp, as it did before, and says so in its log.
   beat:
     build: *build
     command: ["beat"]
@@ -162,6 +166,8 @@ services:
         condition: service_healthy
     environment:
       <<: *django-env
+    volumes:
+      - /data/job-seeker/beat:/var/lib/beat
     healthcheck:
       disable: true
 

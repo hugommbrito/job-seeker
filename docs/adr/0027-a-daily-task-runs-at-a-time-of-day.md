@@ -1,7 +1,8 @@
 # 0027. A task that runs once a day runs at a time of day
 
 2026-11-29. Accepted. Refines "One schedule, in settings" of
-[ADR 0007](0007-background-work-and-dependency-versions.md).
+[ADR 0007](0007-background-work-and-dependency-versions.md). Its last consequence, for shorter
+tasks, is refined by [ADR 0064](0064-the-scheduler-keeps-when-each-task-last-ran-on-the-server.md).
 
 ## Context
 

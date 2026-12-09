@@ -7,6 +7,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from celery.beat import PersistentScheduler, ScheduleEntry
 from celery.schedules import crontab
 from django.conf import settings
 from django.utils import timezone
@@ -28,8 +29,9 @@ def test_every_scheduled_task_exists_and_is_in_the_beat_schedule():
 
 
 def test_a_task_that_runs_once_a_day_runs_at_a_time_of_day():
-    # An interval is counted from when the scheduler started, and it starts again at every
-    # deploy. A daily task scheduled that way runs only if a whole day passes without one.
+    # An interval is counted from the last run the scheduler remembers, and a scheduler that
+    # cannot keep its schedule forgets it at every deploy. A daily task scheduled that way runs
+    # only if a whole day passes without one.
     for name, spec in settings.SCHEDULED_TASKS.items():
         schedule = settings.CELERY_BEAT_SCHEDULE[name]["schedule"]
         if spec["interval"] >= timedelta(hours=6):
@@ -39,6 +41,37 @@ def test_a_task_that_runs_once_a_day_runs_at_a_time_of_day():
         else:
             assert schedule == spec["interval"]
     assert "at" in settings.SCHEDULED_TASKS["operations.housekeeping"]
+
+
+def test_a_scheduler_that_reopens_its_file_carries_each_task_on_from_its_last_run(tmp_path):
+    # Why beat's schedule is kept on the server (ADR 0064). Started on a new file, as it was in
+    # /tmp after every deploy, the scheduler waits a whole interval before running anything,
+    # whenever the task last ran; deploys closer together than an interval kept such a task
+    # from running at all.
+    name = "ranking.rank"
+    interval = settings.SCHEDULED_TASKS[name]["interval"]
+
+    def start(filename: str) -> PersistentScheduler:
+        return PersistentScheduler(app=app, schedule_filename=str(tmp_path / filename))
+
+    scheduler = start("kept")
+    last_run = timezone.now() - 2 * interval
+    scheduler.schedule[name] = ScheduleEntry(
+        name=name, task=name, schedule=interval, last_run_at=last_run, app=app
+    )
+    # What beat does when a deploy stops it.
+    scheduler.close()
+
+    reopened = start("kept")
+    assert reopened.schedule[name].last_run_at == last_run
+    assert reopened.schedule[name].is_due().is_due
+    reopened.close()
+
+    fresh = start("new")
+    due, next_check = fresh.schedule[name].is_due()
+    fresh.close()
+    assert not due
+    assert next_check == pytest.approx(interval.total_seconds(), abs=60)
 
 
 def test_the_production_worker_reads_the_queue_tasks_are_sent_to():

@@ -228,14 +228,15 @@ CELERY_TASK_ROUTES = {"mailbox.*": {"queue": "mail"}}
 # overdue, so it is kept next to the schedule it describes.
 SCHEDULED_TASKS: dict[str, dict[str, Any]] = {
     # Once a day, at a time of day (UTC; a quarter past four in the morning in Toronto in
-    # winter). An interval is counted from when the scheduler started, and the scheduler
-    # starts again at every deploy: counted that way, a daily task runs only if a whole day
-    # passes without one (ADR 0027).
+    # winter). An interval is counted from the last run the scheduler remembers, and a
+    # scheduler that cannot keep its schedule on the server forgets it at every deploy
+    # (infra/entrypoint.sh): counted that way, a daily task runs only if a whole day passes
+    # without one (ADRs 0027, 0064).
     "operations.housekeeping": {"interval": timedelta(hours=24), "at": time(9, 15)},
     "postings.sweep_stalled_captures": {"interval": timedelta(minutes=10)},
     "experience.sweep_stalled_imports": {"interval": timedelta(minutes=10)},
     # Asks which boards are due; a board's own interval is kept on its company, in the
-    # database, because the scheduler forgets its timers at every deploy.
+    # database, because the scheduler can lose its timers at a deploy.
     "sources.poll_boards": {"interval": timedelta(minutes=15)},
     # The same for saved searches: each is due once a day, and this only asks which are.
     "sources.run_saved_searches": {"interval": timedelta(minutes=30)},

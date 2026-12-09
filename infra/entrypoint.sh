@@ -32,7 +32,17 @@ case "${1:-api}" in
   beat)
     # Only schedules: it enqueues and reads no tenant data. Run exactly one.
     export SERVICE_NAME=beat
-    exec celery -A config beat --loglevel=INFO --schedule /tmp/celerybeat-schedule
+    # When each task last ran, kept in a directory of the server mounted here. Kept in /tmp, it
+    # was forgotten at every deploy, which put every interval back to its start, and deploys
+    # closer together than an interval held that task off altogether (ADR 0064). A directory
+    # this user cannot write to (the server step was skipped) must not stop the schedule: the
+    # old place is used and the log says so.
+    schedule_dir=/var/lib/beat
+    if [ ! -w "$schedule_dir" ] || [ ! -x "$schedule_dir" ]; then
+      echo "beat: cannot write to $schedule_dir, so the schedule is kept in /tmp and forgotten at every deploy (docs/operations/deploy.md, 7.5)" >&2
+      schedule_dir=/tmp
+    fi
+    exec celery -A config beat --loglevel=INFO --schedule "$schedule_dir/celerybeat-schedule"
     ;;
   migrate)
     # The only service that connects as the schema owner.

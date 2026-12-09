@@ -34,7 +34,7 @@ added and the old one gets a line pointing to it.
 | [0024](0024-calibration-labels-frozen-sets-and-the-evaluation.md) | Calibration: blind labels, frozen sets, and an evaluation that sends nothing unasked | Accepted |
 | [0025](0025-email-and-browser-notifications.md) | Email and browser notifications: two more channels, and web push without a library | Accepted |
 | [0026](0026-the-daily-digest-and-the-instant-alert.md) | The daily digest and the instant alert: once a day by a row, at once by a threshold | Accepted |
-| [0027](0027-a-daily-task-runs-at-a-time-of-day.md) | A task that runs once a day runs at a time of day | Accepted |
+| [0027](0027-a-daily-task-runs-at-a-time-of-day.md) | A task that runs once a day runs at a time of day | Accepted; refined by 0064 |
 | [0028](0028-a-persons-lists-and-judging-hold-what-they-can-see-today.md) | A person's lists and the judging hold only what they can see today | Accepted |
 | [0029](0029-cv-pdf-rendering-and-its-checks.md) | How a CV becomes a PDF, and what every PDF is checked for | Accepted |
 | [0030](0030-consistency-audit-between-a-persons-sources.md) | The consistency audit compares the bank with every document read into it | Accepted |
@@ -71,6 +71,7 @@ added and the old one gets a line pointing to it.
 | [0061](0061-a-forms-questions-come-from-a-paste-or-from-the-person.md) | A form's questions come from a paste or from the person, and code sorts them | Accepted; adds to 0033 |
 | [0062](0062-facts-about-a-persons-circumstances-are-answered-in-code.md) | Facts about a person's circumstances are answered in code; self-identification never | Accepted |
 | [0063](0063-a-forms-other-answers-are-drafted-flagged-and-kept-only-when-saved.md) | A form's other answers are drafted in one call, flagged like a letter, and kept only when the person saves them | Accepted; changes 0033's first point |
+| [0064](0064-the-scheduler-keeps-when-each-task-last-ran-on-the-server.md) | The scheduler keeps when each task last ran on the server, so a deploy does not start every interval again | Accepted; refines 0027 |
 
 ## Format
 

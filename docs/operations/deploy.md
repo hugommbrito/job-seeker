@@ -382,6 +382,37 @@ docker exec $(docker ps -qf name=worker-) \
 
 It prints one address.
 
+`beat` keeps when each task last ran in `/data/job-seeker/beat` on the server, mounted at
+`/var/lib/beat` ([ADR 0064](../adr/0064-the-scheduler-keeps-when-each-task-last-ran-on-the-server.md)).
+Kept inside the container, as it was until 2026-12-08, the schedule was forgotten at every
+deploy, and each task waited a whole interval from the deploy before running: after a few
+deploys less than 30 minutes apart, the tasks that run every 30 minutes were `overdue`. The
+container runs as uid 999. Make the directory before the first deploy on a new server, and on
+an instance deployed before this was added, before the deploy that brings it:
+
+```sh
+sudo install -d -m 700 -o 999 -g 999 /data/job-seeker/beat
+```
+
+A deploy without it still schedules everything. Docker makes the directory, owned by root, and
+`beat`, which cannot write there, keeps its schedule in `/tmp` as before and says so each time
+it starts. The same command then gives that directory to uid 999; restart `beat` after it:
+`docker restart $(docker ps -qf name=beat-)`.
+
+**Verify** after the deploy:
+
+```sh
+# ". db -> /var/lib/beat/celerybeat-schedule", and no "cannot write"
+docker logs $(docker ps -qf name=beat-) 2>&1 | grep -E 'db -> |cannot write'
+# celerybeat-schedule (and its -shm and -wal files while beat runs), owned by 999
+sudo ls -ln /data/job-seeker/beat
+```
+
+**Verify** after the next deploy that each task kept its times across it: one that came due
+while `beat` was down ran once as soon as it was back, and the others ran when their interval
+came, counted from their last run and not from the deploy. **Operations** shows no task
+`overdue` because of deploys, even two less than 30 minutes apart.
+
 ### 7.6 Phase 1 acceptance
 
 1. Section 5 again: `verify`, the smoke test, `make hygiene`.
