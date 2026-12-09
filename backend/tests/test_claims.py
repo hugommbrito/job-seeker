@@ -15,6 +15,8 @@ from apps.cv.claims import (
     check_line,
     lowest_level,
     numbers_in,
+    opening_verb,
+    said_words,
 )
 
 HANDS_ON = Source(
@@ -257,6 +259,103 @@ def test_a_name_is_matched_as_a_whole_word():
         "Wrote rapid API prototypes", [9], {9: source}, language="en-CA", vocabulary=[]
     )
     assert verdict.problems == ("name_not_in_sources",)
+
+
+# --- Words a slash joins (ADR 0065)
+
+WEB = "Developed the checkout pages for the online store"
+
+
+def slash_check(text, source, vocabulary=("JavaScript", "TypeScript")):
+    return check_line(
+        text, [source.id], {source.id: source}, language="en-CA", vocabulary=vocabulary
+    )
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        Source(20, 30, WEB, "hands_on", skills=("JavaScript", "TypeScript")),
+        Source(20, 30, f"{WEB} in JavaScript, later moved to TypeScript", "hands_on"),
+    ],
+    ids=["as skills", "in the text"],
+)
+def test_a_pair_stands_when_the_sources_give_each_of_its_names(source):
+    text = "Developed the online store's checkout pages in JavaScript/TypeScript"
+    assert slash_check(text, source).problems == ()
+    # Also when the posting or the bank names the pair as one skill.
+    assert slash_check(text, source, vocabulary=["JavaScript/TypeScript"]).problems == ()
+
+
+def test_a_pair_is_refused_when_the_sources_lack_one_of_its_names():
+    source = Source(20, 30, WEB, "hands_on", skills=("JavaScript",))
+    text = "Developed the online store's checkout pages in JavaScript/TypeScript"
+    assert slash_check(text, source).problems == ("name_not_in_sources", "skill_not_on_sources")
+    assert slash_check(text, source, vocabulary=[]).problems == ("name_not_in_sources",)
+    assert "skill_not_on_sources" in (
+        slash_check(text, source, vocabulary=["JavaScript/TypeScript"]).problems
+    )
+
+
+def test_a_pair_the_sources_write_as_one_still_stands():
+    source = Source(20, 30, f"{WEB} in JavaScript/TypeScript", "hands_on", skills=("CI/CD",))
+    text = "Developed the online store's checkout pages in JavaScript/TypeScript with CI/CD"
+    assert slash_check(text, source, vocabulary=["CI/CD", "TypeScript"]).problems == ()
+
+
+def test_only_a_slash_splits_a_name_other_marks_keep_it_whole():
+    # "React-Native" is not React and something native, nor "Node.js" Node and js.
+    source = Source(20, 30, f"{WEB} in React for native and Node apps with js tools", "hands_on")
+    assert slash_check("Developed the checkout in React-Native", source, []).problems == (
+        "name_not_in_sources",
+    )
+    assert slash_check("Developed the checkout on Node.js", source, []).problems == (
+        "name_not_in_sources",
+    )
+
+
+def test_a_strong_verb_joined_to_another_by_a_slash_still_claims_more():
+    supervised = Source(
+        21, 30, "Supervised the vendor who delivered the intake service", "supervised"
+    )
+    assert slash_check(
+        "Supervised the vendor and designed/built the intake service", supervised, []
+    ).problems == ("verb_claims_more",)
+    assert slash_check(
+        "Supervised/built the intake service with the vendor", supervised, []
+    ).problems == ("verb_not_allowed", "verb_claims_more")
+    # Two verbs the level allows, joined, still do not open a line: it opens with one verb.
+    assert slash_check("Reviewed/approved the intake service", supervised, []).problems == (
+        "verb_not_allowed",
+    )
+    # A strong verb the sources use for someone else, in a pair of their own, may stay.
+    source = Source(
+        22, 30, "Supervised the vendor who designed/built the intake service", "supervised"
+    )
+    assert (
+        slash_check(
+            "Supervised the vendor who designed and built the intake service", source, []
+        ).problems
+        == ()
+    )
+
+
+def test_a_number_word_joined_to_another_by_a_slash_is_still_a_number():
+    supervised = Source(21, 30, "Coordinated the analysts on the intake service", "supervised")
+    assert numbers_in("five/six analysts") == numbers_in("5 and 6")
+    assert slash_check(
+        "Coordinated five/six analysts on the intake service", supervised, []
+    ).problems == ("number_not_in_sources",)
+    stated = Source(23, 30, "Coordinated five analysts on the intake service", "supervised")
+    assert slash_check(
+        "Coordinated five/six analysts on the intake service", stated, []
+    ).problems == ("number_not_in_sources",)
+
+
+def test_a_summary_opening_with_two_verbs_a_slash_joins_opens_with_the_first():
+    assert opening_verb("Managed/coordinated the intake service", "en-CA") == "managed"
+    assert opening_verb("Intake service lead", "en-CA") is None
+    assert "built" in said_words("I designed/built the intake service.")
 
 
 # --- Vocabulary

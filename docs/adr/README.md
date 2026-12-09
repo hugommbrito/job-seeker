@@ -39,7 +39,7 @@ added and the old one gets a line pointing to it.
 | [0029](0029-cv-pdf-rendering-and-its-checks.md) | How a CV becomes a PDF, and what every PDF is checked for | Accepted |
 | [0030](0030-consistency-audit-between-a-persons-sources.md) | The consistency audit compares the bank with every document read into it | Accepted |
 | [0031](0031-posting-analysis-belongs-to-the-application.md) | A posting analysis belongs to the application and reuses the feed's readings | Accepted |
-| [0032](0032-a-tailored-cv-is-held-to-its-sources-in-code.md) | A tailored CV is chosen in code, rewritten by the model and held to its sources in code | Accepted; verb rule refined by 0034 |
+| [0032](0032-a-tailored-cv-is-held-to-its-sources-in-code.md) | A tailored CV is chosen in code, rewritten by the model and held to its sources in code | Accepted; verb rule refined by 0034; words a slash joins read by 0065 |
 | [0033](0033-cover-letters-are-flagged-not-refused.md) | Screening answers are the person's own; a cover letter is flagged, not refused | Accepted; answers drafted since 0063 |
 | [0034](0034-the-cv-writer-is-measured-with-the-apps-own-checks.md) | The CV writer is measured with the app's own checks, and a verb the sources use may stay | Accepted; refines 0032 |
 | [0035](0035-the-first-pass-filters-on-a-postings-reading-once-there-is-one.md) | The first pass filters on a posting's reading once there is one | Accepted; changes stage 1 of 0021 |
@@ -72,6 +72,7 @@ added and the old one gets a line pointing to it.
 | [0062](0062-facts-about-a-persons-circumstances-are-answered-in-code.md) | Facts about a person's circumstances are answered in code; self-identification never | Accepted |
 | [0063](0063-a-forms-other-answers-are-drafted-flagged-and-kept-only-when-saved.md) | A form's other answers are drafted in one call, flagged like a letter, and kept only when the person saves them | Accepted; changes 0033's first point |
 | [0064](0064-the-scheduler-keeps-when-each-task-last-ran-on-the-server.md) | The scheduler keeps when each task last ran on the server, so a deploy does not start every interval again | Accepted; refines 0027 |
+| [0065](0065-words-a-slash-joins-are-read-as-if-written-apart.md) | Words a slash joins are read as if written apart by the checks of CV lines, letters and answers | Accepted; adds to 0032 |
 
 ## Format
 

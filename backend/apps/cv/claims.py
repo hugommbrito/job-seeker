@@ -18,6 +18,10 @@ itself is trusted. Code decides:
    bullet is tagged with it or says it. The posting's wish list cannot leak into the person's
    past.
 
+Words a slash joins are read as if written apart, by every check: "JavaScript/TypeScript" stands
+when the sources give both names, "designed/built" claims both verbs, "five/six" states both
+numbers (ADR 0065).
+
 Each failed check is a machine-readable problem. A line with any problem cannot be approved as
 rewritten: the person may keep their own words or leave it out. The checks lean strict; a true
 line they refuse costs a click, a false one let through would cost the person their credibility.
@@ -145,6 +149,19 @@ def _words(text: str) -> frozenset[str]:
     return frozenset(_fold(word) for word in text.split())
 
 
+def _parts(word: str) -> list[str]:
+    """The words a slash joins, each read as if written apart: "JavaScript/TypeScript" names two
+    languages and "designed/built" claims two verbs. The other marks a word may hold join a
+    single name ("Node.js", "C#", "C++", "Scikit-learn", "O'Reilly"), whose pieces alone would
+    name something else, so they are kept whole (ADR 0065)."""
+    return [part for part in word.split("/") if part]
+
+
+def _said(text: str) -> frozenset[str]:
+    """The words a source uses, those a slash joins included."""
+    return frozenset(_fold(part) for word in text.split() for part in _parts(word))
+
+
 def allowed_verbs(level: str, language: Language) -> frozenset[str]:
     """The verbs a line at ``level`` may open with."""
     upto = LEVELS[: LEVELS.index(level) + 1]
@@ -163,19 +180,26 @@ def every_verb(language: Language) -> frozenset[str]:
 
 def opening_verb(text: str, language: Language) -> str | None:
     """The listed verb a sentence opens with, case and accents ignored; None when it opens with
-    any other word. In a CV, a sentence that opens with a verb claims it for the person."""
+    any other word. In a CV, a sentence that opens with a verb claims it for the person. Of two
+    verbs a slash joins, the first opens the sentence, as it would written apart."""
     words = text.split()
-    first = _fold(words[0].strip(".,;:!?")) if words else ""
+    parts = _parts(words[0].strip(".,;:!?")) if words else []
+    first = _fold(parts[0]) if parts else ""
     return first if first in every_verb(language) else None
 
 
 def said_words(text: str) -> frozenset[str]:
-    """Every word of the text, case, accents and punctuation around it ignored."""
-    return frozenset(_fold(word.strip(".,;:!?()[]\"'“”")) for word in text.split())
+    """Every word of the text, case, accents and punctuation around it ignored, and those a
+    slash joins one by one."""
+    return frozenset(
+        _fold(part) for word in text.split() for part in _parts(word.strip(".,;:!?()[]\"'“”"))
+    )
 
 
 # --- Reading a line
 
+# A slash stays inside a token, so that a pair the sources write as one ("CI/CD") is found whole
+# before its parts are looked for one by one (``_parts``).
 _TOKEN = re.compile(r"[\w][\w.+#/'’-]*", re.UNICODE)
 # Digits, with a comma or point inside, or a space before a group of three ("1 200", as French
 # writes thousands). Two numbers a space apart stay two numbers.
@@ -237,8 +261,9 @@ def numbers_in(text: str) -> set[Decimal]:
     found = {value for figure in _NUMBER.findall(text) if (value := _value(figure)) is not None}
     found |= {
         _NUMBER_WORDS[folded]
-        for word in _TOKEN.findall(text)
-        if (folded := _fold(word.strip(".,;:'’"))) in _NUMBER_WORDS
+        for token in _TOKEN.findall(text)
+        for part in _parts(token)
+        if (folded := _fold(part.strip(".,;:'’"))) in _NUMBER_WORDS
     }
     return found
 
@@ -281,6 +306,26 @@ def _contains_name(text: str, name: str) -> bool:
     """Whether the text names it too, as a whole word, whatever its capitals."""
     pattern = r"(?<![\w])" + re.escape(name) + r"(?![\w])"
     return re.search(pattern, text, flags=re.IGNORECASE) is not None
+
+
+def _names(text: str, name: str) -> bool:
+    """Whether the text gives the name: whole, or, for names a slash joins, each one on its own,
+    as if they were written apart. A part it lacks leaves the name ungiven."""
+    parts = _parts(name)
+    return _contains_name(text, name) or (
+        len(parts) > 1 and all(_contains_name(text, part) for part in parts)
+    )
+
+
+def _shows(corpus: str, tagged: set[str], term: str) -> bool:
+    """Whether the sources show the skill: tagged with it or saying it, or, for skills a slash
+    joins, each one on its own."""
+
+    def shown(skill: str) -> bool:
+        return skill.casefold() in tagged or _contains_term(corpus, skill)
+
+    parts = _parts(term)
+    return shown(term) or (len(parts) > 1 and all(shown(part) for part in parts))
 
 
 # --- The check
@@ -326,13 +371,17 @@ def check_line(
         return Verdict(None, ("mixed_roles", *problems))
     level = lowest_level(source.evidence_level for source in sources)
 
+    # The line opens with one listed verb: two a slash joins ("Reviewed/approved") are not one.
     first = _fold(line.split()[0].strip(".,;:"))
     if first not in allowed_verbs(level, language):
         problems.append("verb_claims_more" if first in every_verb(language) else "verb_not_allowed")
-    # Further in, a strong verb the sources do not use is a new claim. One they use describes
-    # what someone else did ("supervised the contractor who built…") and may be kept.
-    stronger = stronger_verbs(level, language) - _words(" ".join(s.text for s in sources))
-    if any(_fold(word.strip(".,;:")) in stronger for word in line.split()[1:]):
+    # Further in, a strong verb the sources do not use is a new claim, joined to another by a
+    # slash or not. One they use describes what someone else did ("supervised the contractor who
+    # built…") and may be kept.
+    stronger = stronger_verbs(level, language) - _said(" ".join(s.text for s in sources))
+    opening, *rest = [_parts(word.strip(".,;:")) for word in line.split()]
+    later = [*opening[1:], *(part for parts in rest for part in parts)]
+    if any(_fold(part) in stronger for part in later):
         problems.append("verb_claims_more")
 
     corpus = " ".join(
@@ -345,16 +394,12 @@ def check_line(
     )
     if not numbers_in(line) <= numbers_in(corpus):
         problems.append("number_not_in_sources")
-    if any(not _contains_name(corpus, name) for name in names_in(line)):
+    if any(not _names(corpus, name) for name in names_in(line)):
         problems.append("name_not_in_sources")
 
     tagged = {skill.casefold() for source in sources for skill in source.skills}
     for term in {term.strip() for term in vocabulary if term.strip()}:
-        if (
-            term.casefold() not in tagged
-            and _contains_term(line, term)
-            and not _contains_term(corpus, term)
-        ):
+        if _contains_term(line, term) and not _shows(corpus, tagged, term):
             problems.append("skill_not_on_sources")
             break
 
@@ -422,7 +467,7 @@ def check_prose(
     stronger = stronger_verbs(level, language) if level else frozenset()
     # A strong verb the sources use may describe someone else ("the contractor who built"),
     # unless the person is its subject ("I built", "j'ai conçu").
-    said = _words(" ".join(source.text for source in sources))
+    said = _said(" ".join(source.text for source in sources))
     terms = {term.strip() for term in vocabulary if term.strip()}
     flags = []
     for sentence in _SENTENCE.split(" ".join(text.split())):
@@ -432,19 +477,19 @@ def check_prose(
         if not numbers_in(sentence) <= numbers_in(known):
             problems.append("number_not_in_sources")
         names = [name for name in names_in(sentence) if name.casefold() not in _GRAMMAR_CAPITALS]
-        if any(not _contains_name(known, name) for name in names):
+        if any(not _names(known, name) for name in names):
             problems.append("name_not_in_sources")
         if any(
-            term.casefold() not in tagged
-            and _contains_term(sentence, term)
-            and not _contains_term(corpus, term)
-            for term in terms
+            _contains_term(sentence, term) and not _shows(corpus, tagged, term) for term in terms
         ):
             problems.append("skill_not_on_sources")
-        words = [_fold(word.strip(".,;:!?")) for word in sentence.split()]
+        words = [word.strip(".,;:!?") for word in sentence.split()]
+        # The word before two verbs a slash joins is the subject of both: "I designed/built".
+        before = ["", *(_fold(word) for word in words)]
         if any(
-            word in stronger and (word not in said or (index and words[index - 1] in _FIRST_PERSON))
+            part in stronger and (part not in said or before[index] in _FIRST_PERSON)
             for index, word in enumerate(words)
+            for part in map(_fold, _parts(word))
         ):
             problems.append("verb_claims_more")
         if problems:

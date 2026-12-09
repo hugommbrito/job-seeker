@@ -65,6 +65,38 @@ def test_a_verb_the_source_uses_for_someone_else_is_flagged_only_with_the_person
     ]
 
 
+def test_words_a_slash_joins_in_a_letter_are_read_as_if_written_apart():
+    # ADR 0065: a pair stands when its sources give each name, and a verb in a pair is a verb.
+    web = Source(
+        5,
+        role_id=0,
+        text="Developed the checkout pages for the online store",
+        evidence_level="hands_on",
+        skills=("JavaScript", "TypeScript"),
+        role_words="Developer Example Retail Ltd",
+    )
+    flags = check_prose(
+        "I developed its checkout pages in JavaScript/TypeScript. I also know Python/TypeScript.",
+        [web],
+        language="en-CA",
+        vocabulary=["JavaScript/TypeScript", "Python"],
+        level="hands_on",
+    )
+    assert [(flag.sentence, flag.problems) for flag in flags] == [
+        ("I also know Python/TypeScript.", ("name_not_in_sources", "skill_not_on_sources"))
+    ]
+    flags = check_prose(
+        "I supervised the contractor who built the Power BI dashboards. I tested/built them too.",
+        [SUPERVISED],
+        language="en-CA",
+        vocabulary=["Power BI"],
+        level="supervised",
+    )
+    assert [(flag.sentence, flag.problems) for flag in flags] == [
+        ("I tested/built them too.", ("verb_claims_more",))
+    ]
+
+
 def test_the_company_the_role_and_the_persons_own_answers_may_be_named():
     flags = check_prose(
         "I would like to join Example Corp as its Data Analyst, because its tools help "
